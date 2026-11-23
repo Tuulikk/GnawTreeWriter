@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Fixed — `claim_scan`/`island_scan` över MCP tappade hela fyndlistan
+
+Verktygens report mergearades på TOPPNIVÅ i MCP-resultatobjektet, men
+tjänstens klient läser bara `result.content[]` (dogfood-fynd 2026-11-10,
+samma klass som code_index-kuverteringen) — agenten fick bara summerings-
+strängen, "(N shown)" visade ingenting, och rapportens file:line/severity-
+ankaren nådde aldrig fram. Nu kuverteras båda skannarna genom
+`envelope_code_index`: `content[0].text` är JSON med hela reportet
+(`summary`-fältet bär den mänskliga raden, `findings[]` bär ankaren).
+CLI `--json` orörd. Regressionstester: `scan_envelope_tests` (2) i
+`src/mcp/mod.rs`; verifierad över riktig stdio-MCP (JSON-RPC-pipe mot den
+nya binären): alla planterade lögner flaggade med fil/rad/allvarlighet/orsak,
+kontrollsymbols rena, HIGH på kvalificerad väg, alla 25 visade island-
+kandidater bär `file+line+severity+why+node_path`.
+
 ### Added — bake-off mätt: Qwen3.5-0.8B via Cera (spike, INTE default)
 
 Qwen3.5-0.8B (508 MB GGUF, −27 % mot LFM2.5) körd genom `cera 0.7.5` bakom

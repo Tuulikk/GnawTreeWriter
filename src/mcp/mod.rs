@@ -830,7 +830,7 @@ pub mod mcp_server {
             json!({
                 "name": "claim_scan",
                 "title": "Doc-claims vs store facts (T4 claim_scan: lie-CANDIDATES)",
-                "description": "Scan doc comments for claims the code-index store cannot verify. WHAT: extracts backticked identifiers and parenthesized enumerations (>= 2 commas) from /// and //! lines, then joins them against the store's truth sets (entities, items, relation types, symbols, file paths). Findings are LIE-CANDIDATES anchored to file:line with severity (HIGH = qualified path), never verdicts - a backtick can name a parameter or a command (grep to disambiguate). WHEN: gating docs against drift, triaging doc-rot, the claim-side of the scan-tools family (SCAN_TOOLS §3.1). RETURNS: {sources_scanned, claims_total, verified, findings_total, findings[{identifier, file, line, severity, claim_kind, why}], note}. files: relative paths (default: src/lib.rs, src/main.rs, lib.rs, main.rs when present). Example: {\"files\": [\"src/core/index_relations.rs\"]}.",
+                "description": "Scan doc comments for claims the code-index store cannot verify. WHAT: extracts backticked identifiers and parenthesized enumerations (>= 2 commas) from /// and //! lines, then joins them against the store's truth sets (entities, items, relation types, symbols, file paths). Findings are LIE-CANDIDATES anchored to file:line with severity (HIGH = qualified path), never verdicts - a backtick can name a parameter or a command (grep to disambiguate). WHEN: gating docs against drift, triaging doc-rot, the claim-side of the scan-tools family (SCAN_TOOLS §3.1). RETURNS (MCP-standard envelope, same contract as code_index): content[0].text is JSON {summary, sources_scanned, claims_total, verified, findings_total, findings[{identifier, file, line, severity, claim_kind, why}]} — the summary is a field, the findings are the payload. files: relative paths (default: src/lib.rs, src/main.rs, lib.rs, main.rs when present). Example: {\"files\": [\"src/core/index_relations.rs\"]}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -842,7 +842,7 @@ pub mod mcp_server {
             json!({
                 "name": "island_scan",
                 "title": "Pub surfaces with no external coupling (T4 island_scan)",
-                "description": "Find pub functions/structs/traits that NO file outside their own refers to — built but never wired (SCAN_TOOLS §3.2). WHAT: population is the store's pub declarations under the prefix (default src/), coupling evidence is relation edges whose ORIGIN lives in a different file, in production scope. Test files and #[cfg(test)] modules are excluded as coupling proof (green unit tests calling a hook directly masked a dispatch hole - the motivating case). Findings are ISLAND CANDIDATES ranked by severity then method surface, never verdicts: a lib crate's pub item can be deliberate API for consumers the store cannot see, and the index sees structure, not bodies (\"called but result discarded\" is invisible). WHEN: after building a subsystem, before claiming it is wired; auditing dead architecture; the coupling-side of the scan-tools family. RETURNS: {population, with_external_refs, findings_total, excluded_test_files, excluded_test_scope, findings[{name, kind, file, line, signature, node_path, method_surface, severity, why}], note}. Example: {\"prefix\": \"src/core/\"}.",
+                "description": "Find pub functions/structs/traits that NO file outside their own refers to — built but never wired (SCAN_TOOLS §3.2). WHAT: population is the store's pub declarations under the prefix (default src/), coupling evidence is relation edges whose ORIGIN lives in a different file, in production scope. Test files and #[cfg(test)] modules are excluded as coupling proof (green unit tests calling a hook directly masked a dispatch hole - the motivating case). Findings are ISLAND CANDIDATES ranked by severity then method surface, never verdicts: a lib crate's pub item can be deliberate API for consumers the store cannot see, and the index sees structure, not bodies (\"called but result discarded\" is invisible). WHEN: after building a subsystem, before claiming it is wired; auditing dead architecture; the coupling-side of the scan-tools family. RETURNS (MCP-standard envelope, same contract as code_index): content[0].text is JSON {summary, population, with_external_refs, findings_total, excluded_test_files, excluded_test_scope, findings[{name, kind, file, line, signature, node_path, method_surface, severity, why}]} — the summary is a field, the findings are the payload. Example: {\"prefix\": \"src/core/\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -4381,17 +4381,28 @@ or list_nodes for a flat index of this file.",
                 "claim_scan scanned 0 sources under {} - the `files` paths are relative to the root and none resolved; pass real paths (e.g. [\"src/core/index_relations.rs\"]) or omit them to walk every .rs under src/",
                 root
             )),
-            Ok(report) => tool_success(
-                format!(
-                    "claim_scan: {} source(s), {} claims, {} verified, {} lie-CANDIDATES ({} shown) - candidates, not verdicts; grep to disambiguate",
+            Ok(report) => {
+                // MCP-standard-kuvert (see envelope_code_index): the service
+                // client reads result.content[] — a payload merged at the TOP
+                // level of the result object never reaches the agent (the
+                // 2026-11-10 code_index lesson, re-found 2026-11-23 on the
+                // scan tools: "(N shown)" over MCP showed nothing). The
+                // structured report rides INSIDE content[0].text as JSON —
+                // same contract as code_index; the human line is a field.
+                let summary = format!(
+                    "claim_scan: {} source(s), {} claims, {} verified, {} lie-CANDIDATES ({} shown) - candidates, not verdicts; findings[] carries identifier/file/line/severity/why",
                     report.sources_scanned,
                     report.claims_total,
                     report.verified,
                     report.findings_total,
                     report.findings.len()
-                ),
-                Some(serde_json::to_value(&report).unwrap_or_default()),
-            ),
+                );
+                let mut payload = serde_json::to_value(&report).unwrap_or_default();
+                if let Some(obj) = payload.as_object_mut() {
+                    obj.insert("summary".to_string(), json!(summary));
+                }
+                envelope_code_index(payload)
+            }
             Err(e) => tool_error(format!("claim_scan failed: {e:#}")),
         }
     }
@@ -4422,22 +4433,31 @@ or list_nodes for a flat index of this file.",
                 root
             )),
             Ok(report) => {
+                // MCP-standard-kuvert (see envelope_code_index): the service
+                // client reads result.content[] — a payload merged at the TOP
+                // level of the result object never reaches the agent (the
+                // 2026-11-10 code_index lesson, re-found 2026-11-23 on the
+                // scan tools: "(N shown)" over MCP showed nothing). The
+                // structured report rides INSIDE content[0].text as JSON —
+                // same contract as code_index; the human line is a field.
                 let top = report
                     .findings
                     .first()
                     .map(|f| format!(" - worst: {} ({} method(s), {})", f.name, f.method_surface, f.file))
                     .unwrap_or_default();
-                tool_success(
-                    format!(
-                        "island_scan: {} pub surface(s) in scope, {} have external references, {} island-CANDIDATES ({} shown){} - candidates, not verdicts",
-                        report.population,
-                        report.with_external_refs,
-                        report.findings_total,
-                        report.findings.len(),
-                        top
-                    ),
-                    Some(serde_json::to_value(&report).unwrap_or_default()),
-                )
+                let summary = format!(
+                    "island_scan: {} pub surface(s) in scope, {} have external references, {} island-CANDIDATES ({} shown){} - candidates, not verdicts",
+                    report.population,
+                    report.with_external_refs,
+                    report.findings_total,
+                    report.findings.len(),
+                    top
+                );
+                let mut payload = serde_json::to_value(&report).unwrap_or_default();
+                if let Some(obj) = payload.as_object_mut() {
+                    obj.insert("summary".to_string(), json!(summary));
+                }
+                envelope_code_index(payload)
             }
             Err(e) => tool_error(format!("island_scan failed: {e:#}")),
         }
@@ -5537,6 +5557,119 @@ or list_nodes for a flat index of this file.",
             assert!(
                 stale["build"]["stale_note"].is_string(),
                 "stale handshake must explain itself: {stale}"
+            );
+        }
+    }
+
+    #[cfg(test)]
+    mod scan_envelope_tests {
+        use super::*;
+        use crate::core::code_index::CodeIndexOptions;
+        use crate::core::code_index_db::{
+            migrate_connection, open_or_recreate, refresh, resolve_index_root,
+        };
+
+        /// Hermetic store ON DISK at the index root the MCP handlers resolve
+        /// themselves (unlike the core-scan tests, which pass a connection).
+        fn build_store(root: &std::path::Path) {
+            let index_root = resolve_index_root(root);
+            let (mut conn, _) = open_or_recreate(&index_root).unwrap();
+            migrate_connection(&conn).unwrap();
+            refresh(&mut conn, root, &CodeIndexOptions::default()).unwrap();
+        }
+
+        /// The transport contract under test: the service client reads
+        /// result.content[] — top-level result fields never reach it
+        /// (envelope_code_index doc, dogfood-fynd 2026-11-10). These tests
+        /// pin that the scan findings ride INSIDE content[0].text as JSON.
+        fn payload_text(res: &Value) -> Value {
+            let text = res["content"][0]["text"]
+                .as_str()
+                .expect("content[0].text must exist (the client reads content[])");
+            serde_json::from_str(text).expect("content[0].text must be JSON (envelope contract)")
+        }
+
+        /// 2026-11-23 (GTW_MCP_ISSUE_LOG "2026-11-23 (II)"): claim_scan over
+        /// MCP returned a summary-only string while the report was merged at
+        /// the TOP level of the result object — a field the client drops, so
+        /// "(N shown)" showed nothing. The envelope fix must put the
+        /// anchored findings (identifier/file/line/severity/why) inside
+        /// content[0].text.
+        #[test]
+        fn claim_scan_mcp_carries_findings_inside_content_text() {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            std::fs::write(root.join("Cargo.toml"), "").unwrap(); // root-guard marker
+            std::fs::write(root.join("hub.rs"), "pub fn hot_target() {}\n").unwrap();
+            std::fs::write(
+                root.join("docs.rs"),
+                "//! Lies: `missing_fn` and (calls, defines, contains) do not exist.\n\
+                 //! Truth: `hot_target` does.\n",
+            )
+            .unwrap();
+            build_store(root);
+
+            let res = handle_claim_scan_mcp(root.to_str().unwrap(), vec!["docs.rs".to_string()]);
+            assert_eq!(
+                res["isError"], false,
+                "a working scan must not come back as an error: {res}"
+            );
+            let payload = payload_text(&res);
+            assert_eq!(payload["sources_scanned"], 1);
+            let findings = payload["findings"]
+                .as_array()
+                .expect("findings[] must ride INSIDE content[0].text, not on top level");
+            assert!(
+                findings.iter().any(|f| f["identifier"] == "missing_fn"
+                    && f["file"].as_str().unwrap_or("").contains("docs.rs")
+                    && f["line"].as_u64().unwrap_or(0) >= 1
+                    && (f["severity"] == "HIGH" || f["severity"] == "MEDIUM")
+                    && f["why"].as_str().map(|w| !w.is_empty()).unwrap_or(false)),
+                "the lie-candidate must carry file/line/severity/why inside the text payload: {findings:?}"
+            );
+            assert!(
+                payload["summary"]
+                    .as_str()
+                    .map(|s| s.contains("lie-CANDIDATES"))
+                    .unwrap_or(false),
+                "the human summary line must be a field in the payload: {payload}"
+            );
+        }
+
+        /// Same transport contract for island_scan: the ranked candidates
+        /// with name/file/line/severity/node_path/why must survive the
+        /// client's content[]-only read.
+        #[test]
+        fn island_scan_mcp_carries_findings_inside_content_text() {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            std::fs::write(root.join("Cargo.toml"), "").unwrap(); // root-guard marker
+            std::fs::create_dir_all(root.join("src")).unwrap();
+            std::fs::write(root.join("src/hub.rs"), "pub fn hot_target() {}\n").unwrap();
+            std::fs::write(root.join("src/lone.rs"), "pub fn unwired_one() {}\n").unwrap();
+            build_store(root);
+
+            let res = handle_island_scan_mcp(root.to_str().unwrap(), None);
+            assert_eq!(
+                res["isError"], false,
+                "a working scan must not come back as an error: {res}"
+            );
+            let payload = payload_text(&res);
+            let findings = payload["findings"]
+                .as_array()
+                .expect("findings[] must ride INSIDE content[0].text, not on top level");
+            assert!(
+                findings.iter().any(|f| f["name"] == "unwired_one"
+                    && f["file"].as_str().unwrap_or("").contains("lone.rs")
+                    && f["line"].as_u64().unwrap_or(0) >= 1
+                    && f["severity"].as_str().map(|s| !s.is_empty()).unwrap_or(false)
+                    && f["why"].as_str().map(|w| !w.is_empty()).unwrap_or(false)),
+                "the island candidate must carry file/line/severity/why inside the text payload: {findings:?}"
+            );
+            assert_eq!(
+                payload["population"].as_u64(),
+                Some(2),
+                "both pub surfaces are in scope: {payload}"
             );
         }
     }
