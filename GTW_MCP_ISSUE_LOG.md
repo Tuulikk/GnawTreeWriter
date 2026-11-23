@@ -2288,6 +2288,20 @@ gammal testtext försvann med den trasiga inserten).
 - Syntaxgaten fångade det farliga fallet (punkt 1) FÖRE skrivning — noll
   bytes skrevs till fel.
 
+### 4. (samma dag, senare omgång) `batch`/`edit_node` lämnade `},,` vid JS-nodgräns — gaten släppte igenom
+- **Anrop**: `batch` med `edit_node`-op på `_turnAsText`-metoden (app.js)
+- **Faktiskt**: apply rapporterade success, men filen fick `},,` vid nodens
+  slutgräns (diff-previewens `+},,+` var alltså ÄKTA, inte renderingsartefakt)
+  → JS-syntaxfel i en asset som aldrig kompileras av cargo (skulle ha brutit
+  hela UI:t tyst i produktion).
+- **Upptäckt**: bara via `node --check` efteråt — INTE av GTW:s syntaxgate.
+- **Omväg**: en-rads `edit`-fix + `node --check` som explicit gate för JS-assets.
+- **Triage-kandidat**: **(b) bugg** i nod-reassembly (trailing-comma-duplicering
+  vid boundary). Förslag: kör syntaxvalidering på DEN SAMMANSTÄLLDA filen efter
+  apply, inte bara på nodinnehållet fristående. Samma dag igen: `semantic_insert`
+  placerade en top-nivå-`const` INUTI ett komponentobjekt (confidence 0.63) —
+  placementsproblemet från punkt 2, reproduced.
+
 ---
 
 ## 2026-11-23 (II) — `claim_scan`/`island_scan` över MCP tappar hela fyndlistan: summary-sträng utan ankaren, "(N shown)" visar inget
@@ -2353,6 +2367,18 @@ letarna: defaultytor icke-tomma (639 claims/111 källor; 564 pub-ytor), fångst
 på känd dålig indata bevisad (5/5 planterade lögner, 0 falska på
 kontrollerna), och probe-filen i `target/` höll trädet rent — M14 går att
 prova utan git-spill.
+
+**FIXAD (samma dag, commit `a68e7c0`):** båda success-grenarna kuverteras nu
+via `envelope_code_index` — `content[0].text` är JSON med hela reportet
+(`summary`-fältet bär den mänskliga raden; "(N shown)"-formuleringen är därmed
+sann igen, med ankaren i `findings[]`). Verifierat över RIKTIG stdio-MCP
+(JSON-RPC-pipe mot den nya binären, lektion 15 — ingen daemonstart): alla 7
+planterade lögner flaggade med fil/rad/allvarlighet/orsak, kontrollerna rena,
+HIGH på kvalificerad väg, samtliga 25 visade island-kandidater bär
+`file+line+severity+why+node_path`. CLI `--json` orörd. Regressionstester:
+`scan_envelope_tests` (2) i `src/mcp/mod.rs`; full svit 521/521 grön.
+Git-hook-notis vid commit ("installerad binär äldre än källan") är förväntad —
+`commit-build.sh` uppdaterar installationen.
 
 
 
