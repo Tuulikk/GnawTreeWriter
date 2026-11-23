@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 24b8ab8662045d1bec409c13eab26589
+> Body-hash: b338feb5e8493009b28d8905da96437d
 
 ## Träd
 
@@ -159,7 +159,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (1458 rader)
 src/mcp/
-  mod.rs (5641 rader)
+  mod.rs (5774 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -2045,7 +2045,7 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (5641 rader)
+### mod.rs (5774 rader)
 _(inga toppnivå-items)_
 
 ## src/parser/
