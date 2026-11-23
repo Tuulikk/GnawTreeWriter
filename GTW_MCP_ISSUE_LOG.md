@@ -2215,6 +2215,145 @@ och söksträngen får aldrig trunkera `///` till `/ ` — 0-byte-diffens "not
 found" räddade filen, syntaxvalideringen räddade innehållet. Preview före
 apply är inte dekoration.
 
+---
+
+## 2026-11-23 — enum-list-syntax, semantic_insert-placering och move_node-duplikering (Torsk-Parser)
+
+**Kontext:** OpenCode 2.x Code Mode (`tools.gnawtreewriter.*` i `execute`),
+LTS-version i drift. Arbete: State-relation i experiments/39-unified-kärnan +
+integrationstest i torsk_responder. Tre strukturella avvikelser i samma
+session; nod-REPLACEMENT (`edit_node`, `batch` med edit-op) fungerade felfritt
+genomgående — inkl. 4-op atomär batch med stora funktioner.
+
+### 1. `preview_edit` på `enum_variant_list`-nod avvisas som syntaxfel
+
+| | |
+|---|---|
+| Anrop | `preview_edit { node_path: "21.3", content: "Has, Owns, ..., State," }` (relation.rs, enum-varianter) |
+| Förväntat | diff-preview av variantlistan med ny `State`-variant |
+| Faktiskt | `Syntax error at line 25: the PROPOSED content does not parse` |
+| Omväg | redigera hela `enum_item`-noden i stället (`pub enum RelationKind { ... }` inkl. klamrar) — gick igenom direkt |
+
+**Diagnos:** GTW verkar parsa `enum_variant_list`-innehåll fristående, utan
+enumens klamrar — `Has, Owns,` är inte giltig fristående Rust, därför den
+falska syntaxfelsrapporten. Samma mönster som i det dokumenterade
+attribut-fallet: `#[derive]`/`#[test]` ligger utanför item-noden; nu även
+inramande parenteser. Triage-kandidat: **(b) bugg** i nodavgränsning/dok eller
+**(d) under förmåga** i dokumentation (vilka nodtyper som kan redigeras
+fristående).
+
+### 2. `semantic_insert` placerade innehållet FÖRE ankaret, högst upp i filen
+
+| | |
+|---|---|
+| Anrop | `semantic_insert { anchor_query: "the test function poor_match_aer_arlig_och_ger_exempel", content: <nytt test> }` (qa_chain.rs) |
+| Förväntat | nytt test intill ankartestet (efter, enligt mönstret i tidigare sessioner) |
+| Faktiskt | "Successfully inserted near anchor (confidence: 0.78)" — testet hamnade FÖRE `use`-satserna, först i filen |
+| Omväg | (se punkt 3) |
+
+**Diagnos:** success + hög confidence utan placementsinformation i svaret —
+samma rapporteringsgap som den tidigare semantic_insert-händelsen (ankare
+namnges inte, confidence rapporteras som ren success). Triage-kandidat:
+**(b) bugg** i placeringslogik eller **(c) saknad funktion** (explicit
+`position: after|before`-parameter + placeringsinfo i svaret).
+
+### 3. `move_node` med `target_path: "0"` duplicerade hela filen
+
+| | |
+|---|---|
+| Anrop | `move_node { source_path: "6", target_path: "0" }` (flytta testfunktion till filslut, qa_chain.rs) |
+| Förväntat | funktionen flyttad till sista positionen i source_file |
+| Faktiskt | hela filens innehåll duplicerat efter moduldokkommentaren + dubblerat `#[test]`-attribut → kompilerar ej |
+| Omväg | `undo { steps: 1 }` — revertade inserten korrekt, men den medföljande tillståndsändringen krävde deterministisk full omskrivning via `write` (innehåll verifierat via `read` först). Testsuite grön efteråt. |
+
+**Diagnos:** `target_path: "0"` tolkades som source_file och inserten gjorde
+en helhets-copy i stället för en flytt. Triage-kandidat: **(b) bugg**.
+Minst farlig av de tre eftersom `undo` fungerade — men transaktionen lämnade
+filer i tillstånd som `undo` inte fullt ut kunde återställa (ny fungerade,
+gammal testtext försvann med den trasiga inserten).
+
+### Önskade fixar (prioriterad ordning)
+1. **semantic_insert**: explicit placeringsparameter (`after|before`-ankaret)
+   + namnge vald ankarnod och positionsriktning i svaret; varning vid
+   sub-tröskel-confidence.
+2. **move_node**: validera/avvisa `target_path` som inte är en container-pos;
+   aldrig helkopiera filinnehåll vid topp-nod-target.
+3. **enum_variant_list**: antingen stöd fristående parsing av listinnehåll
+   eller neka redigering av den nodtypen med tydligt fel ("redigera föräldranoden").
+
+### Positivt (värt att bevara)
+- `edit_node` på hela funktioner (80+ rader) och `batch` med atomära
+  multi-op-transaktioner: felfritt, med korrekta diff-preview.
+- `undo` återställde den korrumperande inserten exakt.
+- Syntaxgaten fångade det farliga fallet (punkt 1) FÖRE skrivning — noll
+  bytes skrevs till fel.
+
+---
+
+## 2026-11-23 (II) — `claim_scan`/`island_scan` över MCP tappar hela fyndlistan: summary-sträng utan ankaren, "(N shown)" visar inget
+
+**Kontext:** OpenCode 2.x Code Mode (`tools.gnawtreewriter.*` via `execute`),
+GTW 0.26.1, doctor 29/29 grön, store färsk (`index_stale: false`). Syfte:
+M14-prov av de två T4-skannarna — både defaultyta (icke-tom ✓) och **fångst
+på känd dålig indata**. Probe skapad i `target/claim_scan_probe.rs`
+(gitignore:ad) med fem planterade doc-lögner + två kontrollsymbols som finns
+i storen (`get_parser`, `find_project_root`):
+
+```rust
+/// Calls [`definitely_missing_fn_xyz`] and [`also_missing_abc`] to do the work.
+/// Supported modes (fast, slow, medium, extreme) are documented elsewhere.
+/// See [`crate::core::zzz_missing_mod::zzz_missing_fn`] for details.
+/// Control symbols that DO exist in the store: [`get_parser`] and [`find_project_root`].
+pub fn probe_placeholder() {}
+```
+
+**Fångsten är FRISK — det är transporten som tappar payloaden.** Båda ytor
+jämförda per verktyg (M6):
+
+| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+|---|---|---|---|
+| `claim_scan` (MCP) | `{ files: ["target/claim_scan_probe.rs"] }` | strukturerade fynd med file:line + severity, enligt verktygets EGEN beskrivning ("anchored to file:line with severity") | endast sträng: `claim_scan: 1 source(s), 9 claims, 2 verified, 7 lie-CANDIDATES (7 shown) - candidates, not verdicts; grep to disambiguate` — inga ankaren, ingen lista; "(7 shown)" men inget visas |
+| `gnawtreewriter claim-scan --json --files target/claim_scan_probe.rs` (CLI) | samma fil | — | **full detalj**: `findings[]` med `identifier`/`file`/`line`/`severity` (HIGH på `crate::core::zzz_missing_mod::zzz_missing_fn` ✓, MEDIUM på övriga)/`claim_kind`/`why`; kontrollsymbolerna = 2 verified, ej flaggade ✓ |
+| `island_scan` (MCP) | `{ prefix: "src/" }` | rankade kandidater med nod-ankare | endast sträng: `island_scan: 564 pub surface(s) in scope, 316 have external references, 248 island-CANDIDATES (25 shown) - worst: AnchorDetector (4 method(s), src/core/anchor.rs) - candidates, not verdicts` — 248 kandidater, 25 "shown", **noll visade** |
+| `gnawtreewriter island-scan --json --prefix src/` (CLI) | samma prefix | — | **full detalj**: `findings[]` med `name`/`kind`/`file`/`line`/`signature`/`node_path`/`method_surface`/`severity`/`why` (AnchorDetector, src/core/anchor.rs:40, HIGH, node_path "13", ...) |
+
+**Diagnos:** Letaren (store-join:en) gör rätt jobb — alla fem planterade
+lögner fångas, kontrollerna verifieras, severity-skalningen (HIGH =
+kvalificerad väg) stämmer. Felet är MCP-serialiseringen: `claim_scan` och
+`island_scan` returnerar summeringssträngen där CLI:n har strukturerad JSON,
+och MCP-signaturerna har **ingen** parameter (`json`/`detail`) som kan begära
+detaljen tillbaka. Kontrast: `code_index` över SAMMA transport returnerar
+fullt strukturerade svar — så kanalen klarar payloads. För en agent på
+MCP-vägen (primärvägen i OpenCode Code Mode) är verktyget därmed oanvändbart
+för sitt angivna syfte: antalet kandidater utan ankaren kan inte åtgärdas,
+och "(N shown)" är en falsk rapport om att innehåll visas. Resultatet blir en
+odokumenterad CLI-omväg per anrop.
+
+**Omväg som användes:** CLI:n `--json` (fungerar, verifierad ovan).
+
+**Bedömning (vid triage):**
+- [ ] Använt fel?
+- [x] Bugg? — MCP-serialisering returnerar summary-strängen där
+      strukturerad payload existerar (bevisat av CLI `--json` på identisk
+      körning); "(N shown)" rapporterar visat innehåll som inte skickas.
+- [ ] Saknad funktion? — alternativ triage: MCP-signatur saknar
+      `json`/`detail`-parameter (delbugg; antingen strukturerat default-svar
+      som `code_index`, eller explcit param).
+- [ ] Sub-funktion saknas / svår att nå / inte hittad vid behov / under förmåga?
+
+**Önskade fixar:** (1) `claim_scan`/`island_scan` över MCP: returnera samma
+strukturerade payload som CLI `--json` (fyndlista med ankaren), eller lägg
+`json: boolean`-parameter; (2) korrigera "(N shown)"-formuleringen till
+"(N found; details via CLI --json)" så länge som MCP-svaret saknar listan —
+en summary som påstår sig visa innehåll är samma ärlighetsklass som en tyst
+tomvy (K1).
+
+**Positivt (värt att bevara):** M14-provet i sig är en grön bekännelse för
+letarna: defaultytor icke-tomma (639 claims/111 källor; 564 pub-ytor), fångst
+på känd dålig indata bevisad (5/5 planterade lögner, 0 falska på
+kontrollerna), och probe-filen i `target/` höll trädet rent — M14 går att
+prova utan git-spill.
+
 
 
 
