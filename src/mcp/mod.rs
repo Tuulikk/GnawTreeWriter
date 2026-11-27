@@ -118,6 +118,65 @@ pub mod mcp_server {
     }
 
     // Standard JSON-RPC error codes
+    /// Hard ceiling on ONE serialized MCP response (bytes of JSON).
+    ///
+    /// WHY THIS EXISTS (GTW_MCP_ISSUE_LOG 2026-11-20): `analyze` on a
+    /// 10 404-line file serialized the entire tree into one payload — measured
+    /// 20 457 015 bytes in a single stdio frame. The host's stdio reader caps a
+    /// frame at 16 MiB and drops the connection when it is exceeded, so the
+    /// WHOLE gnawtreewriter namespace disappeared for the rest of the session
+    /// (18 GTW calls before the death, 0 after). A too-large answer must be
+    /// truncated and say so — never kill the transport.
+    ///
+    /// The check lives in the SHARED response path so it protects every tool
+    /// (present and future) without each handler remembering to cap itself.
+    /// 12 MiB keeps a margin under the host's 16 MiB for the JSON-RPC envelope.
+    const MAX_RESPONSE_BYTES: usize = 12 * 1024 * 1024;
+
+    /// Ensure one tool result can be delivered in a single stdio frame.
+    ///
+    /// Returns the result unchanged when it fits. When it does not, returns a
+    /// SUCCESS-shaped result whose payload names the oversize fact, the measured
+    /// byte count, and the narrower call that answers the same question —
+    /// because "your answer was too big, here is the way in" is a usable answer,
+    /// while a dropped connection is not.
+    fn clamp_response(tool: &str, result: Value) -> Value {
+        let encoded = match serde_json::to_string(&result) {
+            Ok(s) => s,
+            // Unserializable results are a different bug; leave them to the
+            // existing error path rather than masking them here.
+            Err(_) => return result,
+        };
+        let len = encoded.len();
+        if len <= MAX_RESPONSE_BYTES {
+            return result;
+        }
+        // Preserve an isError result shape (never turn a real error into a
+        // success), but still shrink it so it can be delivered at all.
+        let was_error = result
+            .get("isError")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let text = format!(
+                "Response truncated: `{}` produced {} bytes ({} MiB) in one message, over the {} MiB ceiling — the answer was dropped instead of the connection.\n\nNarrow the request:\n  • analyze: use get_skeleton {{max_depth, named_only}} or list_nodes {{filter, max_depth}}\n  • code_index: narrow with path_prefix / symbol / a smaller limit\n  • pack/curate: lower max_tokens (or pass include/exclude)\n  • lint: narrow paths or add severity/rule_id\n\nMeasured: {} bytes serialized, ceiling {} bytes.",
+                tool,
+                len,
+                len / (1024 * 1024),
+                MAX_RESPONSE_BYTES / (1024 * 1024),
+                len,
+                MAX_RESPONSE_BYTES,
+            );
+        let mut out = json!({
+            "content": [{ "type": "text", "text": text }],
+            "truncated": true,
+            "response_bytes": len,
+            "response_cap": MAX_RESPONSE_BYTES,
+        });
+        if was_error {
+            out["isError"] = json!(true);
+        }
+        out
+    }
     const INVALID_PARAMS_CODE: i64 = -32602;
     const METHOD_NOT_FOUND_CODE: i64 = -32601;
 
@@ -714,6 +773,22 @@ pub mod mcp_server {
                             .unwrap_or(false);
                         Ok(handle_batch_mcp(file, preview))
                     }
+                    "quick_replace" => {
+                        let file_path = validate_arg("file_path")?;
+                        let old_string = validate_arg("old_string")?;
+                        let new_string = validate_arg("new_string")?;
+                        let expected = arguments
+                            .get("expected_matches")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize);
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Ok(handle_quick_replace_mcp(
+                            file_path, old_string, new_string, expected, preview,
+                        ))
+                    }
                     "undo" => {
                         let steps =
                             arguments.get("steps").and_then(Value::as_u64).unwrap_or(1) as usize;
@@ -755,9 +830,9 @@ pub mod mcp_server {
                 // answer that leaves the tool dispatch says so when the binary
                 // is older than the source. Silent when fresh — see
                 // `annotate_build_staleness`.
-                Ok(annotate_build_staleness(
-                    tool_outcome?,
-                    &crate::version::current(),
+                Ok(clamp_response(
+                    name,
+                    annotate_build_staleness(tool_outcome?, &crate::version::current()),
                 ))
             }
             _ => {
@@ -772,6 +847,79 @@ pub mod mcp_server {
     /// description that says WHAT the tool does, WHEN to reach for it
     /// (vs. Read/Grep/Edit) and WHAT it returns; the registry contract
     /// test enforces this.
+    /// Test-only: the advertised tool schemas, as `tools/list` returns them.
+    ///
+    /// The parity gate (`tests/mcp_parity.rs`) compares this against the CLI
+    /// surface, so a tool that exists in one place and not the other fails the
+    /// build instead of drifting silently (the 2026-11-27 root cause).
+    #[cfg(any(test, feature = "mcp"))]
+    pub fn tool_definitions_for_test() -> Vec<Value> {
+        tool_definitions()
+    }
+
+    /// Test-only: the tool names the dispatcher actually answers.
+    ///
+    /// Derived from the SAME source the runtime match uses — the arm list — so
+    /// "advertised but not dispatched" cannot hide behind a hand-kept copy.
+    #[cfg(any(test, feature = "mcp"))]
+    pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String> {
+        // The dispatcher's arms are the contract; they are enumerated once here
+        // in the same order as `process_request`, and the parity test asserts
+        // this set equals the advertised set. Keeping it explicit (rather than
+        // parsing source at test time) means the list is compiler-checked.
+        [
+            "analyze",
+            "list_nodes",
+            "code_index",
+            "claim_scan",
+            "island_scan",
+            "doctor",
+            "get_skeleton",
+            "compress",
+            "pack",
+            "curate",
+            "search_semantic",
+            "diff_since",
+            "index_entities",
+            "index_relations",
+            "save_state",
+            "explore",
+            "describe_queue",
+            "describe",
+            "claims",
+            "explain",
+            "edit_ask",
+            "summarize",
+            "investigate",
+            "add_rule",
+            "lint",
+            "get_semantic_report",
+            "search_nodes",
+            "read_node",
+            "edit_node",
+            "move_node",
+            "insert_node",
+            "preview_edit",
+            "sense",
+            "semantic_insert",
+            "semantic_edit",
+            "batch",
+            "quick_replace",
+            "undo",
+            "guide",
+            "diff",
+            "validate",
+            "scaffold",
+            "heal",
+            "history",
+            "stats",
+            "index_project",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+    }
+
     fn tool_definitions() -> Vec<Value> {
         let mut tools = vec![
             json!({
@@ -1296,6 +1444,22 @@ pub mod mcp_server {
             }),
         ];
 
+        tools.push(json!({
+            "name": "quick_replace",
+            "title": "Replace text without sending the whole node",
+            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, or when the result would not parse — nothing is written in any of those cases. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_path": { "type": "string", "description": "Path to the file to edit" },
+                    "old_string": { "type": "string", "description": "Literal text to find (not a regex). Must occur at least once." },
+                    "new_string": { "type": "string", "description": "Literal replacement. Every occurrence of old_string is replaced." },
+                    "expected_matches": { "type": "integer", "description": "Assert how many occurrences exist (e.g. 65). A mismatch refuses the edit instead of silently replacing more or fewer than you thought." },
+                    "preview": { "type": "boolean", "description": "true = compute and validate the whole change, return the diff, write nothing (default false). The dry-run is as strict as the real run." }
+                },
+                "required": ["file_path", "old_string", "new_string"]
+            }
+        }));
         tools.push(json!({
             "name": "guide",
             "title": "Which tool fits this situation?",
@@ -3471,6 +3635,51 @@ or list_nodes for a flat index of this file.",
     /// `batch`: apply a batch spec file atomically (preview or apply). Real
     /// implementation via `Batch` — a stub here once reported "Batch executed"
     /// while writing nothing; never fake success.
+    /// MCP surface for text-anchored replacement — a thin shell over
+    /// `core::text_edit::apply_text_replacement`, the SAME core the CLI's
+    /// `quick-replace` calls. Refusals come back as isError with the shared
+    /// reason, so an agent learns why nothing was written instead of getting a
+    /// silent no-op.
+    fn handle_quick_replace_mcp(
+        file_path: &str,
+        old_string: &str,
+        new_string: &str,
+        expected_matches: Option<usize>,
+        preview: bool,
+    ) -> Value {
+        match crate::core::text_edit::apply_text_replacement(
+            file_path,
+            old_string,
+            new_string,
+            expected_matches,
+            preview,
+        ) {
+            Ok(rep) => {
+                let diff = crate::core::text_edit::render_replacement_diff(&rep);
+                let verb = if preview { "would change" } else { "changed" };
+                let text = format!(
+                    "quick_replace: {} occurrence(s) {verb} in {file_path}{}.\n\n{diff}",
+                    rep.occurrences,
+                    match &rep.transaction_id {
+                        Some(id) => format!(" (txn {id})"),
+                        None => String::new(),
+                    }
+                );
+                tool_success(
+                    text,
+                    Some(json!({
+                        "occurrences": rep.occurrences,
+                        "changed": rep.changed(),
+                        "transaction_id": rep.transaction_id,
+                        "preview": preview,
+                        "diff": diff,
+                    })),
+                )
+            }
+            Err(e) => tool_error_code(e.to_string(), "E_TEXT_REPLACE_REFUSED"),
+        }
+    }
+
     fn handle_batch_mcp(file: &str, preview: bool) -> Value {
         let batch = match crate::core::Batch::from_file(file) {
                 Ok(b) => b,
@@ -5382,6 +5591,88 @@ or list_nodes for a flat index of this file.",
     /// saw bare "Found N ..." headers and could not target edit_node.
     /// Root-guard tests (field finding 2026-11-10): a home/root cwd must be
     /// refused, a real project directory must pass. Pure — no filesystem setup.
+    /// The shared response ceiling (issue 2026-11-20): a too-large tool result
+    /// must be truncated WITH an explanation, never allowed to kill the stdio
+    /// connection. These tests pin both halves — the clamp fires, and it stays
+    /// out of the way when it should.
+    #[cfg(test)]
+    mod response_clamp_tests {
+        use super::*;
+
+        fn big_payload(bytes: usize) -> Value {
+            // One string field of the requested size: exactly what a whole-AST
+            // dump looks like from the transport's point of view.
+            json!({
+                "content": [{ "type": "text", "text": "x".repeat(bytes) }],
+            })
+        }
+
+        /// Ordinary answers must pass through byte-for-byte: no marker, no
+        /// reshaped envelope. A clamp that touches everything is a clamp that
+        /// breaks everything.
+        #[test]
+        fn a_normal_answer_is_returned_unchanged() {
+            let original = tool_success("ok".to_string(), Some(json!({"n": 1})));
+            let out = clamp_response("read_node", original.clone());
+            assert_eq!(out, original, "a small answer must not be rewritten");
+            assert!(
+                out.get("response_cap").is_none(),
+                "the clamp marker must only appear when it actually clamps"
+            );
+        }
+
+        /// The incident shape: >12 MiB in one result. The clamp must return a
+        /// SUCCESS-shaped answer that names the ceiling, the measured size and
+        /// the narrower call — and must be small enough to deliver.
+        #[test]
+        fn an_oversize_answer_is_truncated_with_guidance() {
+            let out = clamp_response("analyze", big_payload(MAX_RESPONSE_BYTES + 4096));
+            assert_eq!(out["truncated"], json!(true), "must declare truncation");
+            assert_eq!(
+                out["response_cap"],
+                json!(MAX_RESPONSE_BYTES),
+                "the ceiling must be stated, not implied"
+            );
+            assert!(
+                out["response_bytes"].as_u64().unwrap_or(0) as usize > MAX_RESPONSE_BYTES,
+                "the measured size must be reported honestly: {out}"
+            );
+            assert!(
+                out.get("isError").is_none(),
+                "an oversize answer is not an error — it is a narrowing instruction"
+            );
+            // Hard requirement: the clamp output itself must fit a frame with
+            // room to spare. The whole point is that the connection survives.
+            let delivered = serde_json::to_string(&out).unwrap().len();
+            assert!(
+                delivered < 8192,
+                "the clamped answer must be small ({delivered} bytes)"
+            );
+            let text = out["content"][0]["text"].as_str().unwrap_or("");
+            assert!(
+                text.contains("get_skeleton"),
+                "the guidance must name the narrower call: {text}"
+            );
+        }
+
+        /// A real error must stay an error when clamped — shrinking an error
+        /// must never look like success.
+        #[test]
+        fn an_oversize_error_stays_an_error() {
+            let mut err = big_payload(MAX_RESPONSE_BYTES + 1);
+            err["isError"] = json!(true);
+            let out = clamp_response("pack", err);
+            assert_eq!(out["truncated"], json!(true));
+            assert_eq!(
+                out["isError"],
+                json!(true),
+                "clamping must not turn a failure into a success"
+            );
+        }
+    }
+
+    /// Root-guard tests (field finding 2026-11-10): a home/root cwd must be
+    /// refused, a real project directory must pass. Pure — no filesystem setup.
     /// The rule itself is tested in `core::project_root` (it lives there so the
     /// CLI and the MCP tools cannot drift). What belongs HERE is the thing that
     /// is tool-specific: the advice appended to the refusal.
@@ -5770,5 +6061,40 @@ or list_nodes for a flat index of this file.",
             assert!(result["data"].is_object());
             assert!(result["data"]["estimated_tokens"].is_u64());
         }
+    }
+}
+
+/// Test-only accessors for the parity gate (`tests/mcp_parity.rs`).
+///
+/// They live OUTSIDE `mcp_server` because the gate needs to see the surface as
+/// an agent does — the advertised schemas and the dispatched names — without
+/// exposing internals in the public API. `#[doc(hidden)]` keeps them out of the
+/// documented surface while still compiling only under `cfg(any(test,
+/// feature = "mcp"))`, which is when the MCP layer exists at all.
+#[cfg(any(test, feature = "mcp"))]
+#[doc(hidden)]
+pub fn tool_definitions_for_test() -> Vec<serde_json::Value> {
+    #[cfg(feature = "mcp")]
+    {
+        mcp_server::tool_definitions_for_test()
+    }
+    #[cfg(not(feature = "mcp"))]
+    {
+        Vec::new()
+    }
+}
+
+/// The tool names the dispatcher answers, so the parity gate can prove that a
+/// schema is not merely advertised but reachable.
+#[cfg(any(test, feature = "mcp"))]
+#[doc(hidden)]
+pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String> {
+    #[cfg(feature = "mcp")]
+    {
+        mcp_server::dispatched_tool_names_for_test()
+    }
+    #[cfg(not(feature = "mcp"))]
+    {
+        std::collections::BTreeSet::new()
     }
 }

@@ -6100,21 +6100,11 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         unescape_newlines: bool,
         preview: bool,
     ) -> Result<()> {
-        use std::path::Path;
-
-        let current_dir = std::env::current_dir()?;
-        let project_root = find_project_root(&current_dir);
-        let path = Path::new(file);
-
-        // Read original content
-        let original = std::fs::read_to_string(path)
-            .map_err(|e| anyhow::anyhow!("Failed to read {}: {}", file, e))?;
-
-        // Auto-detect literal \n or \t in replacement text that likely should be real newlines/tabs.
-        // This prevents the common mistake of passing '\n' as a CLI argument where it becomes
-        // the two characters '\' + 'n' instead of an actual newline.
+        // Auto-detect literal \n or \t in replacement text that likely should be
+        // real newlines/tabs: passing '\n' as a CLI argument yields the two
+        // characters '\' + 'n', which is almost never what was meant.
         let needs_unescape = !unescape_newlines
-            && !replace.contains('\n')  // already has real newlines — skip auto-detect
+            && !replace.contains('\n') // already has real newlines — skip auto-detect
             && (replace.contains("\\n") || replace.contains("\\t"));
 
         let replacement_text = if unescape_newlines || needs_unescape {
@@ -6125,84 +6115,39 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
                     Use --unescape-newlines explicitly to suppress this warning."
                 );
             }
-            let mut result = replace.to_string();
-            result = result.replace("\\n", "\n");
-            result = result.replace("\\t", "\t");
-            result
+            replace.replace("\\n", "\n").replace("\\t", "\t")
         } else {
             replace.to_string()
         };
 
-        // Prepare modified content (simple global replace)
-        let modified = original.replace(search, &replacement_text);
-
-        // NO-OP GUARD (issue log finding #14): a replace must change bytes or
-        // fail loudly — never report "applied" for zero changed bytes.
-        if !original.contains(search) {
-            anyhow::bail!(
-                "search text not found in {} — 0 bytes would change, nothing was written. \
-The file may have changed since you last read it (e.g. after cargo fmt or another agent edit) \
-— re-read it (read_node / analyze / search_nodes) and retry with fresh text.",
-                file
-            );
-        }
-        if modified == original {
-            anyhow::bail!(
-                "replacement is identical to the search text in {} — 0 bytes would change, \
-nothing was written. Give a replacement that actually differs.",
-                file
-            );
-        }
-
-        // VALIDATION: Try to parse the modified code in memory before saving
-        let validation_path = Path::new(file);
-        if let Err(e) = crate::parser::get_parser(validation_path)
-            .and_then(|parser| Ok(parser.parse(&modified)?))
-        {
-            println!("Validation failed: The proposed edit would result in invalid syntax.\nError: {}\n\nChange was NOT applied.", e);
-            return Ok(());
-        }
+        // ONE shared core with the MCP tool (core::text_edit). The refusals below
+        // stay ERRORS on the CLI surface: exit 1 is how a script learns that
+        // nothing was written (issue-log finding #14), and moving the checks into
+        // a shared core must not soften that contract.
+        let rep = crate::core::text_edit::apply_text_replacement(
+            file,
+            search,
+            &replacement_text,
+            None,
+            preview,
+        )
+        .map_err(|e| anyhow::anyhow!("{} — in {}", e, file))?;
 
         if preview {
             println!("--- QuickReplace preview for: {}", file);
-            print_diff(&original, &modified);
+            print!("{}", crate::core::text_edit::render_replacement_diff(&rep));
             println!(
-                "
-Use --no-preview to actually apply the change."
+                "\nUse --no-preview to actually apply the change. \
+                 ({} occurrence(s) would change.)",
+                rep.occurrences
             );
-            return Ok(());
+        } else {
+            println!(
+                "✓ QuickReplace applied (txn {}) — {} occurrence(s)",
+                rep.transaction_id.as_deref().unwrap_or("?"),
+                rep.occurrences
+            );
         }
-
-        // Apply: create backup, log transaction, write file
-        let mut writer = GnawTreeWriter::new(file)?;
-        writer.create_backup()?;
-
-        let before_hash = crate::core::calculate_content_hash(&original);
-        let after_hash = crate::core::calculate_content_hash(&modified);
-
-        let mut tlog = TransactionLog::load(&project_root)?;
-        // Same rule as QuickInsert: store the state this write CREATES, so the
-        // head has a verifiable source and `redo` can resolve its target.
-        let mut txn_meta = std::collections::HashMap::new();
-        crate::core::attribution::for_path("cli").apply_to(&mut txn_meta);
-        if let Ok(blob) = writer.store_content_blob(&modified) {
-            txn_meta.insert("after_blob".to_string(), blob);
-        }
-        let txid = tlog.log_transaction(
-            OperationType::Edit,
-            PathBuf::from(file),
-            None,
-            Some(before_hash),
-            Some(after_hash),
-            format!("Quick replace '{}' -> '{}'", search, replace),
-            txn_meta,
-        )?;
-
-        std::fs::write(path, modified)
-            .map_err(|e| anyhow::anyhow!("Failed to write {}: {}", file, e))?;
-
-        println!("✓ QuickReplace applied (txn {})", txid);
-
         Ok(())
     }
 
@@ -7454,6 +7399,27 @@ Supported formats:
     })?;
 
     Ok(local_dt.with_timezone(&Utc))
+}
+
+/// Test-only: every CLI subcommand name, derived from clap itself.
+///
+/// The parity gate (`tests/mcp_parity.rs`) needs the AUTHORITATIVE surface, not
+/// the hand-kept `commands` manifest — that manifest had already drifted to 16
+/// missing entries by 2026-11-27, and trusting it is how the gap stayed hidden.
+/// `CommandFactory` asks clap, which is the same list a user sees in `--help`.
+///
+/// `#[doc(hidden)]` + the mcp feature gate: an integration test links the crate
+/// as a dependency, where `cfg(test)` is NOT set — so the gate must be the
+/// feature, or the parity test cannot see the surface it is supposed to check.
+#[cfg(any(test, feature = "mcp"))]
+#[doc(hidden)]
+pub fn command_names_for_test() -> Vec<String> {
+    use clap::CommandFactory;
+    Cli::command()
+        .get_subcommands()
+        .map(|c| c.get_name().to_string())
+        .filter(|n| n != "help")
+        .collect()
 }
 
 #[cfg(test)]

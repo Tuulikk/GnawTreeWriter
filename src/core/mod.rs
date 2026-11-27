@@ -57,6 +57,7 @@ pub mod state;
 pub mod state_head;
 pub mod stats;
 pub mod tag_manager;
+pub mod text_edit;
 pub mod token_count;
 pub mod transaction_log;
 pub mod undo_redo;

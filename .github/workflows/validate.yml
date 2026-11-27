@@ -39,6 +39,21 @@ jobs:
       - name: Run unit tests
         run: cargo test
 
+      # CLI <-> MCP parity gate (owner directive 2026-11-27): every CLI command
+      # must have a decided MCP story, every Mcp(...) mapping must resolve to a
+      # real advertised+dispatched tool, and schema/dispatch must agree in both
+      # directions. Without this gate 32 CLI commands sat without an MCP tool
+      # while every other check stayed green — the gap was invisible, not hidden.
+      - name: CLI/MCP parity gate
+        run: cargo test --features mcp --test mcp_parity
+
+      # Discoverable in CI, not just locally: prints the surface counts and the
+      # commands still lacking an MCP tool, so the log shows the gap shrinking.
+      - name: CLI/MCP parity report
+        run: |
+          cargo build --features mcp
+          GTW_BIN=target/debug/gnawtreewriter python3 scripts/mcp-parity.py target/debug/gnawtreewriter | head -12
+
       - name: Run clippy
         run: cargo clippy -- -D warnings
 
