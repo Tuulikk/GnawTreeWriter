@@ -1644,7 +1644,7 @@ pub mod mcp_server {
             json!({
                 "name": "add_rule",
                 "title": "Add a lint rule",
-                "description": "Validate and add a semgrep-like lint rule to gnawtreewriter.rules.yaml. The pattern must be valid code for the language, with $X placeholders. Pass `fix` to attach a rewrite template (also validated) — the rule then becomes applyable via the lint tool with fix: true.",
+                "description": "Validate and add a semgrep-like lint rule to gnawtreewriter.rules.yaml. The pattern must be valid code for the language, with $X placeholders. Pass `fix` to attach a rewrite template (also validated) — the rule then becomes applyable via the lint tool with fix: true. WHEN: a project convention keeps being violated and you want it caught mechanically from now on — prefer this over re-warning about it in prose. Do NOT use it for a one-off search; `lint` with pattern+language does that without writing a rule.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2030,7 +2030,7 @@ pub mod mcp_server {
         tools.push(json!({
             "name": "index_project",
             "title": "Build the semantic search index (background)",
-            "description": "Build the SEMANTIC (vector) index that satellite sense searches — the MCP-side equivalent of `gnawtreewriter ai index`, same pipeline, same GPU/20%-VRAM gate. NOT index_entities, which extracts the knowledge graph. Runs in the BACKGROUND: call with {\"action\":\"start\"} (default), then poll {\"action\":\"status\"} until running=false and read last_run — full runs take ~1-2 min on GPU. Until it has completed once, satellite sense (no file_path) has nothing to search; zoom sense works regardless. Example: {\"action\": \"status\"}.",
+            "description": "Build the SEMANTIC (vector) index that satellite sense searches — the MCP-side equivalent of `gnawtreewriter ai index`, same pipeline, same GPU/20%-VRAM gate. NOT index_entities, which extracts the knowledge graph. Runs in the BACKGROUND: call with {\"action\":\"start\"} (default), then poll {\"action\":\"status\"} until running=false and read last_run — full runs take ~1-2 min on GPU. Until it has completed once, satellite sense (no file_path) has nothing to search; zoom sense works regardless. WHEN: sense without a file_path answers 'no index' / zero hits, or you changed the embedding setup. Do NOT call it as a refresh after every edit — the index is incremental and `code_index mode=refresh` is the cheap structural update. Example: {\"action\": \"status\"}.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -5960,6 +5960,8 @@ or list_nodes for a flat index of this file.",
         ("Where is X implemented? (no file in mind)", "sense", "sense {\"query\": \"how is undo implemented\"}"),
         ("What is in this file? (shape, not bodies)", "get_skeleton", "get_skeleton {\"file_path\": \"src/cli.rs\", \"max_depth\": 2}"),
         ("Give me node paths for a file", "list_nodes", "list_nodes {\"file_path\": \"src/cli.rs\", \"filter\": \"function_item\"}"),
+        ("I have a line number or search hit - which node is it?", "locate", "locate {\"file_path\": \"src/core/mod.rs\", \"line\": 885}"),
+        ("Where is a function by NAME (no path)?", "locate", "locate {\"file_path\": \"a.rs\", \"name\": \"parse_file\", \"kind\": \"function\"}"),
         ("Read exactly one block of code", "read_node", "read_node {\"file_path\": \"a.rs\", \"node_path\": \"35.2.105\"}"),
         ("Change a function/struct you located", "edit_node", "edit_node {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn x() {}\"}"),
         ("Change X without knowing the node", "semantic_edit", "semantic_edit {\"file_path\": \"a.rs\", \"query\": \"the backup init\", \"content\": \"...\"}"),
