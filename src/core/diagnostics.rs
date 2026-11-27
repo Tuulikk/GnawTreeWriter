@@ -562,6 +562,103 @@ impl DoctorReport {
         }
     }
 
+    /// An INTERRUPTED BATCH leaves a consistent-but-INCOMPLETE state.
+    ///
+    /// Measured 2026-11-27 with a real SIGKILL mid-batch (400-file `replace_text`):
+    /// 4 of 400 files were changed, the journal recorded exactly those 4 with
+    /// MATCHING after-hashes, and `doctor` said "no interrupted operations — journal
+    /// and files agree". They did agree; the batch as a WHOLE was simply unfinished.
+    ///
+    /// `check_interrupted_operations` asks about CONSISTENCY (does a file disagree
+    /// with its journal entry?). This asks about COMPLETENESS (did a declared
+    /// multi-file change finish?). A handled error rolls back and leaves no trace by
+    /// design; an abrupt kill leaves exactly this: a fully journalled PREFIX of a
+    /// larger declared change.
+    ///
+    /// The declared size is recorded by `Batch::apply` in every member's
+    /// `declared_operations`, so the comparison uses two facts the batch itself owns
+    /// — no reconstruction, no guessing from descriptions.
+    ///
+    /// Read-only: reports, never repairs. A batch may have been interrupted ON
+    /// PURPOSE, so rolling it back automatically would be an unwanted destruction.
+    pub fn check_incomplete_batches(&mut self, project_root: &std::path::Path) {
+        use crate::core::transaction_log::TransactionLog;
+        let Ok(tlog) = TransactionLog::load(project_root) else {
+            return;
+        };
+        let Ok(history) = tlog.get_full_history() else {
+            return;
+        };
+
+        // group change_id -> (declared, journalled file names)
+        let mut groups: std::collections::HashMap<String, (Option<usize>, Vec<String>)> =
+            std::collections::HashMap::new();
+        for tx in &history {
+            let Some(id) = tx.metadata.get("change_id") else {
+                continue;
+            };
+            if !id.starts_with("auto:batch-") {
+                continue;
+            }
+            let declared = tx
+                .metadata
+                .get("declared_operations")
+                .and_then(|n| n.parse::<usize>().ok());
+            let entry = groups.entry(id.clone()).or_insert((None, Vec::new()));
+            if entry.0.is_none() {
+                entry.0 = declared;
+            }
+            entry.1.push(tx.file_path.display().to_string());
+        }
+
+        let mut incomplete: Vec<String> = Vec::new();
+        for (id, (declared, members)) in &groups {
+            if let Some(n) = declared {
+                // Distinct FILES, not transactions: an interrupted retry may log the
+                // same file twice, and counting rows would hide the shortfall.
+                let distinct: std::collections::HashSet<&String> = members.iter().collect();
+                if *n > distinct.len() {
+                    incomplete.push(format!(
+                        "{id}: declared {n} operation(s), {} journalled — stopped \
+                             part-way. Files touched: {}",
+                        distinct.len(),
+                        distinct
+                            .iter()
+                            .map(|m| m.rsplit('/').next().unwrap_or(m))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+            }
+        }
+
+        if incomplete.is_empty() {
+            self.record_check(DoctorCheck {
+                category: "durability".to_string(),
+                name: "incomplete_batches".to_string(),
+                status: "pass".to_string(),
+                message: "Inga ofullständiga batchar (deklarerat antal operationer matchar \
+                              journalförda filer)"
+                    .to_string(),
+                detail: None,
+            });
+        } else {
+            self.record_check(DoctorCheck {
+                category: "durability".to_string(),
+                name: "incomplete_batches".to_string(),
+                status: "warn".to_string(),
+                message: format!(
+                    "{} batch(ar) stoppade halvvägs: deklarerat antal operationer matchar \
+                         inte antalet journalförda filer. Tillståndet är KONSEKVENT (journal och \
+                         filer stämmer) men OFULLSTÄNDIGT. Granska och slutför eller rulla \
+                         tillbaka för hand — GTW rullar inte tillbaka automatiskt, eftersom en \
+                         avbruten batch kan ha varit avsiktligt avbruten.",
+                    incomplete.len()
+                ),
+                detail: Some(incomplete.join("; ")),
+            });
+        }
+    }
     /// AVBROTTSSÄKERHET (operatören 2026-11-27): rollback vid hanterat fel är
     /// INTE samma sak som säkerhet vid avbrott mitt i en operation.
     ///
@@ -1178,6 +1275,11 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     // Avbrottssäkerhet (operatören 2026-11-27): en avbruten operation kan
     // inte rullas tillbaka (processen är död) — men den ska SYNAS.
     report.check_interrupted_operations(project_root);
+    // COMPLETENESS is a different question from CONSISTENCY: an abrupt kill leaves
+    // a state where every file matches its journal entry, yet a declared multi-file
+    // change stopped part-way (measured: 4 of 400 files). The check above cannot see
+    // that, because nothing is inconsistent.
+    report.check_incomplete_batches(project_root);
     report.check_knowledge_graph(project_root);
     report.check_code_index_store(project_root);
 
@@ -1193,6 +1295,112 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     report.check_semantic_store(project_root);
     report.check_binary_freshness(project_root);
     report
+}
+
+#[cfg(test)]
+mod incomplete_batch_tests {
+    // No `use super::*`: every item is referenced through its full path so the test
+    // states exactly what it depends on.
+
+    /// An interrupted batch must be VISIBLE afterwards, and a completed one must not
+    /// be flagged.
+    ///
+    /// Measured 2026-11-27 with a real SIGKILL mid-batch (400-file replace_text):
+    /// 4 of 400 files changed, each journalled with a MATCHING after-hash. The
+    /// existing `check_interrupted_operations` rightly said "journal and files agree"
+    /// — they did — while the batch as a whole was unfinished. Consistency and
+    /// completeness are different questions; this pins the second.
+    #[test]
+    fn an_interrupted_batch_is_reported_as_incomplete() -> anyhow::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().to_path_buf();
+        std::fs::create_dir_all(root.join(".git"))?;
+
+        let files: Vec<_> = (0..6)
+            .map(|i| {
+                let p = root.join(format!("f{i}.txt"));
+                std::fs::write(&p, format!("value {i}\n")).expect("write");
+                p
+            })
+            .collect();
+
+        // Simulate a batch that DECLARED 6 operations but journalled only 2 — the
+        // shape an abrupt kill leaves behind.
+        let mut tlog = crate::core::TransactionLog::load(&root)?;
+        for p in files.iter().take(2) {
+            let mut meta = std::collections::HashMap::new();
+            meta.insert("change_id".to_string(), "auto:batch-TEST".to_string());
+            meta.insert("declared_operations".to_string(), "6".to_string());
+            tlog.log_transaction(
+                crate::core::OperationType::Edit,
+                p.clone(),
+                None,
+                Some("before".to_string()),
+                Some("after".to_string()),
+                "Batch apply: test".to_string(),
+                meta,
+            )?;
+        }
+        drop(tlog);
+
+        let mut report = crate::core::diagnostics::DoctorReport::default();
+        report.check_incomplete_batches(&root);
+        let found = report
+            .checks
+            .iter()
+            .find(|c| c.name == "incomplete_batches")
+            .expect("the check must be present");
+        assert_eq!(
+            found.status, "warn",
+            "a batch declaring 6 but journalling 2 must be reported: {found:?}"
+        );
+        assert!(
+            found.message.contains("stoppade halvvägs"),
+            "the message must say it stopped part-way: {}",
+            found.message
+        );
+        Ok(())
+    }
+
+    /// A COMPLETED batch must not be flagged — the check must not become noise.
+    #[test]
+    fn a_completed_batch_is_not_flagged() -> anyhow::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().to_path_buf();
+        std::fs::create_dir_all(root.join(".git"))?;
+
+        let mut tlog = crate::core::TransactionLog::load(&root)?;
+        for i in 0..3 {
+            let p = root.join(format!("g{i}.txt"));
+            std::fs::write(&p, format!("v{i}\n")).expect("write");
+            let mut meta = std::collections::HashMap::new();
+            meta.insert("change_id".to_string(), "auto:batch-OK".to_string());
+            meta.insert("declared_operations".to_string(), "3".to_string());
+            tlog.log_transaction(
+                crate::core::OperationType::Edit,
+                p,
+                None,
+                Some("b".to_string()),
+                Some("a".to_string()),
+                "Batch apply: ok".to_string(),
+                meta,
+            )?;
+        }
+        drop(tlog);
+
+        let mut report = crate::core::diagnostics::DoctorReport::default();
+        report.check_incomplete_batches(&root);
+        let found = report
+            .checks
+            .iter()
+            .find(|c| c.name == "incomplete_batches")
+            .expect("the check must be present");
+        assert_eq!(
+            found.status, "pass",
+            "3 declared and 3 journalled is complete: {found:?}"
+        );
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -471,6 +471,20 @@ impl Batch {
             "auto:batch-{}",
             chrono::Utc::now().format("%Y%m%dT%H%M%S%.3f")
         );
+        // HOW MANY OPERATIONS THIS BATCH DECLARED, recorded before the first write.
+        //
+        // WHY (owner directive 2026-11-27 point 4): an abrupt kill leaves a
+        // CONSISTENT but INCOMPLETE state — measured with a real SIGKILL mid-batch:
+        // 4 of 400 files changed, each journalled with a matching after-hash, and
+        // `doctor` correctly reported "journal and files agree". They did agree; the
+        // batch just never finished. Completeness and consistency are different
+        // questions, and the journal could not answer the first because it stored
+        // only what the batch COMPLETED.
+        //
+        // Writing the declared count into every member's metadata makes the
+        // comparison possible without new infrastructure: journalled members vs
+        // declared operations.
+        let declared_operations = self.operations.len().to_string();
 
         for fd in &diffs {
             // If no change, skip
@@ -539,6 +553,12 @@ impl Batch {
                 attr.change_id = Some(batch_change_id.clone());
             }
             attr.apply_to(&mut txn_meta);
+            // The DECLARED size of the change, so a later reader can tell "finished"
+            // from "stopped part-way" (see declared_operations above).
+            txn_meta.insert(
+                "declared_operations".to_string(),
+                declared_operations.clone(),
+            );
             // The newest state must have a verifiable content source (rule #3):
             // batch writes the file directly, so the pre-edit blob cannot carry
             // it and `writer.edit` is not in the path.
