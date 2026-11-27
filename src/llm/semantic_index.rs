@@ -1,4 +1,199 @@
 use anyhow::Result;
+
+impl SemanticIndexManager {
+    /// The embedder id that `sense` will actually run now.
+    ///
+    /// Exposed so callers ask "does the store match REALITY?" instead of
+    /// hardcoding a model name (the 2026-11-13 lesson: a hardcoded
+    /// "bge-base-en-v1.5"/768 recorded a lie the moment the model changed).
+    #[cfg(feature = "ai")]
+    pub fn expected_model_id() -> &'static str {
+        crate::llm::AiManager::index_model().id()
+    }
+
+    #[cfg(not(feature = "ai"))]
+    pub fn expected_model_id() -> &'static str {
+        "bge-base-en-v1.5"
+    }
+
+    /// Count vectors and distinct files without loading them into memory.
+    ///
+    /// A cheap `COUNT(*)` + `COUNT(DISTINCT file_path)` is what separates
+    /// "nothing there" from "plenty there, provenance unknown" — the distinction
+    /// the old gate could not make.
+    fn store_counts(&self) -> Result<(usize, usize)> {
+        let db = self.storage_dir.join("embeddings.db");
+        if !db.exists() {
+            return Ok((0, 0));
+        }
+        let conn = self.open_db()?;
+        let vectors: i64 = conn
+            .query_row("SELECT COUNT(*) FROM embeddings", [], |r| r.get(0))
+            .unwrap_or(0);
+        let files: i64 = conn
+            .query_row(
+                "SELECT COUNT(DISTINCT file_path) FROM embeddings",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        Ok((vectors.max(0) as usize, files.max(0) as usize))
+    }
+
+    /// Classify the store into the five states that actually differ.
+    ///
+    /// This replaces the single `model_info.dimension > 0` question that made a
+    /// full store report "no index" (Motor2, 2026-11-27). Order matters:
+    ///   1. no vectors           -> Missing        (nothing to lose)
+    ///   2. no usable stamp      -> OriginUnknown  (data present, provenance absent)
+    ///   3. stamp disagrees      -> Incompatible   (different embedding space)
+    ///   4. stamp agrees         -> Usable, unless the store looks half-written
+    ///
+    /// `expected_model` is the embedder that will run now; pass it so the
+    /// comparison is against reality rather than a hardcoded name.
+    pub fn classify_store(&self, expected_model: &str) -> StoreState {
+        let (vectors, files) = match self.store_counts() {
+            Ok(c) => c,
+            Err(e) => {
+                return StoreState::Incomplete {
+                    vectors: 0,
+                    reason: format!("the store could not be read: {e}"),
+                }
+            }
+        };
+        if vectors == 0 {
+            return StoreState::Missing;
+        }
+
+        let info = match self.get_model_info() {
+            Ok(Some(i)) if i.dimension > 0 && !i.model_name.trim().is_empty() => i,
+            // A stamp-less store is NOT missing: the vectors are there. This is
+            // the exact case Motor2 was in (7 633 vectors, empty model_info).
+            _ => return StoreState::OriginUnknown { vectors, files },
+        };
+
+        if info.model_name != expected_model {
+            return StoreState::Incompatible {
+                stored_model: info.model_name,
+                stored_dim: info.dimension,
+                expected_model: expected_model.to_string(),
+            };
+        }
+
+        // Stamp agrees. Is the store plausibly whole? A run that dies mid-way
+        // leaves the stamp from a PREVIOUS run and a partial vector set; we
+        // cannot know the intended total, so we report what is measurable and
+        // let the operator decide. A store with vectors but no stamped model
+        // was already caught above.
+        StoreState::Usable {
+            vectors,
+            files,
+            model: info.model_name,
+        }
+    }
+}
+/// The five states a semantic store can be in, and what each one permits.
+///
+/// WHY THIS EXISTS (owner directive 2026-11-27): the old gate asked ONE
+/// question — "is `model_info.dimension > 0`?" — and answered "no index" for
+/// every other case. That conflated four very different situations:
+///
+/// * a store that was never built (nothing to lose),
+/// * a store with vectors but no model stamp (usable content, unknown origin),
+/// * a store built by a different model (incompatible, would rank noise),
+/// * a store that is empty or half-written (incomplete — a run died).
+///
+/// Conflating them made a full store of 7 633 vectors report "no index" and
+/// left the operator with no way to tell "miss" from "unknown" from "wrong".
+/// It also risked the opposite sin: treating "no metadata" as automatic
+/// approval, which would silently rank ModernBERT vectors with a BGE query.
+///
+/// The rule this encodes: ABSENCE OF METADATA MUST NOT HIDE DATA, AND MUST NOT
+/// APPROVE IT EITHER. A store with vectors and no stamp is USABLE FOR
+/// INSPECTION and must be labelled `OriginUnknown` — never `Missing`, and never
+/// `Usable` as if it had been verified.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoreState {
+    /// No store, or a store with zero vectors: nothing to search.
+    Missing,
+    /// Vectors exist but `model_info` is absent or dimension-less.
+    ///
+    /// The vectors are real and can be searched (with a lower-trust ranking
+    /// path); their provenance is simply not recorded. This is the state that
+    /// used to be misreported as "no index".
+    OriginUnknown { vectors: usize, files: usize },
+    /// A model stamp exists and names a different embedder than the one that
+    /// will run now. Ranking would compare vectors from two different spaces.
+    Incompatible {
+        stored_model: String,
+        stored_dim: usize,
+        expected_model: String,
+    },
+    /// The stamp agrees but the store looks half-written: a run died, or the
+    /// store predates files that now exist. Searchable, but say so.
+    Incomplete { vectors: usize, reason: String },
+    /// Stamp agrees, vectors exist, nothing looks wrong.
+    Usable {
+        vectors: usize,
+        files: usize,
+        model: String,
+    },
+}
+
+impl StoreState {
+    /// Can `sense` answer from this store at all?
+    ///
+    /// `OriginUnknown` is searchable BY DESIGN: the data is there and refusing
+    /// to look at it would be the "absence of metadata hides data" failure.
+    /// `Incompatible` is NOT searchable: two embedding spaces cannot be ranked
+    /// against each other, and pretending otherwise is the "no metadata means
+    /// approval" failure.
+    pub fn searchable(&self) -> bool {
+        matches!(
+            self,
+            Self::OriginUnknown { .. } | Self::Incomplete { .. } | Self::Usable { .. }
+        )
+    }
+
+    /// One line an agent can act on. Never says "no index" for a store that has
+    /// vectors — that was the bug.
+    pub fn summary(&self) -> String {
+        match self {
+            Self::Missing => "No semantic index: the store has no vectors. Build it with \
+                 `index_project {action:start}` (MCP) or `gnawtreewriter ai index` (CLI)."
+                .to_string(),
+            Self::OriginUnknown { vectors, files } => format!(
+                "Semantic store HAS {vectors} vectors across {files} file(s) but no model \
+                 stamp (`model_info` is empty). The vectors are searchable, but their \
+                 origin is UNKNOWN — ranking may mix embedding spaces if the store was \
+                 built by a different model. Inspection is safe; treat scores with \
+                 suspicion. Stamp or rebuild to make this certain (`ai index`)."
+            ),
+            Self::Incompatible {
+                stored_model,
+                stored_dim,
+                expected_model,
+            } => format!(
+                "Semantic store is INCOMPATIBLE: it was built with `{stored_model}` \
+                 (dim {stored_dim}) but `{expected_model}` is the embedder that will run \
+                 now. Cosine ranking across two embedding spaces is noise, so search is \
+                 refused. Re-index to rebuild in the current space (`ai index`)."
+            ),
+            Self::Incomplete { vectors, reason } => format!(
+                "Semantic store is INCOMPLETE ({vectors} vectors): {reason}. Searchable, \
+                 but expect gaps — finish the run with `ai index` to fill them."
+            ),
+            Self::Usable {
+                vectors,
+                files,
+                model,
+            } => format!(
+                "Semantic store is usable: {vectors} vectors across {files} file(s), \
+                 built with `{model}`."
+            ),
+        }
+    }
+}
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -1454,5 +1649,163 @@ mod tests {
         let info = mgr.get_model_info().unwrap().expect("saved");
         assert_eq!(info.model_name, "bge-base-en-v1.5");
         assert_eq!(info.dimension, 768);
+    }
+
+    /// The five store states must be distinguishable, and "no metadata" must
+    /// neither hide data nor approve it (owner directive 2026-11-27).
+    ///
+    /// Kept inside `mod tests` (not at module root) on purpose: these tests use
+    /// `tempfile`, which is a DEV-dependency — a root-level `#[cfg(test)]` module
+    /// still compiles into the lib under path-dependents, where it breaks the
+    /// build (found by the parallel Motor2/gnawdriver work 2026-11-27: the
+    /// gnawdriver suite could not build the path dependency). One copy of these
+    /// tests, in the module that already owns the test fixtures.
+    mod store_state_tests {
+        use super::*;
+
+        fn manager_with(vectors: usize, stamp: Option<(&str, usize)>) -> SemanticIndexManager {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let mgr = SemanticIndexManager::new(dir.path());
+            // Keep the directory alive for the lifetime of the process; these
+            // are tiny fixtures and the test binary is short-lived.
+            std::mem::forget(dir);
+            let conn = mgr.open_db().expect("open db");
+            for i in 0..vectors {
+                conn.execute(
+                    "INSERT OR REPLACE INTO embeddings
+                       (file_hash, file_path, node_path, content_preview, vector)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![
+                        format!("h{i}"),
+                        format!("src/f{i}.rs"),
+                        "0",
+                        "preview",
+                        vector_to_blob(&[0.1f32; 4]),
+                    ],
+                )
+                .expect("insert");
+            }
+            if let Some((name, dim)) = stamp {
+                mgr.save_model_info(name, dim).expect("stamp");
+            }
+            mgr
+        }
+
+        /// Zero vectors is the ONLY state that may say "no index".
+        #[test]
+        fn an_empty_store_is_missing() {
+            let mgr = manager_with(0, None);
+            let st = mgr.classify_store("bge-base-en-v1.5");
+            assert_eq!(st, StoreState::Missing);
+            assert!(!st.searchable());
+        }
+
+        /// THE BUG THIS FIXES: vectors present, stamp absent. The old gate said
+        /// "no index"; it must now say OriginUnknown and stay SEARCHABLE, because
+        /// absent metadata may not hide data.
+        #[test]
+        fn vectors_without_a_stamp_are_origin_unknown_and_searchable() {
+            let mgr = manager_with(3, None);
+            let st = mgr.classify_store("bge-base-en-v1.5");
+            assert_eq!(
+                st,
+                StoreState::OriginUnknown {
+                    vectors: 3,
+                    files: 3
+                }
+            );
+            assert!(
+                st.searchable(),
+                "a store with vectors must remain searchable — hiding data because \
+                 metadata is absent is the failure this state exists to prevent"
+            );
+            let msg = st.summary();
+            assert!(
+                msg.contains("UNKNOWN"),
+                "the trust level must be stated: {msg}"
+            );
+            assert!(
+                !msg.contains("No semantic index"),
+                "must never claim the index is missing when vectors exist: {msg}"
+            );
+        }
+
+        /// A different embedder means two embedding spaces — rank nothing.
+        #[test]
+        fn a_stamp_for_another_model_is_incompatible_and_not_searchable() {
+            let mgr = manager_with(2, Some(("modernbert-base", 768)));
+            let st = mgr.classify_store("bge-base-en-v1.5");
+            assert!(
+                matches!(st, StoreState::Incompatible { .. }),
+                "expected Incompatible, got {st:?}"
+            );
+            assert!(
+                !st.searchable(),
+                "ranking across embedding spaces is noise and must be refused"
+            );
+            let msg = st.summary();
+            assert!(msg.contains("modernbert-base") && msg.contains("bge-base-en-v1.5"));
+        }
+
+        /// Matching stamp + vectors = usable, and the numbers are stated.
+        #[test]
+        fn a_matching_stamp_is_usable() {
+            let mgr = manager_with(4, Some(("bge-base-en-v1.5", 4)));
+            let st = mgr.classify_store("bge-base-en-v1.5");
+            assert_eq!(
+                st,
+                StoreState::Usable {
+                    vectors: 4,
+                    files: 4,
+                    model: "bge-base-en-v1.5".to_string()
+                }
+            );
+            assert!(st.searchable());
+        }
+
+        /// A stamp with dimension 0 must not count as a stamp — otherwise a
+        /// half-written row would approve an unknown store.
+        #[test]
+        fn a_dimensionless_stamp_does_not_approve_the_store() {
+            let mgr = manager_with(2, Some(("bge-base-en-v1.5", 0)));
+            let st = mgr.classify_store("bge-base-en-v1.5");
+            assert!(
+                matches!(st, StoreState::OriginUnknown { .. }),
+                "a dimension-0 stamp records nothing usable; got {st:?}"
+            );
+            assert!(st.searchable(), "but the vectors are still there");
+        }
+
+        /// All five states must be mutually distinct — if two collapse, the
+        /// classification is decoration.
+        #[test]
+        fn the_states_do_not_collapse() {
+            let all = [
+                StoreState::Missing,
+                StoreState::OriginUnknown {
+                    vectors: 1,
+                    files: 1,
+                },
+                StoreState::Incompatible {
+                    stored_model: "a".into(),
+                    stored_dim: 1,
+                    expected_model: "b".into(),
+                },
+                StoreState::Incomplete {
+                    vectors: 1,
+                    reason: "x".into(),
+                },
+                StoreState::Usable {
+                    vectors: 1,
+                    files: 1,
+                    model: "b".into(),
+                },
+            ];
+            for i in 0..all.len() {
+                for j in (i + 1)..all.len() {
+                    assert_ne!(all[i], all[j], "states {i} and {j} collapsed");
+                }
+            }
+        }
     }
 }

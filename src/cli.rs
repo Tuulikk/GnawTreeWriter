@@ -3561,46 +3561,96 @@ fi
             // Check if the project has been indexed (for satelite mode)
             if file_path.is_none() {
                 let index_mgr = SemanticIndexManager::new(&project_root);
-                let model_info = index_mgr.get_model_info()?;
-                let has_index = if let Some(info) = &model_info {
-                    info.dimension > 0
-                } else {
-                    false
-                };
+                // Five distinct states, not one boolean (owner directive
+                // 2026-11-27). The old gate asked only "is model_info.dimension
+                // > 0?" and reported "no index" for every other case — so a
+                // store with 7 633 vectors and an empty model_info (Motor2)
+                // looked identical to an empty directory. Absence of metadata
+                // must neither hide the data nor approve it.
+                let state = index_mgr.classify_store(SemanticIndexManager::expected_model_id());
+                let json_mode_state = std::env::var("GNAW_JSON").is_ok();
 
-                if !has_index {
-                    if auto_index {
-                        // Auto-index mode: skip interactive prompt (for AI agents / CI)
-                        println!("🧠 GnawSense requires a project index. Auto-indexing (--auto-index)...");
-                        Self::handle_ai_index(None, false).await?;
-                        println!();
-                        println!("Now searching for: \"{}\"...", query);
-                    } else {
-                        println!("🧠 GnawSense requires a project index for project-wide search.");
-                        println!("📂 No semantic index found for: {}", project_root.display());
-                        println!();
-
-                        // Prompt user
-                        print!("\x1b[1mWould you like to index this project now? [y/N]\x1b[0m ");
-                        use std::io::Write;
-                        std::io::stdout().flush()?;
-
-                        let mut answer = String::new();
-                        std::io::stdin().read_line(&mut answer)?;
-                        let answer = answer.trim().to_lowercase();
-
-                        if answer == "y" || answer == "yes" {
-                            println!();
+                match &state {
+                    // Only the genuinely empty store needs the build prompt.
+                    crate::llm::semantic_index::StoreState::Missing => {
+                        if json_mode_state {
+                            println!(
+                                "{}",
+                                serde_json::json!({
+                                    "sense_state": "missing",
+                                    "searchable": false,
+                                    "message": state.summary(),
+                                    "project_root": project_root.display().to_string(),
+                                })
+                            );
+                        } else if auto_index {
+                            println!("🧠 {} Auto-indexing (--auto-index)...", state.summary());
                             Self::handle_ai_index(None, false).await?;
                             println!();
                             println!("Now searching for: \"{}\"...", query);
                         } else {
+                            println!("🧠 {}", state.summary());
+                            println!("📂 No semantic index found for: {}", project_root.display());
                             println!();
-                            println!("💡 Tip: Run 'gnawtreewriter ai index' to build the semantic index, then use 'sense' again.");
-                            println!("   You can also use 'sense --file <path>' for single-file search (no index required).");
-                            return Ok(());
+
+                            // Prompt user
+                            print!(
+                                "\x1b[1mWould you like to index this project now? [y/N]\x1b[0m "
+                            );
+                            use std::io::Write;
+                            std::io::stdout().flush()?;
+
+                            let mut answer = String::new();
+                            std::io::stdin().read_line(&mut answer)?;
+                            let answer = answer.trim().to_lowercase();
+
+                            if answer == "y" || answer == "yes" {
+                                println!();
+                                Self::handle_ai_index(None, false).await?;
+                                println!();
+                                println!("Now searching for: \"{}\"...", query);
+                            } else {
+                                println!();
+                                println!("💡 Tip: Run 'gnawtreewriter ai index' to build the semantic index, then use 'sense' again.");
+                                println!("   You can also use 'sense --file <path>' for single-file search (no index required).");
+                                return Ok(());
+                            }
                         }
                     }
+                    // Vectors exist but provenance is unrecorded. SEARCH them —
+                    // refusing would be "metadata absence hides data" — but say
+                    // the trust level out loud instead of implying verified.
+                    crate::llm::semantic_index::StoreState::OriginUnknown { .. } => {
+                        if !json_mode_state {
+                            println!("⚠️  {}", state.summary());
+                            println!();
+                        }
+                    }
+                    // Two embedding spaces cannot be ranked. Refuse with the
+                    // reason and the way out — never silently rank noise.
+                    crate::llm::semantic_index::StoreState::Incompatible { .. } => {
+                        if json_mode_state {
+                            println!(
+                                "{}",
+                                serde_json::json!({
+                                    "sense_state": "incompatible",
+                                    "searchable": false,
+                                    "message": state.summary(),
+                                    "project_root": project_root.display().to_string(),
+                                })
+                            );
+                        } else {
+                            println!("🚫 {}", state.summary());
+                        }
+                        return Ok(());
+                    }
+                    crate::llm::semantic_index::StoreState::Incomplete { .. } => {
+                        if !json_mode_state {
+                            println!("⚠️  {}", state.summary());
+                            println!();
+                        }
+                    }
+                    crate::llm::semantic_index::StoreState::Usable { .. } => {}
                 }
             }
 

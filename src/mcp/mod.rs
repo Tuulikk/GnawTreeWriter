@@ -133,13 +133,22 @@ pub mod mcp_server {
     /// 12 MiB keeps a margin under the host's 16 MiB for the JSON-RPC envelope.
     const MAX_RESPONSE_BYTES: usize = 12 * 1024 * 1024;
 
+    /// The delivery state of one tool answer: did the agent receive everything the
+    /// tool computed, or was the payload reduced before it could be sent?
+    ///
+    /// WHY A MACHINE-READABLE FIELD (owner directive 2026-11-27): a transport
+    /// call that SUCCEEDS must never be mistaken for a COMPLETE investigation.
     /// Ensure one tool result can be delivered in a single stdio frame.
     ///
-    /// Returns the result unchanged when it fits. When it does not, returns a
-    /// SUCCESS-shaped result whose payload names the oversize fact, the measured
-    /// byte count, and the narrower call that answers the same question —
-    /// because "your answer was too big, here is the way in" is a usable answer,
-    /// while a dropped connection is not.
+    /// Returns the result unchanged (plus its `delivery` marker) when it fits.
+    /// When it does not, returns a result whose payload names the oversize
+    /// fact, the measured byte count, and the narrower call that answers the
+    /// same question — because "your answer was too big, here is the way in" is
+    /// a usable answer, while a dropped connection is not.
+    ///
+    /// The `delivery` marker is what makes the distinction MACHINE-READABLE: a
+    /// successful transport call with `delivery.complete == false` is an
+    /// explicitly partial investigation, never silently equal to a complete one.
     fn clamp_response(tool: &str, result: Value) -> Value {
         let encoded = match serde_json::to_string(&result) {
             Ok(s) => s,
@@ -149,7 +158,17 @@ pub mod mcp_server {
         };
         let len = encoded.len();
         if len <= MAX_RESPONSE_BYTES {
-            return result;
+            let state = delivery_of(&result);
+            // A tool that reported its own cap gets a marker naming the narrower
+            // call, so the agent has a next step rather than just a warning.
+            let next = match state {
+                Delivery::Capped => Some(
+                    "the tool capped its own result — narrow the request (path_prefix, \
+                         symbol, limit, filter) to see the remainder",
+                ),
+                _ => None,
+            };
+            return annotate_delivery(result, state, next);
         }
         // Preserve an isError result shape (never turn a real error into a
         // success), but still shrink it so it can be delivered at all.
@@ -158,14 +177,23 @@ pub mod mcp_server {
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let text = format!(
-                "Response truncated: `{}` produced {} bytes ({} MiB) in one message, over the {} MiB ceiling — the answer was dropped instead of the connection.\n\nNarrow the request:\n  • analyze: use get_skeleton {{max_depth, named_only}} or list_nodes {{filter, max_depth}}\n  • code_index: narrow with path_prefix / symbol / a smaller limit\n  • pack/curate: lower max_tokens (or pass include/exclude)\n  • lint: narrow paths or add severity/rule_id\n\nMeasured: {} bytes serialized, ceiling {} bytes.",
-                tool,
-                len,
-                len / (1024 * 1024),
-                MAX_RESPONSE_BYTES / (1024 * 1024),
-                len,
-                MAX_RESPONSE_BYTES,
-            );
+            "PARTIAL ANSWER — response truncated: `{}` produced {} bytes ({} MiB) in one \
+    message, over the {} MiB transport ceiling. NOTHING was dropped from the tool's work; \
+    this payload was reduced so the connection would survive. The investigation is NOT \
+    complete: treat this as a narrower call being required, not as a result.\n\n\
+    Narrow the request:\n  \
+    • analyze: use get_skeleton {{max_depth, named_only}} or list_nodes {{filter, max_depth}}\n  \
+    • code_index: narrow with path_prefix / symbol / a smaller limit\n  \
+    • pack/curate: lower max_tokens (or pass include/exclude)\n  \
+    • lint: narrow paths or add severity/rule_id\n\n\
+    Measured: {} bytes serialized, ceiling {} bytes.",
+            tool,
+            len,
+            len / (1024 * 1024),
+            MAX_RESPONSE_BYTES / (1024 * 1024),
+            len,
+            MAX_RESPONSE_BYTES,
+        );
         let mut out = json!({
             "content": [{ "type": "text", "text": text }],
             "truncated": true,
@@ -175,9 +203,125 @@ pub mod mcp_server {
         if was_error {
             out["isError"] = json!(true);
         }
-        out
+        annotate_delivery(
+            out,
+            Delivery::Truncated,
+            Some("re-issue a narrower call; this answer is partial by construction"),
+        )
     }
+    /// Before this, an oversized answer carried `truncated: true` only on the
+    /// clamp path — an agent reading `content[0].text` saw prose and had to
+    /// parse English to learn the answer was partial. That is exactly the class
+    /// where "the call worked" silently equals "I have the whole picture".
+    ///
+    /// Every answer now carries `delivery`:
+    ///   * `complete`  — the payload is the tool's full result for this call
+    ///   * `truncated` — the payload was reduced to fit one frame; the answer
+    ///                   names the size and the narrower call
+    ///   * `capped`    — the tool itself reports a result cap (its own
+    ///                   `truncated`/`result_cap`); the tool's numbers stay the
+    ///                   source of truth, this only names the state
+    ///
+    /// `delivery.complete` is the ONE boolean an agent should branch on.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Delivery {
+        Complete,
+        Truncated,
+        Capped,
+    }
+
+    impl Delivery {
+        fn as_str(self) -> &'static str {
+            match self {
+                Self::Complete => "complete",
+                Self::Truncated => "truncated",
+                Self::Capped => "capped",
+            }
+        }
+    }
+
+    /// Decide the delivery state of a result that ALREADY fits the transport.
+    ///
+    /// A tool may report its own cap (code_index's `truncated`, list_nodes'
+    /// node limit, lint's result cap). Those are honest limits — but they mean
+    /// the same thing to a caller as a transport truncation: "this answer is
+    /// not the whole picture". Naming it centrally means every capped tool gets
+    /// the marker without each handler re-inventing it.
+    fn delivery_of(result: &Value) -> Delivery {
+        if result
+            .get("truncated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            return Delivery::Capped;
+        }
+        if let Some(data) = result.get("data") {
+            if data
+                .get("truncated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                return Delivery::Capped;
+            }
+        }
+        Delivery::Complete
+    }
+
+    /// Attach the delivery marker to a result that fits one frame.
+    fn annotate_delivery(mut result: Value, state: Delivery, next: Option<&str>) -> Value {
+        if !result.is_object() {
+            return result;
+        }
+        let mut marker = json!({
+            "state": state.as_str(),
+            "complete": state == Delivery::Complete,
+        });
+        if let Some(n) = next {
+            marker["next"] = json!(n);
+        }
+        result["delivery"] = marker;
+        result
+    }
+
     const INVALID_PARAMS_CODE: i64 = -32602;
+    /// Reject arguments the tool's own schema does not declare.
+    ///
+    /// WHY (owner directive 2026-11-27, from Motor2's Fynd 1): an agent called
+    /// `get_skeleton {node_path: "101"}` — a parameter that does not exist. The
+    /// dispatcher read the keys it knew and IGNORED the rest, so the agent got
+    /// the whole file back and could not tell its request had been half
+    /// understood. It then guessed at seven node paths instead of one call.
+    ///
+    /// Silent ignoring is the failure: a typo'd or imagined parameter must be a
+    /// loud error naming the keys that DO exist. This is one check in the shared
+    /// dispatch path, so every tool — present and future — inherits it without
+    /// each handler remembering to validate its own argument list.
+    ///
+    /// Returns the offending keys (empty = clean). Only the TOP-LEVEL keys are
+    /// checked: nested objects belong to the tool's own semantics.
+    fn undeclared_arguments(
+        schema: &Value,
+        arguments: &serde_json::Map<String, Value>,
+    ) -> Vec<String> {
+        let declared = schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .map(|p| {
+                p.keys()
+                    .map(|k| k.as_str())
+                    .collect::<std::collections::BTreeSet<_>>()
+            })
+            .unwrap_or_default();
+        // A schema with no properties block (zero-arg tools) still accepts no
+        // keys; an explicit empty object is the same statement.
+        let mut unknown: Vec<String> = arguments
+            .keys()
+            .filter(|k| !declared.contains(k.as_str()))
+            .cloned()
+            .collect();
+        unknown.sort();
+        unknown
+    }
     const METHOD_NOT_FOUND_CODE: i64 = -32601;
 
     fn build_jsonrpc_error(
@@ -255,6 +399,42 @@ pub mod mcp_server {
                     .cloned()
                     .unwrap_or_else(|| json!({}));
 
+                // Unknown arguments must not be silently dropped (owner
+                // directive 2026-11-27; Motor2 Fynd 1 called get_skeleton with
+                // a node_path that does not exist and got the whole file back
+                // with no hint that its request was half-understood). One check
+                // in the shared dispatch path covers every tool.
+                if let Some(schema) = tool_definitions()
+                    .into_iter()
+                    .find(|t| t.get("name").and_then(Value::as_str) == Some(name))
+                    .and_then(|t| t.get("inputSchema").cloned())
+                {
+                    if let Some(args_obj) = arguments.as_object() {
+                        let unknown = undeclared_arguments(&schema, args_obj);
+                        if !unknown.is_empty() {
+                            let known: Vec<String> = schema
+                                .get("properties")
+                                .and_then(Value::as_object)
+                                .map(|p| p.keys().cloned().collect())
+                                .unwrap_or_default();
+                            let err = build_jsonrpc_error(
+                                req.id.clone(),
+                                INVALID_PARAMS_CODE,
+                                "Unknown argument",
+                                Some(json!({
+                                    "tool": name,
+                                    "unknown": unknown,
+                                    "known": known,
+                                    "hint": "the tool declared these properties and nothing else; \
+                                             an argument the schema does not list is never used — \
+                                             fix the name or call tools/list to read the schema",
+                                })),
+                            );
+                            return Err(serde_json::to_value(err).unwrap());
+                        }
+                    }
+                }
+
                 let validate_arg = |key: &str| -> Result<&str, Value> {
                     arguments.get(key).and_then(Value::as_str).ok_or_else(|| {
                         let err = build_jsonrpc_error(
@@ -294,7 +474,11 @@ pub mod mcp_server {
                             .get("named_only")
                             .and_then(Value::as_bool)
                             .unwrap_or(true);
-                        Ok(handle_get_skeleton(fp, max_depth, named_only))
+                        // Scoped skeleton (owner directive 2026-11-27): render a
+                        // subtree with depth relative to it, so a deep block is
+                        // reachable in a large file.
+                        let node_path = arguments.get("node_path").and_then(Value::as_str);
+                        Ok(handle_get_skeleton(fp, max_depth, named_only, node_path))
                     }
                     "compress" => {
                         let fp = validate_arg("file_path")?;
@@ -1011,14 +1195,15 @@ pub mod mcp_server {
             }),
             json!({
                 "name": "get_skeleton",
-                "title": "Get skeletal view",
-                "description": "Hierarchical outline of a file's definitions (functions, structs, impls) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. RETURNS: an indented tree of signatures. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2}.",
+                "title": "Get skeletal view (optionally scoped to one node)",
+                "description": "Hierarchical outline of a file's definitions (functions, structs, impls) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string" },
                         "max_depth": { "type": "integer" },
-                        "named_only": { "type": "boolean", "description": "B3 outline (default true): named structure only — unnamed/comment/attribute siblings collapse into a count. false = raw dump" }
+                        "named_only": { "type": "boolean", "description": "B3 outline (default true): named structure only — unnamed/comment/attribute siblings collapse into a count. false = raw dump" },
+                        "node_path": { "type": "string", "description": "Optional: render only the subtree rooted at this node (dot-path from list_nodes/search_nodes). Depth is relative to it, so deeply nested code is reachable. An unknown path is an error (E_NODE_NOT_FOUND), never a whole-file fallback." }
                     },
                     "required": ["file_path"]
                 }
@@ -2134,12 +2319,28 @@ pub mod mcp_server {
             Ok((w, warning)) => {
                 let label_mgr = LabelManager::load(&state.project_root).ok();
                 let mut nodes = Vec::new();
+                /// Hard stop so a pathological tree cannot exhaust memory.
+                ///
+                /// This cap used to live silently inside `collect`, so an
+                /// answer could be short while claiming nothing about the rest
+                /// (measured: 1 515 rows returned, no marker). It is now
+                /// REPORTED — the payload carries `truncated` + `node_cap`, so
+                /// the shared delivery marker can label the answer `capped`
+                /// instead of `complete`. A partial listing must never look
+                /// whole.
+                const NODE_CAP: usize = 5000;
                 let effective_max_depth = if all {
                     usize::MAX
                 } else {
                     max_depth.unwrap_or(3)
                 };
 
+                                /// Collect nodes into `acc`, stopping at the hard cap.
+                ///
+                /// Returns `true` when the cap stopped the walk. That return
+                /// value is the whole point: the cap used to be silent, so a
+                /// 5 000-row listing looked exactly like a complete one. A
+                /// partial answer must be able to SAY it is partial.
                 fn collect(
                     n: &TreeNode,
                     acc: &mut Vec<Value>,
@@ -2148,9 +2349,12 @@ pub mod mcp_server {
                     filter: Option<&str>,
                     depth: usize,
                     max_d: usize,
-                ) {
-                    if depth > max_d || acc.len() >= 5000 {
-                        return;
+                ) -> bool {
+                    if depth > max_d {
+                        return false;
+                    }
+                    if acc.len() >= NODE_CAP {
+                        return true;
                     }
 
                     if filter.is_none() || filter.unwrap() == n.node_type {
@@ -2168,11 +2372,15 @@ pub mod mcp_server {
                     }
 
                     for c in &n.children {
-                        collect(c, acc, fp, lm, filter, depth + 1, max_d);
+                        if collect(c, acc, fp, lm, filter, depth + 1, max_d) {
+                            return true;
+                        }
                     }
+                    false
                 }
 
-                collect(
+
+                let hit_cap = collect(
                     w.analyze(),
                     &mut nodes,
                     file_path,
@@ -2189,8 +2397,11 @@ pub mod mcp_server {
                 // workarounds because no path was visible anywhere.)
                 const TEXT_LINES: usize = 100;
                 let mut msg = format!("Found {} nodes", nodes.len());
-                if nodes.len() >= 1000 {
-                    msg.push_str(" (limit reached)");
+                if hit_cap {
+                    msg.push_str(&format!(
+                        " (NODE CAP REACHED at {NODE_CAP} — this listing is PARTIAL; \
+                         narrow with filter/max_depth to see the rest)"
+                    ));
                 }
                 for n in nodes.iter().take(TEXT_LINES) {
                     msg.push_str(&format!(
@@ -2214,7 +2425,15 @@ pub mod mcp_server {
                         ));
                     }
                 }
-                let mut payload = json!({"nodes": nodes});
+                let mut payload = json!({
+                    "nodes": nodes,
+                    // Honest cap reporting: the shared delivery marker reads
+                    // this and labels the answer `capped` rather than
+                    // `complete`, so a partial listing cannot be mistaken for
+                    // the whole tree.
+                    "truncated": hit_cap,
+                    "node_cap": NODE_CAP,
+                });
                 if let Some(wn) = &warning {
                     msg.push_str(&format!(
                         " ⚠ partial parse (syntax error at {}:{})",
@@ -2283,9 +2502,75 @@ pub mod mcp_server {
         )
     }
 
-    fn handle_get_skeleton(file_path: &str, max_depth: usize, named_only: bool) -> Value {
+    fn handle_get_skeleton(
+        file_path: &str,
+        max_depth: usize,
+        named_only: bool,
+        node_path: Option<&str>,
+    ) -> Value {
         match GnawTreeWriter::new_lenient(file_path) {
             Ok((w, warning)) => {
+                // SCOPED MODE (owner directive 2026-11-27; Motor2 Fynd 1+2):
+                // when a node_path is given, render THAT subtree with depth
+                // relative to it. Without this, the 500-node cap is consumed by
+                // the file's head and a deeply nested block is unreachable at
+                // any max_depth — the agent guessed seven paths instead of one.
+                if let Some(np) = node_path {
+                    return match crate::core::skeleton_subtree(
+                        w.analyze(),
+                        np,
+                        max_depth,
+                        named_only,
+                    ) {
+                        Ok((s, count, collapsed, label)) => {
+                            let truncated = count >= 500;
+                            let mut header = format!(
+                                "Skeleton of {} (scope: {}, {} node(s){})\n{}",
+                                file_path,
+                                label,
+                                count,
+                                if truncated {
+                                    ", truncated at 500 — narrow with a deeper node_path or raise max_depth"
+                                } else {
+                                    ""
+                                },
+                                s
+                            );
+                            if let Some(wn) = &warning {
+                                header = format!(
+                                    "⚠ PARTIAL PARSE: syntax error at line {} col {} — skeleton may be incomplete\n{}",
+                                    wn.line, wn.column, header
+                                );
+                            }
+                            let mut payload = json!({
+                                "skeleton": s,
+                                "nodes": count,
+                                "truncated": truncated,
+                                "named_only": named_only,
+                                "collapsed": collapsed,
+                                "scope_node_path": np,
+                            });
+                            if let Some(wn) = &warning {
+                                if let Some(obj) = payload.as_object_mut() {
+                                    obj.insert(
+                                        "syntax_warning".to_string(),
+                                        json!({"line": wn.line, "column": wn.column, "message": wn.message}),
+                                    );
+                                }
+                            }
+                            tool_success(header, Some(payload))
+                        }
+                        Err(e) => tool_error_code(
+                            format!(
+                                "get_skeleton scope failed: {e} — this is a LOUD error on \
+                                 purpose: an unknown node_path must never silently fall back \
+                                 to the whole file (that is how a scoped request becomes an \
+                                 unscoped dump the caller cannot detect)."
+                            ),
+                            "E_NODE_NOT_FOUND",
+                        ),
+                    };
+                }
                 // B3: outline mode (default) — named structure only, with
                 // unnamed/comment/attribute siblings collapsed into a
                 // count so the big-file answer is orientation, not a flat
@@ -4802,6 +5087,23 @@ or list_nodes for a flat index of this file.",
             // Model ↔ index agreement, checked BEFORE searching: a store built
             // by a different embedder ranks noise while every status stays green.
             let mut warnings = String::new();
+            // Five-state classification (owner directive 2026-11-27). The old
+            // path only asked "is model_info.dimension > 0?" and answered "no
+            // index" for a full store with an empty stamp (Motor2: 7 633
+            // vectors). Absence of metadata must neither hide the data nor
+            // approve it, so the state is named on every answer.
+            let store_state = crate::llm::SemanticIndexManager::new(&root)
+                .classify_store(crate::llm::SemanticIndexManager::expected_model_id());
+            match &store_state {
+                crate::llm::semantic_index::StoreState::Incompatible { .. } => {
+                    return tool_error(format!("sense refused: {}", store_state.summary()));
+                }
+                crate::llm::semantic_index::StoreState::OriginUnknown { .. }
+                | crate::llm::semantic_index::StoreState::Incomplete { .. } => {
+                    warnings.push_str(&format!("⚠ {}\n", store_state.summary()));
+                }
+                _ => {}
+            }
             if let Some(reason) =
                 crate::llm::SemanticIndexManager::new(&root).store_model_mismatch(&root)
             {
@@ -5594,6 +5896,172 @@ or list_nodes for a flat index of this file.",
     /// The shared response ceiling (issue 2026-11-20): a too-large tool result
     /// must be truncated WITH an explanation, never allowed to kill the stdio
     /// connection. These tests pin both halves — the clamp fires, and it stays
+    /// The delivery marker must make "complete" and "partial" MACHINE-READABLE
+    /// (owner directive 2026-11-27): a successful transport call must never be
+    /// mistaken for a complete investigation. Before this, only the clamp path
+    /// carried a marker, so a tool that capped its own result looked identical
+    /// Unknown arguments must be LOUD, never silently ignored (owner directive
+    /// 2026-11-27; Motor2 Fynd 1: `get_skeleton {node_path}` returned the whole
+    /// file with no hint that the parameter did not exist, and the agent guessed
+    /// at seven node paths afterwards).
+    #[cfg(test)]
+    mod undeclared_argument_tests {
+        use super::*;
+
+        fn schema(props: &[&str]) -> Value {
+            let mut m = serde_json::Map::new();
+            for p in props {
+                m.insert(p.to_string(), json!({"type": "string"}));
+            }
+            json!({"type": "object", "properties": m})
+        }
+
+        fn args(pairs: &[(&str, Value)]) -> serde_json::Map<String, Value> {
+            let mut m = serde_json::Map::new();
+            for (k, v) in pairs {
+                m.insert(k.to_string(), v.clone());
+            }
+            m
+        }
+
+        #[test]
+        fn declared_arguments_pass() {
+            let s = schema(&["file_path", "max_depth"]);
+            let a = args(&[("file_path", json!("a.rs")), ("max_depth", json!(2))]);
+            assert!(undeclared_arguments(&s, &a).is_empty());
+        }
+
+        /// The exact Fynd 1 shape: node_path is not in get_skeleton's schema.
+        #[test]
+        fn the_fynd_1_call_is_flagged() {
+            let s = schema(&["file_path", "max_depth", "named_only"]);
+            let a = args(&[
+                ("file_path", json!("a.rs")),
+                ("max_depth", json!(2)),
+                ("node_path", json!("101")),
+            ]);
+            assert_eq!(undeclared_arguments(&s, &a), vec!["node_path".to_string()]);
+        }
+
+        /// Multiple bad keys are all reported, sorted, so the message is stable.
+        #[test]
+        fn every_unknown_key_is_named_sorted() {
+            let s = schema(&["file_path"]);
+            let a = args(&[
+                ("zzz", json!(1)),
+                ("file_path", json!("a")),
+                ("aaa", json!(2)),
+            ]);
+            assert_eq!(
+                undeclared_arguments(&s, &a),
+                vec!["aaa".to_string(), "zzz".to_string()]
+            );
+        }
+
+        /// A zero-argument tool declares no properties; any key is unknown.
+        #[test]
+        fn a_zero_arg_tool_rejects_any_key() {
+            let s = json!({"type": "object", "properties": {}});
+            let a = args(&[("nonsense", json!(1))]);
+            assert_eq!(undeclared_arguments(&s, &a), vec!["nonsense".to_string()]);
+            // And an empty call is fine.
+            assert!(undeclared_arguments(&s, &args(&[])).is_empty());
+        }
+    }
+    /// to a tool that returned everything.
+    #[cfg(test)]
+    mod delivery_marker_tests {
+        use super::*;
+
+        fn small() -> Value {
+            tool_success("ok".to_string(), Some(json!({"n": 1})))
+        }
+
+        #[test]
+        fn a_complete_answer_says_complete_true() {
+            let out = clamp_response("read_node", small());
+            assert_eq!(out["delivery"]["state"], json!("complete"));
+            assert_eq!(out["delivery"]["complete"], json!(true));
+            assert!(
+                out["delivery"].get("next").is_none(),
+                "a complete answer needs no next step"
+            );
+        }
+
+        /// A tool that caps its OWN result (list_nodes' node cap, code_index's
+        /// relation cap) is partial too — the marker must say so even though the
+        /// payload fits the transport.
+        #[test]
+        fn a_self_capped_answer_says_capped_and_incomplete() {
+            let capped = tool_success(
+                "Found 5000 nodes".to_string(),
+                Some(json!({"nodes": [], "truncated": true, "node_cap": 5000})),
+            );
+            let out = clamp_response("list_nodes", capped);
+            assert_eq!(out["delivery"]["state"], json!("capped"));
+            assert_eq!(
+                out["delivery"]["complete"],
+                json!(false),
+                "a capped answer is not the whole picture"
+            );
+            assert!(
+                out["delivery"].get("next").is_some(),
+                "a capped answer must name how to see the rest"
+            );
+        }
+
+        /// The transport-clamp case: delivered, but explicitly partial, with a
+        /// next step. `complete == false` is the one boolean an agent branches on.
+        #[test]
+        fn a_transport_truncated_answer_says_truncated_and_incomplete() {
+            let big = json!({
+                "content": [{ "type": "text", "text": "x".repeat(MAX_RESPONSE_BYTES + 64) }],
+            });
+            let out = clamp_response("analyze", big);
+            assert_eq!(out["delivery"]["state"], json!("truncated"));
+            assert_eq!(out["delivery"]["complete"], json!(false));
+            assert_eq!(out["truncated"], json!(true));
+            assert!(out["delivery"].get("next").is_some());
+        }
+
+        /// The three states must be mutually distinguishable — that is the whole
+        /// contract. If two of them ever collapse, the marker is decoration.
+        #[test]
+        fn the_three_states_are_distinguishable() {
+            let complete = clamp_response("read_node", small());
+            let capped = clamp_response(
+                "list_nodes",
+                tool_success("x".to_string(), Some(json!({"truncated": true}))),
+            );
+            let truncated = clamp_response(
+                "analyze",
+                json!({"content": [{ "type": "text",
+                                         "text": "x".repeat(MAX_RESPONSE_BYTES + 1) }]}),
+            );
+            let states: Vec<&str> = [&complete, &capped, &truncated]
+                .iter()
+                .filter_map(|v| v["delivery"]["state"].as_str())
+                .collect();
+            assert_eq!(states, vec!["complete", "capped", "truncated"]);
+            // And the boolean agrees: only `complete` is true.
+            assert_eq!(complete["delivery"]["complete"], json!(true));
+            assert_eq!(capped["delivery"]["complete"], json!(false));
+            assert_eq!(truncated["delivery"]["complete"], json!(false));
+        }
+
+        /// An oversize ERROR stays an error, and its delivery is still partial —
+        /// shrinking a failure must never look like success.
+        #[test]
+        fn an_oversize_error_is_still_an_error_and_partial() {
+            let mut err = json!({
+                "content": [{ "type": "text", "text": "x".repeat(MAX_RESPONSE_BYTES + 1) }],
+            });
+            err["isError"] = json!(true);
+            let out = clamp_response("pack", err);
+            assert_eq!(out["isError"], json!(true));
+            assert_eq!(out["delivery"]["complete"], json!(false));
+        }
+    }
     /// out of the way when it should.
     #[cfg(test)]
     mod response_clamp_tests {
@@ -5607,14 +6075,22 @@ or list_nodes for a flat index of this file.",
             })
         }
 
-        /// Ordinary answers must pass through byte-for-byte: no marker, no
-        /// reshaped envelope. A clamp that touches everything is a clamp that
-        /// breaks everything.
+        /// Ordinary answers must keep their payload untouched: only the delivery
+        /// marker is added, and it must say `complete`. A clamp that reshapes
+        /// everything is a clamp that breaks everything.
         #[test]
-        fn a_normal_answer_is_returned_unchanged() {
+        fn a_normal_answer_keeps_its_payload_and_is_marked_complete() {
             let original = tool_success("ok".to_string(), Some(json!({"n": 1})));
             let out = clamp_response("read_node", original.clone());
-            assert_eq!(out, original, "a small answer must not be rewritten");
+            // The payload fields survive exactly as they were.
+            assert_eq!(out["content"], original["content"], "payload must survive");
+            assert_eq!(out["n"], original["n"], "structured payload must survive");
+            // The ONLY addition is the machine-readable delivery marker.
+            assert_eq!(
+                out["delivery"],
+                json!({"state": "complete", "complete": true}),
+                "a small answer must be marked complete"
+            );
             assert!(
                 out.get("response_cap").is_none(),
                 "the clamp marker must only appear when it actually clamps"

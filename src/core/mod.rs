@@ -1,4 +1,116 @@
 use crate::parser::{get_parser, TreeNode};
+/// Skeleton of a SUBTREE, addressed by node path.
+///
+/// WHY (owner directive 2026-11-27; Motor2 Fynd 1+2): `get_skeleton` could only
+/// render from the file root. On a 1 644-line file the 500-node cap was reached
+/// long before the interesting block, so `heart_tick` (node 101) and its nested
+/// `Unloaded` if-block were INVISIBLE at any `max_depth` — the agent guessed at
+/// seven node paths instead of one call. Scoping to a named subtree fixes both
+/// halves: the cap applies to what you asked for, and depth is relative to it.
+///
+/// The header states the scope and the cap honestly, so a partial view can
+/// never read as the whole file.
+pub(crate) fn skeleton_subtree(
+    tree: &TreeNode,
+    node_path: &str,
+    max_depth: usize,
+    outline: bool,
+) -> Result<(String, usize, usize, String)> {
+    const NODE_LIMIT: usize = 500;
+
+    // Find the requested node anywhere in the tree.
+    fn find<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode> {
+        if n.path == path {
+            return Some(n);
+        }
+        for c in &n.children {
+            if let Some(hit) = find(c, path) {
+                return Some(hit);
+            }
+        }
+        None
+    }
+
+    let root = find(tree, node_path).ok_or_else(|| {
+        anyhow::anyhow!(
+            "no node at path '{node_path}' — a node path is POSITIONAL and shifts after \
+             structural edits. Get a fresh path with list_nodes (filter by type) or \
+             search_nodes (by name/content), then retry."
+        )
+    })?;
+
+    let label = format!(
+        "{} [{}] {}",
+        root.path,
+        root.node_type,
+        root.get_name().unwrap_or_default()
+    );
+
+    let mut out = String::new();
+    let mut visible = 0usize;
+    let mut collapsed = 0usize;
+
+    fn is_noise(n: &TreeNode) -> bool {
+        let t = n.node_type.as_str();
+        t.contains("comment")
+            || t == "use_declaration"
+            || t == "import_statement"
+            || t == "import_from_statement"
+            || t == "attribute_item"
+            || t.contains("empty")
+    }
+
+    fn build(
+        n: &TreeNode,
+        out: &mut String,
+        d: usize,
+        md: usize,
+        visible: &mut usize,
+        collapsed: &mut usize,
+        outline: bool,
+    ) {
+        if *visible >= NODE_LIMIT {
+            return;
+        }
+        // Depth is relative to the SCOPED root, so max_depth means what the
+        // caller expects ("show me three levels inside heart_tick").
+        if d > md {
+            *collapsed += 1;
+            return;
+        }
+        if outline && d > 0 && is_noise(n) {
+            *collapsed += 1;
+            return;
+        }
+        *visible += 1;
+        out.push_str(&format!(
+            "{}{} [{}] {}\n",
+            "  ".repeat(d),
+            n.path,
+            n.node_type,
+            n.get_name().unwrap_or_default()
+        ));
+        if *visible >= NODE_LIMIT {
+            out.push_str("... (limit of 500 nodes reached)\n");
+            return;
+        }
+        for c in &n.children {
+            build(c, out, d + 1, md, visible, collapsed, outline);
+        }
+    }
+
+    build(
+        root,
+        &mut out,
+        0,
+        max_depth,
+        &mut visible,
+        &mut collapsed,
+        outline,
+    );
+    Ok((out, visible, collapsed, label))
+}
+
 use anyhow::{Context, Result};
 use chrono::Utc;
 use std::collections::HashMap;
@@ -319,18 +431,51 @@ pub(crate) fn check_duplicate_definitions(
         }
     }
     fn collect(n: &TreeNode, out: &mut std::collections::HashMap<(String, String, String), usize>) {
+        // A definition is an ITEM or a BINDING — never a pattern.
+        //
+        // The old predicate was substring-based on the node type and matched
+        // "struct" inside "tuple_struct_pattern", so two legitimate Some(..)
+        // sub-patterns in one match arm looked like a duplicated definition and
+        // a valid edit was rejected (reproduced 2026-11-27 from Motor2 Fynd 8;
+        // the workaround was to rewrite idiomatic match as nested if-let, i.e.
+        // worse code to satisfy a wrong check).
+        //
+        // Two independent guards, because either alone can regress:
+        //   1. an explicit ALLOW-LIST of declaration node types (not substrings);
+        //   2. a PATTERN deny-list, so a future grammar that names a pattern
+        //      something struct-like still cannot reach the counting below.
+        const DECLARATION_TYPES: &[&str] = &[
+            "function_item",
+            "function_definition",
+            "method_definition",
+            "method_declaration",
+            "constructor_declaration",
+            "struct_item",
+            "enum_item",
+            "trait_item",
+            "interface_declaration",
+            "class_declaration",
+            "class_definition",
+            "type_item",
+            "union_item",
+            "mod_item",
+            "macro_definition",
+            "const_item",
+            "static_item",
+            // A binding IS a definition; patterns below it are not.
+            "let_declaration",
+        ];
+        fn is_pattern_type(t: &str) -> bool {
+            t.contains("pattern") || t.starts_with("match_") || t == "binding_pattern"
+        }
         let t = n.node_type.as_str();
-        let is_def = !t.contains("impl")
-            && !t.contains("attribute") // #[derive(..)] m.fl. får repeteras fritt
-            && (t.contains("function")
-                || t.contains("method")
-                || t.contains("struct")
-                || t.contains("enum")
-                || t.contains("trait")
-                || t.contains("interface")
-                || t.contains("class")
-                || t.ends_with("_item")
-                || t.ends_with("_definition"));
+        let is_def = DECLARATION_TYPES.contains(&t)
+            && !is_pattern_type(t)
+            // impl blocks are containers, excluded on purpose (inherent impls
+            // may legally repeat; their methods are guarded individually).
+            && !t.contains("impl")
+            // attributes may repeat freely (a #[derive(..)] on two items).
+            && !t.contains("attribute");
         if is_def {
             if let Some(name) = n.get_name() {
                 if !name.is_empty() {
@@ -2526,6 +2671,91 @@ mod tests {
     }
 
     /// B3: outline skeleton — noise kinds collapse into a count, named
+    /// Scoped skeleton (owner directive 2026-11-27; Motor2 Fynd 1+2): a deep
+    /// block in a large file must be reachable by naming its subtree. Unscoped,
+    /// the 500-node budget is spent on the file's head and the block is
+    /// invisible at ANY max_depth — measured on Motor2's resurs_heart.rs, where
+    /// `heart_tick` (node 105) and its `Unloaded` if-block never appeared.
+    #[test]
+    fn skeleton_subtree_reaches_a_deep_block() {
+        // Build a file where the interesting function sits AFTER enough items
+        // that an unscoped 500-node walk would spend its budget before reaching
+        // it. 200 small structs is plenty without making the test slow.
+        let mut src = String::new();
+        for i in 0..200 {
+            src.push_str(&format!("pub struct Fill{i} {{ a: u16 }}\n"));
+        }
+        src.push_str(
+                "pub fn deep_target() -> u8 {\n    if true {\n        7\n    } else {\n        8\n    }\n}\n",
+            );
+        let tree = parse_tree(&src);
+
+        // Find the function by NAME — a positional guess is exactly the trap
+        // this feature removes, so the test must not fall into it either.
+        fn find<'a>(n: &'a TreeNode, name: &str) -> Option<&'a TreeNode> {
+            if n.get_name().as_deref() == Some(name) {
+                return Some(n);
+            }
+            n.children.iter().find_map(|c| find(c, name))
+        }
+        let target = find(&tree, "deep_target").expect("deep_target must exist in the fixture");
+
+        let (text, visible, _collapsed, label) = skeleton_subtree(&tree, &target.path, 3, true)
+            .expect("deep_target must be addressable by its own path");
+        assert!(
+            label.contains("deep_target"),
+            "the label must name the scoped node: {label}"
+        );
+        assert!(visible > 0, "the scoped walk must render something");
+        assert!(
+            text.contains("deep_target"),
+            "the scoped subtree must render the function: {text}"
+        );
+    }
+
+    /// An unknown node path is a LOUD error, never a silent whole-file fallback
+    /// — that fallback is how a scoped request becomes an unscoped dump the
+    /// caller cannot detect.
+    #[test]
+    fn skeleton_subtree_refuses_an_unknown_path() {
+        let tree = parse_tree("pub fn a() -> u8 { 1 }\n");
+        let err = skeleton_subtree(&tree, "999999", 2, true)
+            .expect_err("an unknown path must not fall back to the whole file");
+        let msg = format!("{err:#}");
+        assert!(
+            msg.contains("no node at path"),
+            "the error must name the problem: {msg}"
+        );
+        assert!(
+            msg.contains("list_nodes") || msg.contains("search_nodes"),
+            "the error must name the recovery: {msg}"
+        );
+    }
+
+    /// Scoped depth is RELATIVE to the scoped root, so "max_depth: 2" inside a
+    /// function means two levels inside that function — not two from the file.
+    #[test]
+    fn scoped_depth_is_relative_to_the_scoped_root() {
+        let src = "pub fn outer() -> u8 {\n    if true {\n        let x = 1;\n        x\n    } else {\n        0\n    }\n}\n";
+        let tree = parse_tree(src);
+        // Node 0 is the function (the first named item).
+        let (text, _n, _c, _l) = skeleton_subtree(&tree, "0", 2, true).expect("scoped");
+        // The outer function line is depth 0 and must be present.
+        assert!(
+            text.contains("outer"),
+            "the scoped root itself must render: {text}"
+        );
+        // At depth 2 we should not yet see deep grandchildren.
+        let deepest = text
+            .lines()
+            .map(|l| l.len() - l.trim_start().len())
+            .max()
+            .unwrap_or(0);
+        assert!(
+            deepest <= 4,
+            "depth must be relative (<=2 levels = 4 spaces), saw {deepest}: {text}"
+        );
+    }
     /// structure stays; raw mode keeps everything.
     #[test]
     fn skeleton_outline_collapses_noise_but_keeps_named() {
@@ -2624,6 +2854,24 @@ mod tests {
 
     /// Legitima fall ska PASSERA: samma metodnamn i olika impl-block är
     /// laglig Rust (olika föräldrar), och en omtitulering skapar ingen
+    #[test]
+    fn duplicate_definition_check_ignores_pattern_subnodes() {
+        let original = parse_tree("pub fn f() -> bool { false }\n");
+        let modified = parse_tree(
+                "pub fn f() -> bool {\n    match (Some(1), Some(2)) {\n        (Some(base), Some(current)) => current > base,\n        _ => false,\n    }\n}\n",
+            );
+        check_duplicate_definitions(&original, &modified).expect(
+            "two Some(..) sub-patterns in one match arm are not duplicate definitions \
+                 — rejecting this forces agents to write worse code (B2 false positive)",
+        );
+
+        // Same shape with a nested tuple pattern and a guard: still patterns.
+        let more_patterns = parse_tree(
+                "pub fn g() -> u8 {\n    match (Some((1, 2)), Some(3)) {\n        (Some((a, b)), Some(c)) if a == b => c,\n        (Some(_), None) => 0,\n        _ => 1,\n    }\n}\n",
+            );
+        check_duplicate_definitions(&original, &more_patterns)
+            .expect("nested tuple patterns are patterns, not definitions");
+    }
     /// dubbel. (Detta är falsk-positiv-vakten för hårdningen.)
     #[test]
     fn duplicate_definition_check_allows_impl_siblings_and_renames() {
