@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 29d02cf57437991dd8664ecf7e5752da
+> Body-hash: 1351916e645bf766cc7db7bff24c5890
 
 ## Träd
 
@@ -164,7 +164,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (7801 rader)
+  mod.rs (7813 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -2150,9 +2150,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (7801 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7777
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7792
+### mod.rs (7813 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7789
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7804
 
 ## src/parser/
 
