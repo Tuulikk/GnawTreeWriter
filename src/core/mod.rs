@@ -1029,8 +1029,10 @@ fn flatten_comment_children(node: &mut TreeNode) {
 /// `read_node -> quick_replace(block -> "")` sequence delete the separator
 /// together with the section:
 ///
-///     ---
-///     ## Etapp 20          <- the blank line between them was gone
+/// ```text
+/// ---
+/// ## Etapp 20          <- the blank line between them was gone
+/// ```
 ///
 /// The document still parsed, so no gate could object. Trimming here (and
 /// using `GnawTreeWriter::show_node_raw` when the text is going to be
@@ -1294,8 +1296,10 @@ impl GnawTreeWriter {
     /// quick_replace(block -> "")` sequence matched the swallowed blank line
     /// too and DELETED the separator:
     ///
-    ///     ---
-    ///     ## Etapp 20          <- the blank line between them was gone
+    /// ```text
+    /// ---
+    /// ## Etapp 20          <- the blank line between them was gone
+    /// ```
     ///
     /// The result still parses, so no gate saw it. Measured on the real
     /// 1101-line file: raw content ate the separator, content trimmed to one
