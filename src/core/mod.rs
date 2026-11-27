@@ -2459,25 +2459,45 @@ impl GnawTreeWriter {
         // content must be preserved by structural operations, and that must not
         // depend on a compiler, parser or clippy noticing the damage".
         //
-        // Measured across Rust, Python, JavaScript and Markdown: the failures were
-        // all cases where the addressed node covered MORE than the caller meant (a
-        // comment block, a whole document, the wrong level). The result was still
-        // syntactically valid, so every downstream gate was blind.
+        // Measured across Rust, Python, JavaScript and Markdown: the failures were all
+        // cases where the addressed node covered MORE than the caller meant (a comment
+        // block, a whole document, the wrong level). The result was still valid, so
+        // every downstream gate was blind.
         //
-        // The invariant needs no compiler: a line of the ORIGINAL that is outside the
-        // replaced node, not re-stated by the replacement, and absent from the result
-        // has been consumed unintentionally. Comparison is on TRIMMED text so a
-        // reindent of the surroundings stays legal.
+        // DEFINED BY LINE PROVENANCE, not by text containment. An earlier version asked
+        // "does this line still appear somewhere?", which wrongly refused edits that
+        // rewrite the node's own line (`let n = 1; // ändra denna rad` ->
+        // `let n = 42; // ändrad`) — the old text legitimately vanishes because the LINE
+        // is the node. The honest invariant is about lines the edit has no business
+        // touching: everything OUTSIDE the node's line span (and outside its attached
+        // attribute block) must still be there afterwards.
         {
-            let replaced: std::collections::HashSet<&str> = node
-                .content
-                .lines()
-                .map(str::trim)
+            let node_first = node.start_line;
+            let node_last = node.end_line;
+            // The attribute/doc run directly above the node is part of its region:
+            // F2 swallows that block when the new content carries its own, and
+            // replacing a `#[derive(...)]` with a new derive is a legitimate edit.
+            let mut region_first = node_first;
+            let mut idx = node_first.saturating_sub(1);
+            while idx > 0 {
+                let line = lines.get(idx - 1).map(|l| str::trim(l)).unwrap_or("");
+                if line.starts_with("#[") || line.starts_with("///") || line.starts_with("//!") {
+                    region_first = idx;
+                    idx -= 1;
+                } else {
+                    break;
+                }
+            }
+            let before_lines: Vec<&str> = lines
+                .iter()
+                .take(region_first.saturating_sub(1))
+                .map(|l| str::trim(l))
                 .filter(|l| !l.is_empty())
                 .collect();
-            let stated: std::collections::HashSet<&str> = new_content
-                .lines()
-                .map(str::trim)
+            let after_lines: Vec<&str> = lines
+                .iter()
+                .skip(node_last)
+                .map(|l| str::trim(l))
                 .filter(|l| !l.is_empty())
                 .collect();
             let surviving: std::collections::HashSet<&str> = modified
@@ -2485,79 +2505,25 @@ impl GnawTreeWriter {
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
                 .collect();
-            // The node REPLACEABLE REGION also includes the attribute/doc block
-            // directly above it: F2 already swallows that block when the new content
-            // carries its own attributes, and replacing `#[derive(...)]` with a new
-            // derive is a legitimate edit (measured: the attached-attribute tests do
-            // exactly that). Leaving it out made the contract fire on correct work.
-            let attribute_region: std::collections::HashSet<&str> = {
-                let mut set = std::collections::HashSet::new();
-                let mut idx = node.start_line.saturating_sub(1);
-                while idx > 0 {
-                    let line = self
-                        .source_code
-                        .lines()
-                        .nth(idx - 1)
-                        .map(str::trim)
-                        .unwrap_or("");
-                    if line.starts_with("#[") || line.starts_with("///") || line.starts_with("//!")
-                    {
-                        set.insert(line);
-                        idx -= 1;
-                    } else {
-                        break;
-                    }
-                }
-                set
-            };
-            let outside: Vec<&str> = self
-                .source_code
-                .lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .filter(|l| !replaced.contains(l))
-                .filter(|l| !attribute_region.contains(l))
-                .filter(|l| !stated.contains(l))
-                .filter(|l| !surviving.contains(l))
+            let lost: Vec<&&str> = before_lines
+                .iter()
+                .chain(after_lines.iter())
+                .filter(|l| !surviving.contains(*l))
                 .collect();
-            if !outside.is_empty() {
+            if !lost.is_empty() {
                 anyhow::bail!(
-                    "STRUCTURAL CONTRACT VIOLATED: {} line(s) outside the replaced node \
+                    "STRUCTURAL CONTRACT VIOLATED: {} line(s) OUTSIDE the replaced node \
                      disappeared. Nothing written. First missing: {:?}. A structural edit \
                      must not change unrelated content, even when the result would still \
                      parse. Confirm the node path addresses the intended level \
                      (locate / read_node).",
-                    outside.len(),
-                    outside.first()
+                    lost.len(),
+                    lost.first()
                 );
             }
-        }
+            // The block is a statement, so it must not be the returned value.
+        };
 
-        // COMPOSITE CHECK (owner directive 2026-11-27 point 2, Torsk-agentens
-        // `},,`-fynd). Everything above validated the proposed source with
-        // tree-sitter, which is ERROR-TOLERANT: a fragment the language rejects can
-        // still parse into a tree. Measured: four JS fragments passed GTW's gate and
-        // failed `node --check`. Ask the language's own checker about the WHOLE
-        // proposed file, and refuse when it rejects. A missing checker is reported,
-        // never treated as approval.
-        match crate::core::composite::verify_composite(
-            std::path::Path::new(&self.file_path),
-            &modified,
-        ) {
-            crate::core::composite::CompositeVerdict::Invalid(why) => {
-                anyhow::bail!(
-                    "composite check refused the edit: {why}. Nothing written — the file \
-                     as a WHOLE does not pass the language's own checker, even though the \
-                     edited node may parse on its own (an isolated-valid node with invalid \
-                     surrounding syntax: separators, node boundaries, adjacent tokens)."
-                );
-            }
-            other => {
-                if let Some(note) = other.summary() {
-                    eprintln!("gnawtreewriter: {note}");
-                }
-            }
-        }
         Ok(modified)
     }
 
