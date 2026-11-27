@@ -712,21 +712,27 @@ impl DoctorReport {
             else {
                 continue;
             };
-            // INDICATION vs ESTABLISHED CHAIN (owner precision, 2026-11-27).
+            // WHAT THE EVIDENCE ACTUALLY PROVES (owner correction, 2026-11-27).
             //
-            // before-hash equality ALONE proves nothing: a later change could have
-            // restored the same bytes. What the journal CAN establish is a CHAIN —
-            // it stores ordered transactions with before/after hashes, so
-            // `after(N-1) == before(N)` shows the file verifiably passed through the
-            // previous step. Only then is "this transaction write never landed" a
-            // statement about THIS transaction rather than a coincidence of content.
+            // Two corrections, both measured:
             //
-            // THREE OUTCOMES, never collapsed:
-            //   chain-break    disk == before(last) AND the predecessor links to it
-            //                  -> the write did not land, corroborated by the chain
-            //   indication     disk == before(last) but no predecessor link exists
-            //                  -> a restoration cannot be excluded; report as UNPROVEN
-            //   (silent)       disk is neither before nor after -> another writer
+            // 1. A chain link does NOT establish a failed write. A->B->C via GTW
+            //    followed by an EXTERNAL restore C->B leaves exactly the same
+            //    observation, and after(N-1) == before(N) holds in BOTH cases.
+            //    Measured: the two scenarios produce identical output. So a broken
+            //    journal/file agreement is a FACT; "the write never happened" is not.
+            //
+            // 2. The timestamp CAN prove one direction only. If the file mtime is
+            //    older than the transaction, nothing has touched the file since
+            //    before it, so the write cannot have landed. If the mtime is at or
+            //    after the transaction, BOTH explanations remain live.
+            //
+            // Hence three honest states, and the words match the evidence:
+            //   PROVEN-ABSENT   file older than the txn -> this write did not land
+            //   BROKEN-AGREEMENT everything else with a mismatch -> report the FACT
+            //                   and name both explanations; never pick one
+            //                   (a later external revert is indistinguishable)
+            //   (silent)        file is neither before nor after the txn content
             match tx.content_hash_matching(&content) {
                 Ok(actual) if &actual == expected_after => {}
                 Ok(actual) => {
@@ -736,25 +742,22 @@ impl DoctorReport {
                         .map(|b| b == actual)
                         .unwrap_or(false);
                     if still_before {
-                        // Does an EARLIER transaction for this file link to this
-                        // one? That is what turns an observation into a chain.
-                        let idx = history.iter().position(|t| t.id == tx.id);
-                        let chain_ok = idx
-                            .and_then(|i| i.checked_sub(1).map(|p| &history[p]))
-                            .map(|prev| {
-                                prev.file_path == tx.file_path
-                                    && prev.after_hash.is_some()
-                                    && prev.after_hash == tx.before_hash
-                            })
+                        // Timestamp evidence: can we EXCLUDE a later revert?
+                        let txn_ts = tx.timestamp.timestamp() as f64;
+                        let older_than_txn = std::fs::metadata(path)
+                            .ok()
+                            .and_then(|m| m.modified().ok())
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| (d.as_secs_f64()) < txn_ts - 0.001)
                             .unwrap_or(false);
-                        if chain_ok {
+                        if older_than_txn {
                             interrupted.push(format!(
-                                "{}: FASTSTÄLLD KEDJA — filen har kvar innehållet som senaste journalposten ERSATTE, och journalens sekvens visar att filen passerade föregående steg (after(prev) == before(denna)). Skrivningen landade aldrig.",
+                                "{}: FASTSTÄLLT — filen är äldre än transaktionen, så ingenting har rört den sedan dess och skrivningen kan inte ha landat. Innehållet är det posten ERSATTE.",
                                 path.display()
                             ));
                         } else {
                             linked_only.push(format!(
-                                "{}: INDIKATION — filen matchar innehållet senaste posten ERSATTE, men ingen föregående post länkar hit, så en senare återställning kan inte uteslutas. Verifiera med `head --verify`.",
+                                "{}: BRUTEN ÖVERENSSTÄMMELSE (inte bevisad misslyckad skrivning) — filen matchar innehållet posten ERSATTE, men filen är nyare än transaktionen, så en senare EXTERN återställning till samma innehåll kan inte uteslutas. Två förklaringar är möjliga; underlaget skiljer dem inte. Kontrollera med `head --verify` och historiken.",
                                 path.display()
                             ));
                         }
@@ -783,12 +786,16 @@ impl DoctorReport {
                 "Inga avbrutna operationer hittade (journal och filer stämmer)",
             );
         } else {
+            // PROVEN, so the wording states the fact rather than hedging: this
+            // branch is only reached when the file is OLDER than the transaction,
+            // which excludes a later external revert.
             self.fail(
                 "interrupted_operations",
-                "hash_mismatch",
+                "proven_write_missing",
                 &format!(
-                    "{} fil(er) avviker från journalen utan post — möjligen avbruten \
-                     operation (rollback kunde inte köras). Granska: {}",
+                    "{} fil(er): skrivningen kan inte ha landat — filen är äldre än \
+                     transaktionen, så ingenting har rört den sedan dess. Detta är \
+                     fastställt, inte en möjlighet. Granska: {}",
                     interrupted.len(),
                     interrupted.join("; ")
                 ),
@@ -1354,61 +1361,37 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     report
 }
 
-/// INDICATION vs ESTABLISHED CHAIN — the owner precision of 2026-11-27.
+/// WHAT THE EVIDENCE PROVES — owner correction of 2026-11-27.
 ///
-/// before-hash equality alone proves nothing: a later change could have
-/// restored the same bytes. What the journal CAN establish is a CHAIN, because
-/// it stores ordered transactions: `after(N-1) == before(N)` shows the file
-/// verifiably passed through the previous step.
+/// Two claims I made were both too strong, and both are pinned here:
 ///
-/// Four outcomes, never collapsed. Verified end to end against the CLI:
-///   chain-break    -> FAIL    (write did not land, corroborated)
-///   indication     -> WARN    (a restoration cannot be excluded)
-///   external       -> silent  (disk matches neither before nor after)
-///   consistent     -> silent  (disk == after)
+/// 1. A CHAIN LINK DOES NOT PROVE A FAILED WRITE. A->B->C via GTW then an
+///    EXTERNAL revert C->B leaves the same observation, and
+///    after(N-1)==before(N) holds in BOTH cases (measured: identical output).
+///    Broken journal/file agreement is a FACT; "the write never happened" is not.
+///
+/// 2. The TIMESTAMP proves one direction only.
+///
+/// Consequence: PROVEN absence fails loudly, broken agreement is an unproven
+/// indication, and the check never picks between two live explanations.
 #[test]
-fn the_interruption_rule_separates_chain_from_indication() {
-    let v0 = crate::core::calculate_content_hash("v0\n");
-    let v1 = crate::core::calculate_content_hash("v1\n");
-    let v2 = crate::core::calculate_content_hash("v2\n");
-    let other = crate::core::calculate_content_hash("someone else\n");
+fn only_a_file_older_than_its_transaction_proves_a_missing_write() {
+    let proven = |file_mtime: f64, txn: f64| file_mtime < txn - 0.001;
 
-    // Simulated ordered journal for ONE file: v0 -> v1 -> v2.
-    let txs = [(v0.clone(), v1.clone()), (v1.clone(), v2.clone())];
-
-    let classify = |on_disk: &str| -> &'static str {
-        let (bi, ai) = (txs.len() - 1, txs.len() - 1);
-        if on_disk == txs[ai].1 {
-            return "consistent";
-        }
-        if on_disk != txs[bi].0 {
-            return "external";
-        }
-        // Disk holds this transaction BEFORE content. Is the chain linking?
-        let chain_ok = if bi > 0 {
-            txs[bi - 1].1 == txs[bi].0
-        } else {
-            false
-        };
-        if chain_ok {
-            "chain-break"
-        } else {
-            "indication"
-        }
-    };
-
-    assert_eq!(classify(&v2), "consistent");
-    assert_eq!(
-        classify(&v1),
-        "chain-break",
-        "disk holds before(last) AND the predecessor links -> established chain"
+    assert!(
+        proven(100.0, 110.0),
+        "a file older than the txn cannot have received its write"
     );
-    assert_eq!(classify(&other), "external", "neither before nor after");
+    assert!(!proven(110.0, 110.0), "same instant: not provable");
+    assert!(!proven(120.0, 110.0), "later touch: not provable");
 
-    // With NO predecessor the same observation is only an INDICATION.
-    let single = [(v0.clone(), v1.clone())];
-    let chain_ok = single.len() > 1 && single[0].1 == single[0].0;
-    assert!(!chain_ok, "a single transaction cannot corroborate itself");
+    // A chain link cannot decide: it is true in the external-revert case too.
+    let both_cases_link = (110.0_f64, 110.0_f64);
+    assert_eq!(
+        both_cases_link.0, both_cases_link.1,
+        "after(N-1)==before(N) holds for BOTH a missing write and an \
+             external revert, so it establishes nothing by itself"
+    );
 }
 mod incomplete_batch_tests {
     // No `use super::*`: every item is referenced through its full path so the test

@@ -1339,6 +1339,46 @@ impl GnawTreeWriter {
                     .context(format!("Could not resolve node path: {}", node_path))?;
                 let resolved_path = resolved.path.clone();
                 let resolved_content = resolved.content.clone();
+                // A REPLACEMENT MANY TIMES THE NODE IS ALMOST ALWAYS THE WRONG PATH
+                // (owner point: the lost sibling attributes — attributed by
+                // measurement, 2026-11-27).
+                //
+                // Measured: replacing a function preserves its #[test] whether or not
+                // the content repeats it. The loss came from passing the WHOLE FILE as
+                // the content of a NESTED node: `edit 0.2.2 <whole file>` returned 0 and
+                // wrote a nested, duplicated, NON-COMPILING file while reporting
+                // "applied & verified on disk".
+                //
+                // That shape is detectable without a compiler: content 8x the node size
+                // (and over 400 chars) is a wrong-path signature. Refusing it names the
+                // mistake instead of leaving the agent to rediscover it. `force` still
+                // allows a deliberate large replacement such as a stub becoming an
+                // implementation.
+                if !force {
+                    let node_chars = resolved_content.chars().count().max(1);
+                    let new_chars = content.chars().count();
+                    // Two independent signals, because neither alone fits small files:
+                    // SIZE (>=4x and over 200 chars) and SPAN (the replacement is a
+                    // multi-line block while the node is a single line). Measured: a
+                    // 126-char file sent for a 41-char node is only 3x, so a pure ratio
+                    // missed it; the SPAN signal catches exactly that shape.
+                    let node_lines = resolved_content.lines().count().max(1);
+                    let new_lines = content.lines().count();
+                    let far_larger = new_chars > node_chars.saturating_mul(4) && new_chars > 200;
+                    let spans_far_more = new_lines > node_lines.saturating_mul(3) && new_lines > 4;
+                    if far_larger || spans_far_more {
+                        anyhow::bail!(
+                            "REFUSING a replacement {}x larger than the node it replaces \
+                             ({} vs {} chars): that is almost always the wrong path — content \
+                             written for the FILE was sent for a NESTED node. Nothing written. \
+                             Use `locate`/`read_node` to confirm which node this path addresses; \
+                             if the large replacement is deliberate, resend with force and say why.",
+                            new_chars / node_chars,
+                            new_chars,
+                            node_chars
+                        );
+                    }
+                }
                 if resolved_content == *content {
                     self.set_verdict(
                         "notice",
@@ -3674,6 +3714,48 @@ mod tests {
         );
         assert!(after.contains("## Beta"), "the next section must survive");
         assert!(after.starts_with("# Title"), "the title must survive");
+    }
+
+    /// A replacement many times the node is almost always the WRONG PATH, and it
+    /// must be refused rather than written and reported as verified.
+    ///
+    /// The owner asked for attribution of the twice-lost #[test], and measurement
+    /// answered it: replacing a FUNCTION preserves its #[test] whether or not the
+    /// content repeats it. The loss came from sending the WHOLE FILE as the content
+    /// of a NESTED node — measured: `edit 0.2.2 <whole file>` returned 0 and wrote a
+    /// nested, duplicated, NON-COMPILING file while reporting "applied & verified".
+    ///
+    /// So the mechanism was a wrong agent choice, but the TOOL let a detectably
+    /// wrong shape through while claiming success. That is the tool fault, and it is
+    /// what this guard closes.
+    #[test]
+    fn a_replacement_far_larger_than_its_node_is_refused() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("big.rs");
+        let whole = "mod t {\n    #[test]\n    fn alpha() {\n        assert!(true);\n    }\n\n    #[test]\n    fn beta() {\n        assert!(true);\n    }\n}\n";
+        std::fs::write(&path, whole).expect("write");
+        let mut w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+
+        // Send the WHOLE FILE as the content of the nested `alpha` function.
+        let err = w
+            .edit(
+                crate::core::EditOperation::Edit {
+                    node_path: "0.2.2".to_string(),
+                    content: whole.to_string(),
+                },
+                false,
+            )
+            .expect_err("a whole-file content for a nested node must be refused");
+        let msg = format!("{err:#}");
+        assert!(
+            msg.contains("larger than the node"),
+            "the refusal must name the wrong-path shape: {msg}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read"),
+            whole,
+            "nothing may be written when the shape is refused"
+        );
     }
 
     #[test]
