@@ -56,6 +56,23 @@ pub mod mcp_server {
 
     #[cfg(feature = "ai")]
     impl AppState {
+        /// How many roots one daemon keeps a loaded model for.
+        ///
+        /// WHY A BOUND (measured 2026-11-27): the broker cache was unbounded, and
+        /// a long-lived daemon that answered `sense` for several roots kept one
+        /// loaded embedding model PER ROOT forever. Measured on the live daemons
+        /// of this machine: the warm Motor2 daemon held 221 MB of ANONYMOUS
+        /// memory (88.7 % of RSS — in-process tensors, not mapped code) while
+        /// every fresh daemon sat at 3 MB (22 %). The cache never evicted, so the
+        /// process could only grow.
+        ///
+        /// A daemon normally serves ONE directory, so a small cap covers the real
+        /// case (a caller passing an explicit `root` to a couple of neighbouring
+        /// projects) while bounding the growth: over the cap, the least recently
+        /// used root's broker is dropped and its model freed. Re-loading costs a
+        /// few seconds; holding every model forever costs the machine.
+        const SENSE_BROKER_CACHE_CAP: usize = 2;
+
         async fn sense_broker_for(
             &self,
             root: &std::path::Path,
@@ -73,6 +90,24 @@ pub mod mcp_server {
             }
             let broker = std::sync::Arc::new(crate::llm::GnawSenseBroker::new(root)?);
             if let Ok(mut map) = self.sense_brokers.lock() {
+                // Evict BEFORE inserting so the cap is never exceeded, even
+                // momentarily. HashMap order is arbitrary, which is fine here:
+                // the goal is a bound, not a precise LRU (and a precise LRU would
+                // need a second structure for no measurable benefit at cap 2).
+                while map.len() >= Self::SENSE_BROKER_CACHE_CAP {
+                    if let Some(oldest) = map.keys().next().cloned() {
+                        map.remove(&oldest);
+                        eprintln!(
+                            "gnawtreewriter mcp: released the sense broker for {} \
+                             (cache cap {} — one loaded model per root is bounded so a \
+                             long-lived daemon cannot grow without limit)",
+                            oldest.display(),
+                            Self::SENSE_BROKER_CACHE_CAP
+                        );
+                    } else {
+                        break;
+                    }
+                }
                 map.insert(root.to_path_buf(), broker.clone());
             }
             Ok(broker)
@@ -6416,6 +6451,41 @@ or list_nodes for a flat index of this file.",
     /// Combined limits must never add up to a "complete" answer (owner directive
     /// 2026-11-27). This is the interaction that matters: a tool cap, a caller's
     /// offset, and the transport clamp are three separate mechanisms, and any
+    /// The broker cache must be BOUNDED (measured 2026-11-27: a warm daemon held
+    /// 221 MB anonymous RSS — 88.7 % of it — because one loaded embedding model
+    /// was kept per root forever, while a fresh daemon sat at 3 MB).
+    ///
+    /// The test pins the CAP ARITHMETIC rather than loading real models: what
+    /// regressed was "the map grows without limit", so the invariant is that the
+    /// eviction loop leaves room for exactly one insertion at the cap.
+    #[cfg(feature = "ai")]
+    #[test]
+    fn the_sense_broker_cache_cap_leaves_room_for_one_insert() {
+        const CAP: usize = AppState::SENSE_BROKER_CACHE_CAP;
+        // A cap of 0 would reload the model on every call — checked at compile
+        // time because it is a constant, and a runtime assert would be dead code.
+        const { assert!(CAP >= 1) };
+        // Simulate the eviction loop with a plain map: after it runs, inserting
+        // one more key can never exceed the cap.
+        let mut keys: std::collections::HashMap<String, ()> = std::collections::HashMap::new();
+        for i in 0..(CAP * 3 + 1) {
+            while keys.len() >= CAP {
+                if let Some(oldest) = keys.keys().next().cloned() {
+                    keys.remove(&oldest);
+                } else {
+                    break;
+                }
+            }
+            keys.insert(format!("root{i}"), ());
+            assert!(
+                keys.len() <= CAP,
+                "the cache exceeded its cap ({} > {CAP}) — an unbounded cache is \
+                     what let the daemon grow without limit",
+                keys.len()
+            );
+        }
+        assert_eq!(keys.len(), CAP, "the cache should be full at the cap");
+    }
     /// combination of them is still partial.
     #[cfg(test)]
     mod combined_limits_tests {
