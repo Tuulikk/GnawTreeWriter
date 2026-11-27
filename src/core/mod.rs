@@ -35,16 +35,92 @@ impl RepetitionKind {
     }
 }
 
-/// Should this attribute count as a distinguisher between repeated definitions?
+/// What a `#[cfg(...)]` on one occurrence says about WHEN that item exists.
 ///
-/// `#[cfg(...)]` is the one that changes whether an item EXISTS. `#[derive(...)]`
-/// and friends change what it does, not whether two items collide — a doubled
-/// `#[derive(Debug)]` item is still E0428. Restricting the test to cfg keeps the
-/// discriminator narrow: it can only ever EXCUSE a repetition that the compiler
-/// would genuinely accept.
-fn is_distinguishing_attribute(text: &str) -> bool {
-    let t = text.trim_start();
-    t.contains("cfg(") || t.contains("cfg_attr(")
+/// The previous version asked only "does it carry a cfg?" and treated that as
+/// proof the repetition was legal. The owner corrected that, and rustc confirms the
+/// correction was needed (measured 2026-11-27; all four reject with E0428):
+///
+/// | condition A     | condition B         | both active? | verdict  |
+/// |-----------------|---------------------|--------------|----------|
+/// | `feature="a"`   | `feature="a"`       | YES          | COLLIDES |
+/// | `feature="a"`   | `not(feature="a")`  | impossible   | SAFE     |
+/// | `feature="a"`   | `feature="b"`       | YES (a+b)    | COLLIDES |
+/// | `feature="a"`   | none                | YES          | COLLIDES |
+///
+/// So "both have cfg" proves NOTHING. What is provable from the file alone: a
+/// NEGATION pair cannot both hold, and IDENTICAL conditions hold together. Everything
+/// else — independent features, all()/any(), target and toolchain cfgs — is
+/// UNDETERMINED, because it depends on a feature set GTW cannot see. Claiming
+/// otherwise makes the guard either a hole or a nuisance.
+///
+/// Deliberately NOT a compiler: no cfg evaluation, no feature resolution, no algebra
+/// beyond the one pattern that is safe. The owner asked for the opposite of building
+/// a Rust compiler here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CfgCondition {
+    /// No `#[cfg]`: the item always exists.
+    Always,
+    /// The predicate text, normalised for comparison.
+    Predicate(String),
+}
+
+/// Extract the cfg predicates attached to one declaration.
+///
+/// `cfg_attr(...)` is deliberately NOT collected: it conditionally applies an
+/// ATTRIBUTE, it does not remove the item. Counting it as a guard would excuse a
+/// real collision.
+fn cfg_conditions(attrs: &[String]) -> Vec<CfgCondition> {
+    let mut out = Vec::new();
+    for a in attrs {
+        let t = a.trim();
+        if let Some(rest) = t.strip_prefix("#[cfg(") {
+            // Strip EXACTLY one closing `]` and one closing `)`, in that order.
+            // MEASURED 2026-11-27: rstrip("]") then rstrip(")") removed EVERY
+            // trailing paren, so `not(feature = a))` became `not(feature = a` and the
+            // negation pattern could never match — a legal cfg pair was then reported
+            // as INSUFFICIENT BASIS. strip_suffix is the character-exact operation.
+            let without_bracket = rest.strip_suffix(']').unwrap_or(rest);
+            let body = without_bracket.strip_suffix(')').unwrap_or(without_bracket);
+            out.push(CfgCondition::Predicate(normalise_cfg(body)));
+        }
+    }
+    if out.is_empty() {
+        out.push(CfgCondition::Always);
+    }
+    out
+}
+
+/// Drop whitespace so `feature="a"` and `feature = "a"` compare equal.
+fn normalise_cfg(s: &str) -> String {
+    s.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// Can BOTH conditions hold simultaneously? `None` = undetermined.
+///
+/// Only two cases are decidable from the file: a negation pair (never together) and
+/// identical predicates (together whenever the predicate holds). Anything else must
+/// be reported as undetermined rather than guessed.
+fn can_coexist(a: &CfgCondition, b: &CfgCondition) -> Option<bool> {
+    match (a, b) {
+        (CfgCondition::Always, _) | (_, CfgCondition::Always) => Some(true),
+        (CfgCondition::Predicate(x), CfgCondition::Predicate(y)) => {
+            if x == y {
+                return Some(true);
+            }
+            if let Some(inner) = y.strip_prefix("not(").and_then(|r| r.strip_suffix(')')) {
+                if normalise_cfg(inner) == *x {
+                    return Some(false);
+                }
+            }
+            if let Some(inner) = x.strip_prefix("not(").and_then(|r| r.strip_suffix(')')) {
+                if normalise_cfg(inner) == *y {
+                    return Some(false);
+                }
+            }
+            None
+        }
+    }
 }
 use crate::parser::{get_parser, TreeNode};
 /// Report duplicate definitions that were ALREADY present before an edit.
@@ -692,13 +768,12 @@ pub(crate) fn check_duplicate_definitions(
         "static_item",
     ];
 
-    // Direct sibling walk: inside each container, look at the run of
-    // attribute_item siblings directly above a declaration — that run is what
-    // tree-sitter attaches to it. Count occurrences and how many are guarded.
+    // Direct sibling walk: inside each container, collect each declaration's
+    // ATTACHED cfg CONDITIONS (attributes are preceding siblings in tree-sitter).
     fn scan_container(
         container: &TreeNode,
         chain: &mut Vec<(String, Option<String>)>,
-        out: &mut std::collections::HashMap<(String, String, String), (usize, usize)>,
+        out: &mut std::collections::HashMap<(String, String, String), Vec<Vec<CfgCondition>>>,
     ) {
         fn chain_key(chain: &[(String, Option<String>)]) -> String {
             chain
@@ -711,10 +786,7 @@ pub(crate) fn check_duplicate_definitions(
                 .join("/")
         }
         // Mirror `collect` exactly: a container pushes ITS OWN frame before its
-        // children are keyed, so a child's key is built from its ancestors. Without
-        // this the two maps disagreed on the top-level key (measured: `collect`
-        // produced `source_file:<first child>` while this produced `""`, so every
-        // top-level cfg pair looked unguarded).
+        // children are keyed, or the two maps disagree on the top-level key.
         chain.push((container.node_type.clone(), container.get_name()));
         let mut preceding_attrs: Vec<String> = Vec::new();
         for child in &container.children {
@@ -722,19 +794,13 @@ pub(crate) fn check_duplicate_definitions(
                 preceding_attrs.push(child.content.clone());
                 continue;
             }
-            let has_cfg = preceding_attrs
-                .iter()
-                .any(|a| is_distinguishing_attribute(a));
+            let conditions = cfg_conditions(&preceding_attrs);
             preceding_attrs.clear();
             if DECLARATION_TYPES_REF.contains(&child.node_type.as_str()) {
                 if let Some(name) = child.get_name() {
                     if !name.is_empty() {
                         let key = (chain_key(chain), child.node_type.clone(), name);
-                        let entry = out.entry(key).or_insert((0, 0));
-                        if has_cfg {
-                            entry.0 += 1;
-                        }
-                        entry.1 += 1;
+                        out.entry(key).or_default().push(conditions);
                     }
                 }
             }
@@ -751,17 +817,13 @@ pub(crate) fn check_duplicate_definitions(
         }
         chain.pop();
     }
-    let mut guarded: std::collections::HashMap<(String, String, String), (usize, usize)> =
-        std::collections::HashMap::new();
-    // The root is a container in `collect` too, so its frame must be pushed here or
-    // the chain keys of the two maps never match. Measured: `source_file` reports
-    // its FIRST CHILD's name, so without this frame every top-level pair looked
-    // unguarded and legal cfg pairs were refused.
-    let mut guarded_chain: Vec<(String, Option<String>)> = Vec::new();
-    scan_container(modified_tree, &mut guarded_chain, &mut guarded);
+    let mut occurrences: std::collections::HashMap<
+        (String, String, String),
+        Vec<Vec<CfgCondition>>,
+    > = std::collections::HashMap::new();
+    let mut scan_chain: Vec<(String, Option<String>)> = Vec::new();
+    scan_container(modified_tree, &mut scan_chain, &mut occurrences);
 
-    // Report by SEVERITY, with the classification in the message, so a genuine
-    // duplicate is never confused with a legal cfg pair or with "we could not tell".
     let mut genuine: Vec<String> = Vec::new();
     let mut indeterminate: Vec<String> = Vec::new();
     let mut excused: Vec<String> = Vec::new();
@@ -771,37 +833,57 @@ pub(crate) fn check_duplicate_definitions(
         if *m_count <= 1 {
             continue;
         }
-        let (g, total) = guarded.get(key).copied().unwrap_or((0, 0));
-        // Did THIS edit increase the count? The baseline is the only evidence for
-        // "this repetition predates the edit" — and a truncated original simply has
-        // no entry, so `o_count` is 0 and nothing gets excused by history. That is
-        // the honest direction: an absent baseline cannot make a duplicate old.
+        let conds = occurrences.get(key).cloned().unwrap_or_default();
         let o_count = original.get(key).copied().unwrap_or(0);
         let increased = *m_count > o_count;
-        let label = format!("{} {} {} ×{}", key.0, key.1, key.2, m_count);
-        let kind = if g == total && total > 1 {
-            RepetitionKind::Guarded
-        } else if g == 0 {
+        let label = format!("{} {} {} x{}", key.0, key.1, key.2, m_count);
+
+        // PAIRWISE coexistence, not a count of cfg attributes.
+        //
+        // "both carry a cfg" proves nothing: the SAME feature twice, or two
+        // independent features enabled together, is E0428 (measured against
+        // rustc 2026-11-27). Only a NEGATION PAIR is provably disjoint.
+        let mut any_collide = false;
+        let mut any_unknown = false;
+        for i in 0..conds.len() {
+            for j in (i + 1)..conds.len() {
+                for a in &conds[i] {
+                    for b in &conds[j] {
+                        match can_coexist(a, b) {
+                            Some(false) => {}
+                            Some(true) => any_collide = true,
+                            None => any_unknown = true,
+                        }
+                    }
+                }
+            }
+        }
+
+        let kind = if any_collide {
             RepetitionKind::Genuine
-        } else {
+        } else if any_unknown {
             RepetitionKind::Indeterminate
+        } else {
+            RepetitionKind::Guarded
         };
+
         if kind == RepetitionKind::Guarded {
-            // Every occurrence is cfg-guarded: rustc accepts this shape.
-            excused.push(format!("{label} (all occurrences under #[cfg])"));
+            excused.push(format!(
+                "{label} (every pair is a negation pair - cannot both be active)"
+            ));
         } else if !increased {
-            // A real problem, but it PREDATES this edit. Blocking an unrelated
-            // change for it is what the baseline rule exists to prevent; report it.
             preexisting.push(format!(
                 "{label} ({}, predates this edit: {o_count} before)",
                 kind.as_str()
             ));
         } else if kind == RepetitionKind::Genuine {
-            // No occurrence guarded: a compiler rejects this, whatever the history.
-            genuine.push(format!("{label} ({})", RepetitionKind::Genuine.as_str()));
+            genuine.push(format!(
+                "{label} (conditions can be active together - a compiler rejects this)"
+            ));
         } else {
-            // Mixed: legal only for specific feature sets — not provable from here.
-            indeterminate.push(format!("{label} ({g} of {total} occurrences under #[cfg])"));
+            indeterminate.push(format!(
+                "{label} ({m_count} occurrences whose cfg conditions could hold at the same time - GTW cannot resolve the feature set)"
+            ));
         }
     }
     // VERDICT, by severity:
@@ -3558,18 +3640,47 @@ mod tests {
     /// had been in the file for weeks. `var 0` is not evidence of a new duplicate
     /// when the original contained no definitions at all.
     #[test]
-    fn a_truncated_baseline_does_not_manufacture_duplicate_verdicts() {
-        // The original is empty of definitions — it cannot say what was there.
-        let empty = parse_tree("// only a comment survives\n");
-        // The result contains a legal cfg pair.
-        let restored = parse_tree(
+    fn a_cfg_pair_is_excused_only_when_the_conditions_are_negations() {
+        // rustc, measured 2026-11-27:
+        //   feature=a  +  not(feature=a)   -> compiles (never both active)  SAFE
+        //   feature=a  +  feature=a        -> E0428 when `a` is on         COLLIDES
+        //   feature=a  +  feature=b        -> E0428 when a AND b are on    COLLIDES
+        let empty = parse_tree("// truncated remnant\n");
+
+        // 1. A negation pair cannot both hold — provably safe.
+        let safe = parse_tree(
             "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
-                 #[cfg(not(feature = \"a\"))]\npub fn pick() -> u32 { 2 }\n",
+             #[cfg(not(feature = \"a\"))]\npub fn pick() -> u32 { 2 }\n",
         );
-        check_duplicate_definitions(&empty, &restored).expect(
-            "a legal cfg pair must be accepted even when the baseline is truncated — \
-             the pair is distinguishable, which is a property of the RESULT, not of \
-             the history",
+        check_duplicate_definitions(&empty, &safe)
+            .expect("a negation pair can never both be active, so it is a legal repetition");
+
+        // 2. The SAME condition twice is a real collision, not a cfg pair.
+        let same = parse_tree(
+            "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
+             #[cfg(feature = \"a\")]\npub fn pick() -> u32 { 2 }\n",
+        );
+        let err = check_duplicate_definitions(&empty, &same).expect_err(
+            "the same cfg predicate on both occurrences means they exist together, \
+             which rustc rejects with E0428",
+        );
+        assert!(
+            format!("{err:#}").contains("GENUINE"),
+            "the collision must be named: {err:#}"
+        );
+
+        // 3. Two INDEPENDENT features can be enabled simultaneously -> not provable.
+        let indep = parse_tree(
+            "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
+             #[cfg(feature = \"b\")]\npub fn pick() -> u32 { 2 }\n",
+        );
+        let err = check_duplicate_definitions(&empty, &indep)
+            .expect_err("two features can be on at once; GTW cannot resolve the feature set");
+        let msg = format!("{err:#}");
+        assert!(
+            msg.contains("INSUFFICIENT BASIS"),
+            "the answer must say the basis is insufficient rather than claim a \
+             proven duplicate: {msg}"
         );
     }
 
@@ -3595,19 +3706,26 @@ mod tests {
     /// basis stated — it is legal only for specific feature sets, which the file
     /// alone cannot prove.
     #[test]
-    fn a_mixed_repetition_is_refused_with_its_basis_stated() {
-        let empty = parse_tree("// only a comment survives\n");
+    fn a_half_guarded_repetition_is_a_collision_not_an_unknown() {
+        // rustc, measured 2026-11-27: one `#[cfg(feature = "a")]` occurrence plus
+        // one UNGUARDED occurrence compiles with the feature OFF and is E0428 with it
+        // ON. The unguarded item always exists, so the two CAN be active together —
+        // that is a collision, not an absence of evidence.
+        //
+        // The previous version called this INSUFFICIENT BASIS, which understated the
+        // problem: "I cannot tell" and "these can collide" are different answers and
+        // the second one is provable here.
+        let empty = parse_tree("// truncated remnant\n");
         let mixed = parse_tree(
             "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
              pub fn pick() -> u32 { 2 }\n",
         );
         let err = check_duplicate_definitions(&empty, &mixed)
-            .expect_err("a half-guarded pair is not provably legal");
+            .expect_err("an unguarded item always exists, so it can collide");
         let msg = format!("{err:#}");
         assert!(
-            msg.contains("INSUFFICIENT BASIS"),
-            "the answer must say the basis is insufficient rather than claim a \
-             duplicate was proven: {msg}"
+            msg.contains("GENUINE"),
+            "the collision must be named as provable: {msg}"
         );
     }
 

@@ -218,7 +218,13 @@ pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>
     }
 
     let mut best: Option<Vec<&TreeNode>> = None;
-    walk(root, &kind.to_ascii_lowercase(), name, &mut Vec::new(), &mut best);
+    walk(
+        root,
+        &kind.to_ascii_lowercase(),
+        name,
+        &mut Vec::new(),
+        &mut best,
+    );
     let chain = best?;
     let containers: Vec<NodeRef> = chain.iter().rev().map(|n| NodeRef::of(n)).collect();
     let node = containers.first()?.clone();
