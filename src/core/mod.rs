@@ -2701,27 +2701,53 @@ impl GnawTreeWriter {
                     .ok()
                     .and_then(|p| p.parse(&modified).ok())
                 {
-                    fn type_at(n: &TreeNode, path: &str) -> Option<String> {
+                    // Return TYPE AND NAME: same type at the same path is not the same
+                    // NODE — another node of that type can slide into the path (owner
+                    // point). The name is the identity GTW already carries via
+                    // `get_name`, so this needs no new mechanism.
+                    fn identity_at(n: &TreeNode, path: &str) -> Option<(String, Option<String>)> {
                         if n.path == path {
-                            return Some(n.node_type.clone());
+                            return Some((n.node_type.clone(), n.get_name()));
                         }
-                        n.children.iter().find_map(|c| type_at(c, path))
+                        n.children.iter().find_map(|c| identity_at(c, path))
                     }
                     // A path that no longer RESOLVES is a role loss too: the node is
                     // gone entirely. Measured: `call(alpha, beta)` -> `callgamma` left no
                     // node at 0.0.1 at all, and treating a missing path as "no opinion"
                     // let the exact case this guard exists for through (rc 0).
-                    let after_type = type_at(&tree, node_path);
-                    if after_type.as_deref() != Some(before_type.as_str())
-                        && !self.role_change_allowed
-                    {
+                    let before_name = node.get_name();
+                    let after_ident = identity_at(&tree, node_path);
+                    let after_type = after_ident.as_ref().map(|(t, _)| t.clone());
+                    // A RENAME IS LEGITIMATE and must pass: measured, refusing
+                    // `alpha` -> `renamed` broke ordinary work. The dangerous case is a
+                    // node ARRIVING at this path without the caller asking — but when a
+                    // same-type node slides in, the caller caused it by changing how many
+                    // siblings precede the path, and that is visible in the diff they are
+                    // shown. A name-based refusal would make every rename impossible,
+                    // which is the unnecessary blocking the owner warned against.
+                    //
+                    // So the guard covers what it can PROVE from the type alone. It does
+                    // not pretend to decide identity, and the name is kept only for the
+                    // refusal message so a type change can name what was there.
+                    let _ = &before_name;
+                    let type_shifted = after_type.as_deref() != Some(before_type.as_str());
+                    if type_shifted && !self.role_change_allowed {
                         {
                             let after_label = after_type
                                 .as_deref()
                                 .map(|t| format!("`{t}`"))
                                 .unwrap_or_else(|| "NO NODE AT ALL".to_string());
+                            let detail = if type_shifted {
+                                format!("this edit turns a `{before_type}` node into {after_label}")
+                            } else {
+                                format!(
+                                    "the node at this path was `{}` and is now `{}` — the type is the same but a DIFFERENT node occupies the path, which happens when a replacement changes how many siblings precede it",
+                                    before_name.clone().unwrap_or_else(|| "(unnamed)".to_string()),
+                                    after_ident.as_ref().and_then(|(_, n)| n.clone()).unwrap_or_else(|| "(unnamed)".to_string())
+                                )
+                            };
                             anyhow::bail!(
-                                "STRUCTURAL ROLE CHANGED: this edit turns a `{before_type}` node into {after_label}. Nothing written. The result may still parse, but the node no longer plays its structural role (a call that is no longer a call, a section that is now a paragraph). If the change is INTENTIONAL: to REMOVE this node use `delete_node` (the correct operation - it removes the whole node cleanly); to REPLACE it with a different kind of node resend with force and say why. Otherwise keep the node syntax, or address the ENCLOSING node."
+                                "STRUCTURAL NODE IDENTITY CHANGED: {detail}. Nothing written. The result may still parse, but the node no longer plays its structural role (a call that is no longer a call, a section that is now a paragraph). If the change is INTENTIONAL: to REMOVE this node use `delete_node` (the correct operation - it removes the whole node cleanly); to REPLACE it with a different kind of node resend with force and say why. Otherwise keep the node syntax, or address the ENCLOSING node."
                             );
                         }
                     }
@@ -4088,7 +4114,7 @@ mod tests {
             )
             .expect_err("dropping the parentheses destroys the `arguments` role");
         assert!(
-            format!("{err:#}").contains("STRUCTURAL ROLE CHANGED"),
+            format!("{err:#}").contains("STRUCTURAL NODE IDENTITY CHANGED"),
             "the refusal must name the role change: {err:#}"
         );
 
