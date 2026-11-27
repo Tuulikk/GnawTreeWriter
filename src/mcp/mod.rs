@@ -6483,13 +6483,25 @@ or list_nodes for a flat index of this file.",
                 };
                 if let Err(e) = w.edit(op, force) {
                     bump_duplex_metric(&state.project_root, "rejected");
+                    // A REFUSAL MUST SAY WHERE TO GO NEXT (owner point 3, 2026-11-27).
+                    //
+                    // Measured while using GTW: after a rejection the message said
+                    // "list_nodes for current paths", which answers "what are the paths"
+                    // but not the question an agent actually has - "which node did I
+                    // mean?". The recovery names three concrete moves, cheapest first.
+                    let recovery = format!(
+                        "Recovery, cheapest first: (a) `locate` with the LINE you saw ({{\"file_path\": \"{file_path}\", \"line\": N}}) or the DECLARATION NAME (\"name\": \"...\") - it returns the exact path plus the declaration enclosing it; (b) `read_node` on \"{node_path}\" to confirm the node is the one you mean (the answer names its type); (c) `preview_edit` to see the diff before writing. The path may be STALE: paths are POSITIONS and shift when earlier nodes change."
+                    );
                     return match w.last_edit_verdict() {
                         Some(v) => tool_error_with_data(
-                            format!("Edit rejected: {} — the validation details are in the message; list_nodes for current paths, preview_edit first, then retry", e),
+                            format!("Edit rejected: {e}\n\n{recovery}"),
                             "E_EDIT_REJECTED",
                             json!({"edit_verdict": v}),
                         ),
-                        None => tool_error_code(format!("Edit rejected: {} — the validation details are in the message; list_nodes for current paths, preview_edit first, then retry", e), "E_EDIT_REJECTED"),
+                        None => tool_error_code(
+                            format!("Edit rejected: {e}\n\n{recovery}"),
+                            "E_EDIT_REJECTED",
+                        ),
                     };
                 }
 
