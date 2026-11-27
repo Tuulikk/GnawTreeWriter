@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 9d7c2d60f02c6cbeb9fc183228afda14
+> Body-hash: 29d02cf57437991dd8664ecf7e5752da
 
 ## Träd
 
@@ -111,7 +111,7 @@ src/core/
   curator.rs (709 rader)
   daemon_identity.rs (331 rader)
   describe_queue.rs (496 rader)
-  diagnostics.rs (1699 rader)
+  diagnostics.rs (1664 rader)
   diff_parser.rs (586 rader)
   edit_delta.rs (749 rader)
   experiment.rs (556 rader)
@@ -130,7 +130,7 @@ src/core/
   island_scan.rs (668 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (4172 rader)
+  mod.rs (4235 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -164,7 +164,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (7757 rader)
+  mod.rs (7801 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -1078,7 +1078,7 @@ _(inga toppnivå-items)_
 - `fn path_looks_like_test(path: &str) -> bool` :109
 - `pub fn describe_queue(` :120
 
-### diagnostics.rs (1699 rader)
+### diagnostics.rs (1664 rader)
 - `pub struct DiagnosticReport` :7
 - `pub struct DiagnosticError` :22
 - `pub struct VerboseTrace` :36
@@ -1120,23 +1120,23 @@ _(inga toppnivå-items)_
   - `pub fn check_transaction_log(&mut self, project_root: &std::path::Path)` :537
   - `pub fn check_incomplete_batches(&mut self, project_root: &std::path::Path)` :584
   - `pub fn check_interrupted_operations(&mut self, project_root: &std::path::Path)` :677
-  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :811
-  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :890
-  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :910
-  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :985
-  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :1023
-  - `pub fn check_binary_freshness_with(` :1036
-- `fn extract_line_number(msg: &str) -> Option<usize>` :1108
-- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1130
-- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1163
-- `fn count_nodes(node: &TreeNode) -> usize` :1175
-- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1179
-- `fn is_important_node_type(ntype: String) -> bool` :1191
-- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1210
-- `fn cargo_toml_version(text: &str) -> Option<String>` :1221
-- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1248
-- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1277
-- `fn a_file_matching_git_head_is_not_an_interrupted_operation() -> anyhow::Result<()>` :1366
+  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :783
+  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :862
+  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :882
+  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :957
+  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :995
+  - `pub fn check_binary_freshness_with(` :1008
+- `fn extract_line_number(msg: &str) -> Option<usize>` :1080
+- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1102
+- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1135
+- `fn count_nodes(node: &TreeNode) -> usize` :1147
+- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1151
+- `fn is_important_node_type(ntype: String) -> bool` :1163
+- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1182
+- `fn cargo_toml_version(text: &str) -> Option<String>` :1193
+- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1220
+- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1249
+- `fn the_interruption_rule_uses_the_before_hash_only()` :1340
 
 ### diff_parser.rs (586 rader)
 - `pub struct DiffHunk` :20
@@ -1451,7 +1451,7 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (4172 rader)
+### mod.rs (4235 rader)
 - `pub(crate) enum RepetitionKind` :19
 - `impl RepetitionKind` :28
   - `pub(crate) fn as_str(self) -> &'static str` :29
@@ -1504,14 +1504,14 @@ _(inga toppnivå-items)_
   - `fn json_render(v: &serde_json::Value) -> String` :2147
   - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2162
   - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2181
-  - `fn insert_node_at_path(` :2395
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2607
-  - `pub fn get_source(&self) -> &str` :2651
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2658
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2671
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2709
-- `pub(crate) fn verdict_json(` :2721
-- `pub(crate) fn signature_impact_for(` :2740
+  - `fn insert_node_at_path(` :2421
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2633
+  - `pub fn get_source(&self) -> &str` :2677
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2684
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2697
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2735
+- `pub(crate) fn verdict_json(` :2747
+- `pub(crate) fn signature_impact_for(` :2766
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
@@ -2150,9 +2150,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (7757 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7733
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7748
+### mod.rs (7801 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7777
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7792
 
 ## src/parser/
 
