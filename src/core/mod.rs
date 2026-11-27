@@ -1,3 +1,51 @@
+/// Classify a repeated definition by whether its occurrences are DISTINGUISHABLE.
+///
+/// Rust permits the same name at the same level only when the occurrences cannot
+/// coexist — in practice a `#[cfg(...)]` on each. That is the one property that
+/// separates a legal pair from a genuine duplicate, and it is visible in the tree
+/// WITHOUT any baseline: attributes are preceding siblings.
+///
+/// Measured 2026-11-27 against rustc on four cases:
+///   both occurrences cfg'd   -> compiles   (distinguishable)
+///   three-way cfg            -> compiles   (distinguishable)
+///   one occurrence cfg'd     -> depends on the feature set (NOT provable)
+///   no occurrence cfg'd      -> rejected   (genuine duplicate)
+///
+/// So "every occurrence carries a cfg" means the repetition is PLAUSIBLY legal,
+/// and "no occurrence does" means it is a genuine duplicate regardless of history.
+/// The middle case cannot be decided from the file alone, and is reported as such
+/// rather than guessed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RepetitionKind {
+    /// Every occurrence carries a distinguishing attribute (`#[cfg ...]`).
+    Guarded,
+    /// At least one occurrence is unguarded -> a real duplicate a compiler rejects.
+    Genuine,
+    /// Mixed: some guarded, some not. Legal only under specific feature sets.
+    Indeterminate,
+}
+
+impl RepetitionKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            RepetitionKind::Guarded => "guarded",
+            RepetitionKind::Genuine => "genuine",
+            RepetitionKind::Indeterminate => "indeterminate",
+        }
+    }
+}
+
+/// Should this attribute count as a distinguisher between repeated definitions?
+///
+/// `#[cfg(...)]` is the one that changes whether an item EXISTS. `#[derive(...)]`
+/// and friends change what it does, not whether two items collide — a doubled
+/// `#[derive(Debug)]` item is still E0428. Restricting the test to cfg keeps the
+/// discriminator narrow: it can only ever EXCUSE a repetition that the compiler
+/// would genuinely accept.
+fn is_distinguishing_attribute(text: &str) -> bool {
+    let t = text.trim_start();
+    t.contains("cfg(") || t.contains("cfg_attr(")
+}
 use crate::parser::{get_parser, TreeNode};
 /// Report duplicate definitions that were ALREADY present before an edit.
 ///
@@ -614,54 +662,197 @@ pub(crate) fn check_duplicate_definitions(
     collect(original_tree, &mut Vec::new(), &mut original);
     collect(modified_tree, &mut Vec::new(), &mut modified);
 
-    // IS THE BASELINE USABLE AT ALL? (measured 2026-11-27)
+    // Which occurrences of each name carry a distinguishing `#[cfg(...)]`?
     //
-    // The rule below compares counts: a key that grew past 1 and grew at all is
-    // "a NEW duplicate". That is sound when the original file HAD definitions —
-    // then `o_count` is a real measurement of what was already there.
-    //
-    // It is NOT sound when the baseline is degenerate. A truncated file (here:
-    // 15 surviving lines, zero definitions) makes `o_count = 0` for EVERY key,
-    // so every legitimate pre-existing pair reads as newly created. Measured on
-    // a real recovery: restoring `src/mcp/mod.rs` from its committed content was
-    // refused with `handle_describe ×2 (var 0)`, `handle_explain ×2 (var 0)`,
-    // `handle_summarize ×2 (var 0)` — three legal `#[cfg]` pairs that had been
-    // in the file for weeks. The proposed result parsed cleanly and contained no
-    // duplicated definition whatsoever (verified: 3 `handle_describe`, exactly
-    // as committed).
-    //
-    // So: when the original contains NO definitions, it cannot testify about
-    // whether a duplicate is new. Say that instead of inventing a verdict. The
-    // check still fires for every file that can answer the question — a real
-    // duplicate introduced into a file that HAD definitions is still refused,
-    // which is the case the guard exists for.
-    let original_definition_count: usize = original.values().sum();
-    if original_definition_count == 0 && !modified.is_empty() {
-        eprintln!(
-            "gnawtreewriter: duplicate check SKIPPED — the original file contains no \
-             definitions, so it cannot show whether a repeated name is new or restored \
-             (a truncated file is indistinguishable from an empty one). {} definition(s) \
-             in the result are unverified; run `validate` after writing.",
-            modified.len()
-        );
-        return Ok(());
-    }
+    // This is BASELINE-INDEPENDENT, and that is the whole point: it answers "is
+    // this repetition distinguishable at all?", not "did it exist before?". A
+    // truncated original cannot testify about history (measured 2026-11-27: a
+    // 15-line remnant made every legal `#[cfg]` pair read as newly created and
+    // blocked a byte-identical restore), but it does not stop the MODIFIED file
+    // from showing whether its two `pick` functions can coexist.
+    const DECLARATION_TYPES_REF: &[&str] = &[
+        "function_item",
+        "function_definition",
+        "method_definition",
+        "method_declaration",
+        "constructor_declaration",
+        "struct_item",
+        "enum_item",
+        "trait_item",
+        "interface_declaration",
+        "class_declaration",
+        "class_definition",
+        "type_item",
+        "union_item",
+        "mod_item",
+        "macro_definition",
+        "const_item",
+        "static_item",
+    ];
 
-    let mut offenders: Vec<String> = Vec::new();
+    // Direct sibling walk: inside each container, look at the run of
+    // attribute_item siblings directly above a declaration — that run is what
+    // tree-sitter attaches to it. Count occurrences and how many are guarded.
+    fn scan_container(
+        container: &TreeNode,
+        chain: &mut Vec<(String, Option<String>)>,
+        out: &mut std::collections::HashMap<(String, String, String), (usize, usize)>,
+    ) {
+        fn chain_key(chain: &[(String, Option<String>)]) -> String {
+            chain
+                .iter()
+                .map(|(ty, name)| match name {
+                    Some(x) if !x.is_empty() => format!("{ty}:{x}"),
+                    _ => ty.clone(),
+                })
+                .collect::<Vec<_>>()
+                .join("/")
+        }
+        // Mirror `collect` exactly: a container pushes ITS OWN frame before its
+        // children are keyed, so a child's key is built from its ancestors. Without
+        // this the two maps disagreed on the top-level key (measured: `collect`
+        // produced `source_file:<first child>` while this produced `""`, so every
+        // top-level cfg pair looked unguarded).
+        chain.push((container.node_type.clone(), container.get_name()));
+        let mut preceding_attrs: Vec<String> = Vec::new();
+        for child in &container.children {
+            if child.node_type.contains("attribute") {
+                preceding_attrs.push(child.content.clone());
+                continue;
+            }
+            let has_cfg = preceding_attrs
+                .iter()
+                .any(|a| is_distinguishing_attribute(a));
+            preceding_attrs.clear();
+            if DECLARATION_TYPES_REF.contains(&child.node_type.as_str()) {
+                if let Some(name) = child.get_name() {
+                    if !name.is_empty() {
+                        let key = (chain_key(chain), child.node_type.clone(), name);
+                        let entry = out.entry(key).or_insert((0, 0));
+                        if has_cfg {
+                            entry.0 += 1;
+                        }
+                        entry.1 += 1;
+                    }
+                }
+            }
+            let nt = child.node_type.as_str();
+            let is_container = DECLARATION_TYPES_REF.contains(&nt)
+                || nt.contains("impl")
+                || nt == "source_file"
+                || nt.ends_with("_list")
+                || nt.ends_with("_body")
+                || nt.ends_with("_block");
+            if is_container {
+                scan_container(child, chain, out);
+            }
+        }
+        chain.pop();
+    }
+    let mut guarded: std::collections::HashMap<(String, String, String), (usize, usize)> =
+        std::collections::HashMap::new();
+    // The root is a container in `collect` too, so its frame must be pushed here or
+    // the chain keys of the two maps never match. Measured: `source_file` reports
+    // its FIRST CHILD's name, so without this frame every top-level pair looked
+    // unguarded and legal cfg pairs were refused.
+    let mut guarded_chain: Vec<(String, Option<String>)> = Vec::new();
+    scan_container(modified_tree, &mut guarded_chain, &mut guarded);
+
+    // Report by SEVERITY, with the classification in the message, so a genuine
+    // duplicate is never confused with a legal cfg pair or with "we could not tell".
+    let mut genuine: Vec<String> = Vec::new();
+    let mut indeterminate: Vec<String> = Vec::new();
+    let mut excused: Vec<String> = Vec::new();
+    let mut preexisting: Vec<String> = Vec::new();
+
     for (key, m_count) in &modified {
+        if *m_count <= 1 {
+            continue;
+        }
+        let (g, total) = guarded.get(key).copied().unwrap_or((0, 0));
+        // Did THIS edit increase the count? The baseline is the only evidence for
+        // "this repetition predates the edit" — and a truncated original simply has
+        // no entry, so `o_count` is 0 and nothing gets excused by history. That is
+        // the honest direction: an absent baseline cannot make a duplicate old.
         let o_count = original.get(key).copied().unwrap_or(0);
-        if *m_count > 1 && *m_count > o_count {
-            offenders.push(format!(
-                "{} {} {} ×{} (var {})",
-                key.0, key.1, key.2, m_count, o_count
+        let increased = *m_count > o_count;
+        let label = format!("{} {} {} ×{}", key.0, key.1, key.2, m_count);
+        let kind = if g == total && total > 1 {
+            RepetitionKind::Guarded
+        } else if g == 0 {
+            RepetitionKind::Genuine
+        } else {
+            RepetitionKind::Indeterminate
+        };
+        if kind == RepetitionKind::Guarded {
+            // Every occurrence is cfg-guarded: rustc accepts this shape.
+            excused.push(format!("{label} (all occurrences under #[cfg])"));
+        } else if !increased {
+            // A real problem, but it PREDATES this edit. Blocking an unrelated
+            // change for it is what the baseline rule exists to prevent; report it.
+            preexisting.push(format!(
+                "{label} ({}, predates this edit: {o_count} before)",
+                kind.as_str()
             ));
+        } else if kind == RepetitionKind::Genuine {
+            // No occurrence guarded: a compiler rejects this, whatever the history.
+            genuine.push(format!("{label} ({})", RepetitionKind::Genuine.as_str()));
+        } else {
+            // Mixed: legal only for specific feature sets — not provable from here.
+            indeterminate.push(format!("{label} ({g} of {total} occurrences under #[cfg])"));
         }
     }
-    if !offenders.is_empty() {
-        offenders.sort();
-        anyhow::bail!(
-            "DUPLICATE DEFINITION detected after edit: this replacement created a second definition of the same item — {}. Nothing written — B2-hardening class (GTW_MCP_ISSUE_LOG 2026-11-16: the span-based remnant guard is blind when the node span is degenerate; this check is span-independent). Inspect with preview_edit and re-check the node path/span.",
-            offenders.join("; ")
+    // VERDICT, by severity:
+    //   genuine       -> refuse. A compiler rejects this whatever the history.
+    //   indeterminate -> refuse, but SAY the basis is insufficient rather than
+    //                    pretending a duplicate was proven.
+    //   excused       -> allow. Every occurrence is cfg-guarded, which rustc
+    //                    accepts; reporting it would block legal cfg pairs.
+    if !genuine.is_empty() || !indeterminate.is_empty() {
+        genuine.sort();
+        indeterminate.sort();
+        let mut msg = String::from(
+            "DUPLICATE DEFINITION detected: this edit leaves repeated definitions in \
+             the same container. Nothing written.",
+        );
+        if !genuine.is_empty() {
+            msg.push_str(&format!(
+                "\n  GENUINE (no #[cfg] on any occurrence — a compiler rejects this \
+                 regardless of what the file contained before): {}",
+                genuine.join("; ")
+            ));
+        }
+        if !indeterminate.is_empty() {
+            msg.push_str(&format!(
+                "\n  INSUFFICIENT BASIS (some occurrences guarded, some not — legal only \
+                 for specific feature sets, which this file cannot prove): {}. Add a \
+                 #[cfg] to every occurrence if the repetition is intended, or remove one.",
+                indeterminate.join("; ")
+            ));
+        }
+        if !excused.is_empty() {
+            msg.push_str(&format!(
+                "\n  Allowed (every occurrence under #[cfg]): {}",
+                excused.join("; ")
+            ));
+        }
+        anyhow::bail!(msg);
+    }
+    if !excused.is_empty() {
+        // Not silence: an agent should know a repetition exists and why it passed.
+        eprintln!(
+            "gnawtreewriter: repeated definition(s) allowed — every occurrence is \
+             #[cfg]-guarded, which rustc accepts: {}",
+            excused.join("; ")
+        );
+    }
+    if !preexisting.is_empty() {
+        // Reported, never silently tolerated, and never blamed on this edit.
+        eprintln!(
+            "gnawtreewriter: PRE-EXISTING repeated definition(s) in this file — NOT \
+             caused by this edit and not blocking it: {}. Fix them separately; they \
+             make the symbol table ambiguous.",
+            preexisting.join("; ")
         );
     }
     Ok(())
@@ -3348,8 +3539,47 @@ mod tests {
                  #[cfg(not(feature = \"a\"))]\npub fn pick() -> u32 { 2 }\n",
         );
         check_duplicate_definitions(&empty, &restored).expect(
-            "a baseline with no definitions cannot prove a duplicate is NEW — refusing \
-                 here blocks a legitimate restore",
+            "a legal cfg pair must be accepted even when the baseline is truncated — \
+             the pair is distinguishable, which is a property of the RESULT, not of \
+             the history",
+        );
+    }
+
+    /// A truncated baseline must NOT excuse a genuine duplicate.
+    ///
+    /// This is the distinction the first fix got wrong: "the baseline cannot tell
+    /// us" was treated as "nothing can". A duplicate with no `#[cfg]` on any
+    /// occurrence is rejected by a compiler whatever the file contained before, so
+    /// the honest answer is refusal — not a silent pass.
+    #[test]
+    fn a_truncated_baseline_does_not_excuse_a_genuine_duplicate() {
+        let empty = parse_tree("// only a comment survives\n");
+        let broken = parse_tree("pub fn pick() -> u32 { 1 }\npub fn pick() -> u32 { 2 }\n");
+        let err = check_duplicate_definitions(&empty, &broken).expect_err(
+            "two unguarded definitions of the same name are rejected by rustc \
+             regardless of history — an unusable baseline must not excuse them",
+        );
+        let msg = format!("{err:#}");
+        assert!(msg.contains("GENUINE"), "the class must be named: {msg}");
+    }
+
+    /// A MIXED repetition (some occurrences guarded, some not) is refused with the
+    /// basis stated — it is legal only for specific feature sets, which the file
+    /// alone cannot prove.
+    #[test]
+    fn a_mixed_repetition_is_refused_with_its_basis_stated() {
+        let empty = parse_tree("// only a comment survives\n");
+        let mixed = parse_tree(
+            "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
+             pub fn pick() -> u32 { 2 }\n",
+        );
+        let err = check_duplicate_definitions(&empty, &mixed)
+            .expect_err("a half-guarded pair is not provably legal");
+        let msg = format!("{err:#}");
+        assert!(
+            msg.contains("INSUFFICIENT BASIS"),
+            "the answer must say the basis is insufficient rather than claim a \
+             duplicate was proven: {msg}"
         );
     }
 
