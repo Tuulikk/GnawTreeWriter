@@ -2574,6 +2574,85 @@ HIGH på kvalificerad väg, samtliga 25 visade island-kandidater bär
 Git-hook-notis vid commit ("installerad binär äldre än källan") är förväntad —
 `commit-build.sh` uppdaterar installationen.
 
+## 2026-11-28 — `move_node`: skadebegränsning fungerar, operationen gör det inte (Motor2)
+
+**Klass: (b) bugg — kvarstående efter halvflytt-fixen. Full rapport:
+`GTW_RAPPORT_2026-11-28-move-node-och-position.md` (samma katalog).**
+
+Uppföljning av 2026-11-27-rapporten (markdown-sections). Distinktionen som är
+poängen: **vakten fungerar, men operationen den vaktar är trasig.**
+
+### Vilken binär användes — två installationer beter sig olika
+
+| Roll | Sökväg | Byggd | dup-vakt | slot-vakt |
+|---|---|---|---|---|
+| MCP (min session) | `~/.cargo/bin/gnawtreewriter` | 2026-11-27 20:10 | **FINNS** | SAKNAS |
+| CLI (min probe) | `~/.cargo/libexec/gnawtreewriter` | 2026-11-27 05:36 | SAKNAS | SAKNAS |
+
+MCP-daemonen (pid 365654) kör dessutom en **raderad** binär
+(`/proc/365654/exe → (deleted)`) — en tredje artefakt. Det gjorde att samma
+anrop kunde se ut att ha olika semantik beroende på väg. Ingen begäran om
+binärbyte (samordnas) — rapporterat som upptäckbarhetsbrist: agenten kan inte
+avgöra vilken GTW den talar med.
+
+### `move_node` — mätt 2026-11-28 mot Motor2/docs/UPPSLAG.md
+
+| Aspekt | Resultat |
+|---|---|
+| **Skadebegränsning** | ✅ `the file appears DUPLICATED` FÖRE skrivning; `git status` tomt, 1206 rader oförändrat, 19 sektioner oförändrat. Halvflytt-fixen (`34f470b`) håller |
+| **Operationen** | ❌ kunde INTE flytta en sektion inom samma fil. Vakten säger "wrote 79 bytes more than expected (node is 79 bytes)" = exakt nodens storlek läggs till |
+| **Funktion** | ❌ `move_section`/`reorder_node` finns fortfarande inte (0 träffar i mcp/mod.rs, core/mod.rs) |
+
+**Hypotes (ej verifierad i källan):** samma rot som i går —
+`handle_move_node` infogar nodens innehåll utan att ta bort originalet. Vakten
+mäter rätt sak; operationen bakom den gör fel sak.
+
+**Target-semantik:** `target_path` måste vara en *container*. Mot ett syskon
+ger den `Could not resolve parent path … must exist as a parent`. Rimligt för
+"flytta in i", men omöjliggör "flytta *efter*".
+
+### SVARET på min fråga från 2026-11-27 — jag läste det aldrig
+
+Jag frågade om `insert_node`-positionen var en bugg. **Svaret kom i
+`357ed5c` (20:37) och jag missade det.** Schemat sade före
+`"Child index to insert at (default 1)"` och efter en fullständig
+positionstabell. **Svaret: avsedd semantik, inte en bugg.** `position=2` =
+"efter sista UI-property"; för en Markdown-section är rubriken den enda
+propertyn ⇒ "direkt efter rubriken". Verifierat på 20:10-binären:
+
+| Anrop | Resultat |
+|---|---|
+| `position=2` på `## 53` | innehåll direkt efter rubriken (före brödtexten) = min bugg |
+| `position=1` på `## 53` | innehåll sist i §53 (append) = det jag ville |
+| `position=3` på `## 53` | innehåll före child 0 (före rubriken) |
+
+Klass: (a) användningsfel — men orsakat av ett **missvisande schema**, vilket
+är en brist i verktygets gränssnitt. Rättat i `357ed5c`.
+
+### `undo` — kvarstår
+
+Nekade i går (stale binary) och hänvisade till manuell återställning. Klass (c):
+`undo --restore-content-only` (skriver filen, rör journalen) vore den
+mekaniska räddningsvägen. Ej verifierat om det byggts sedan i går.
+
+### Ett fynd som inte är GTW:s fel — men som `0ab57be` förhindrar
+
+Motor2 förlorade en `#[tokio::test]`-attribut i `model_runtime.rs` — exakt
+`0ab57be`-klassen (`read_node` → `edit` → attributet borta, ogiltigt men
+kompilerbart). Bevisat att det inte var mina inserts (attributet finns i
+`650ed6aa`, saknades i `HEAD` före mina ändringar). `attached_attributes`
+är rätt fix; återställt med `edit_node`, varningen borta.
+**Överväg:** visa i `edit_node`-svaret när en skrivning *skulle* ta bort ett
+attribut.
+
+### Fynd i det egna verktygsanropet (samma dag)
+
+`quick_insert` med `after: "^$"` och `unique: false` infogade **459 gånger**
+(en gång per tom rad). Anropet var mitt fel — men `quick_replace` HAR
+`expected_matches` (som jag borde använt), medan `quick_insert` saknar
+motsvarigheten. Ett flerradsblock mot ett brett mönster borde kräva
+`unique: true` eller ett explicit antal. Klass (d): verktyget lever under vad
+det borde när mönstret är uppenbart brett.
 
 
 
