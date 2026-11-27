@@ -311,13 +311,29 @@ uppskattad. Incidenten är remnant-buggen 2026-11-16 (`ses_e19a10c58f`, "Roadmap
 sektioner och avkryssningar"), där `edit_node` på `parse_items` lämnade den gamla
 funktionskroppen kvar (`}pub fn parse_items` på rad 137) bredvid den nya.
 
-**Mätt kronologi (fyra faser, ur meddelanderader och tidsstämplar):**
+**Mätt kronologi (faser, ur meddelanderader och tidsstämplar — inkl. reasoning):**
 
-| Fas | Rad | Tid | Assistansmeddelanden | input-tokens | output-tokens | cache-read | Verktyg |
+| Fas | Rad | Tid | Msgs | input | output | **reasoning** | cache-read |
 |---|---|---|---|---|---|---|---|
-| **A. GTW-försök** `get_skeleton`→`edit_node` | 107452–107458 | 22:05:57–22:07:47 (**109 s**) | 5 | 26 533 | 1 563 | 837 376 | 5 `execute` |
-| **B. Upptäckt + reparation** | 107459–107470 | 22:08:30–22:09:38 (**68 s**) | 4 | 16 482 | 2 863 | 781 056 | 1 `shell`, 1 `read`, **4 `edit`** |
-| **C. Resten av uppgiften** (edits + tester) | 107471–107500 | 22:11:01–22:15:47 (**285 s**) | 19 | 31 987 | 12 011 | 4 206 848 | 16 `edit`, 7 `shell`, 2 `grep`, 2 `read` |
+| **A. GTW-försök** `get_skeleton`→`edit_node` | 107450–107458 | 22:05:00–22:07:47 (**167 s**) | 6 | 30 376 | 1 694 | **11 470** | 991 552 |
+| **B. Upptäckt + reparation** | 107459–107470 | 22:08:30–22:09:38 (**68 s**) | 4 | 16 482 | 2 863 | **6 943** | 781 056 |
+| **C. Resten av uppgiften** (edits + tester) | 107471–107500 | 22:11:01–22:15:47 (**285 s**) | 19 | 31 987 | 12 011 | **6 798** | 4 206 848 |
+| **A+B (GTW-försöket + dess skada)** | | **235 s** | **10** | **46 858** | **4 557** | **18 413** | **1 772 608** |
+| **Hela uppgiften till verifierat commit** (`ee30da9`) | 107450–107510 | **17,5 min** | 36 | **111 214** | **30 349** | **34 919** | **7 752 704** |
+
+`reasoning`-kolumnen är tillagd: Motor2-agentens egen eftertanke kostade **18 413**
+tokens i A+B — nästan lika mycket som all input tillsammans. Att bara räkna
+input+output underskattar en incidents kostnad med ~40 %.
+
+**Ett mått som tillkommit efteråt — B2-felsökningen `[M]`:** agenten lade
+ytterligare **10 meddelanden / 20 743 input / 15 306 reasoning / 2 725 312
+cache-read / 4,1 min** på att läsa `detect_replacement_remnant`, `git show
+78ca2df`, `core/mod.rs:229-303` och `:1495-1559`, och verifiera binärens version
+— för att förstå varför vakten inte slog till. Det arbetet är en ren
+följdkostnad av defekten: utan remnanten hade det aldrig behövts. Det ledde
+direkt till mitt Fynd 8-fix (den falska positivan) och till den verkliga
+rotorsaken (span-degenerering), så det var inte förgäves — men det var inte
+planerat arbete.
 | **Summa A+B** (GTW-försöket + dess skada) | | **177 s** | **9** | **43 015** | **4 426** | **1 618 432** | |
 
 **Vad reparationen konkret kostade (fas B, mätt rad för rad):**
@@ -365,16 +381,30 @@ utan de 147 redigeringar som skedde utan skyddsnät.
 **Mot jämförelse: den ursprungliga uppgiften genom GTW `[U]`**
 
 Kontrafaktiskt, och därför explicit uppskattat: om `edit_node` hade fungerat på
-`parse_items` (som den gjorde på `column_for_section` strax innan) hade fas A räckt.
-Uppskattning: **~110 s och ~28 000 input-tokens** i stället för 177 s och
-43 015 — dvs. besparing ≈ **1 minuts arbetstid och ~15 000 input-tokens**, plus
-4 `edit`-anrop, felsökningstråden, issue-loggen och en GTW-fix.
+`parse_items` (som den gjorde på `column_for_section` strax innan) hade fas A räckt
+— **167 s, 30 376 input, 1 694 output, 11 470 reasoning**.
 
-**Det viktiga är inte den besparingen.** Den är liten. Det viktiga är att
+| | Mätt (faktiskt) | Uppskattat (utan defekt) | Skillnad |
+|---|---|---|---|
+| Tid till verifierat commit | 17,5 min | ~17,0 min | **~30 s** |
+| input-tokens | 111 214 | ~95 000 | ~16 000 |
+| reasoning-tokens | 34 919 | ~24 000 | ~11 000 |
+| Meddelanden / GTW-anrop | 36 / 3 | 33 / 2 | 4 `edit` + felsökning |
+
+**Det viktiga är inte den besparingen — den är liten.** Det viktiga är att
 **GTW:s egen kostnad måste räknas med fel, upptäckt, rekonstruktion och
 återverifiering** — och att den kedjan i detta fall var billig **av tur**
 (agenten läste hela diffen). Hade remnanten gått till commit hade den kostat en
-trasig build i `roadmap.rs` — ett parserkontrakt med 70 tester.
+trasig build i `roadmap.rs` — ett parserkontrakt med 70 tester — plus den
+efterföljande B2-utredningen (10 msgs, 20 743 input, 15 306 reasoning) som nu
+blev en separat, lyckosam rotorsaksjakt i stället.
+
+**Varför procentsatsen är missvisande som mått:** A+B är 235 s av 303 aktiva
+minuter (~1,3 %). Men **efter** incidenten gjorde agenten 147 av 151
+`edit`-anrop med textverktyget — GTW-ytan var i praktiken stängd resten av
+sessionen. Den verkliga kostnaden är inte de 235 sekunderna, utan de
+redigeringar som skedde utan syntaxvalidering i ett repo där `roadmap.rs` är ett
+parserkontrakt.
 
 **Mot jämförelse: `analyze`-dödsfallet `[M]`**
 

@@ -153,6 +153,49 @@ saknas.
 (ärligt men felaktigt), och med `model_info` hade det sagt "träffar" och gett
 brus. Ingen av vägarna avslöjar att vektorerna är från en pensionerad modell.
 
+### 5c. Bevisat med mätning: vektorerna är INKOMPATIBLA, inte bara ostämplade
+
+Efter åtgärden (fem tillstånd) rapporteras Motor2 som `OriginUnknown` och är
+sökbart. Men "sökbart" är inte "användbart", så kompatibiliteten mättes i stället
+för att antas:
+
+**Direkt mätning — samma text, två kanaler `[M]`:**
+
+```
+zoom (färsk BGE på båda sidor)      -> 0.85, rätt nod rankad först
+      "decide_idle_unload" i resurs.rs
+
+satellit (de lagrade vektorerna)    -> 0 träffar för samma fråga
+      "idle unload decision when no requests are in flight"
+```
+
+Samma modell, samma kod, samma fråga. Zoom fungerar perfekt (0,85); den lagrade
+storen ger noll. Det är inte en svag rankning — det är två olika vektorrum.
+
+**Systematisk mätning — `doctor` `[M]`:**
+
+```
+⚠️ [ai_runtime] semantic_store — Store is NOT compatible with the current
+   embedder: mean cosine 0.039 over 8 sampled row(s) — identical text would
+   score near 1.0 in a matching space. Stored vectors have mean norm 27.32
+   (a normalised embedder gives ~1.0). 7633 vectors across 127 files are
+   present but produced by a DIFFERENT model, so ranking them against a
+   current query would be noise. Reindexing is the only fix, and this
+   measurement is the justification.
+```
+
+Mean cosine **0,039** över 8 prover. Identisk text i ett matchande rum scorer
+~1,0. Det finns inget tolkningsutrymme: vektorerna kommer från en annan modell.
+
+**Detta gör omindexering till en motiverad åtgärd**, inte en gissning — och
+därför är den inte gjord än: den ska beslutas av ägaren med detta som underlag.
+
+**Vad som bevaras:** ingenting raderas eller skrivs om. `verify_store_compatibility`
+läser bara (embeddar 8 rader i minnet, skriver inget). Om ett projekt visar sig
+kompatibelt kan varningen clearas utan åtgärd — det är därför verifieringen finns
+och inte en hårdkodad "reindex".
+
+
 ## 6. Använder Sense äldre lagringsvägar?
 
 Delvis, och det är kvarlevan som biter:
@@ -237,3 +280,19 @@ någon som råkar läsa den här filen.
 **Vad jag INTE gör utan beslut:** jag bygger inget nytt index i Motor2 och byter
 inte ut `sense` mot strukturell sökning. Båda vore att kringgå felet i stället
 för att laga det.
+
+## 10. Vad som är gjort sedan utredningen skrevs `[M]`
+
+| Åtgärd | Status |
+|---|---|
+| Fem tillstånd i stället för en boolean | ✅ `StoreState` (Missing / OriginUnknown / Incompatible / Incomplete / Usable) |
+| Saknad metadata döljer inte data | ✅ `OriginUnknown` är **sökbar** och märkt med förtroendenivå; Motor2 söker nu i stället för att neka |
+| Saknad metadata godkänner inte data | ✅ `Incompatible` **vägrar** söka med orsak; dimension-0-stämpel räknas inte som stämpel |
+| Bevis i stället för antagande | ✅ `verify_store_compatibility` + `doctor`-check; Motor2 mätt till cosine 0,039 |
+| Befintligt material bevarat | ✅ inget raderat eller omskrivet; verifieringen är read-only |
+| Omindexering som kontrollerad åtgärd | ⬜ **väntar på ägarbeslut** — nu med mätningen som motiv |
+
+Det som **inte** är gjort, och varför: själva omindexeringen av Motor2. Den är nu
+motiverad av en mätning (0,039) i stället för av en gissning, men den skriver om
+7 633 rader data och ska därför beslutas, inte smygas in i en buggfix.
+
