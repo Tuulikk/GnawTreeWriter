@@ -84,6 +84,23 @@ Förslag: dokumentera svarsformen; lägg till `pattern_kind: "content"`.
 
 ---
 
+## Fynd 8 — B2-detektorn fäller FALSKT POSITIVT på tuple-pattern (blockerade legitim edit)
+
+**Anrop (2:a försöket):** `edit_node({ node_path: "101.5.34", content: <block med
+`let traffic_grew = match (entry.1, act_u.total_tokens) { (Some(base), Some(t)) => t > base, _ => false };`> })`
+**Faktiskt:** `Edit rejected: DUPLICATE DEFINITION detected after edit …
+tuple_struct_pattern Some ×2 (var 0). Nothing written — B2-hardening class`.
+Koden är legitim: två `Some(...)`-submönster i samma match-arm räknas som
+"duplicerade definitioner".
+
+**Konsekvens:** idiomatisk match fick skrivas om till nästlade `if let` för att
+komma förbi — kodkvaliteten försämrades av en falsk positiv.
+
+**Förslag:** B2 ska bara jämföra DEFINITIONER (item/fn/struct/enum/let-binding på
+scope-nivå), aldrig pattern-submönster; alternativt `confirm_duplicate`-flagga.
+
+---
+
 ## Fynd 5 — semantic_edit matchade fel nod; ingen scope-begränsning; tyst top-1
 
 **Anrop:**
@@ -139,6 +156,7 @@ GTW-operation (utredning → patch → validering) i stället för shell-patch.
 | 4. list_nodes textdump utan spans | lever under förmåga | Medel |
 | 5. semantic_edit fel nod, inget scope, tyst top-1 | förbättring | Hög |
 | 6. B2-detektorn (positivt) | — | behåll |
+| 8. B2 fäller falskt på tuple-pattern | bugg (falsk positiv) | **Hög** — blockerade legitim edit |
 | 7. apply_diff-förslag | saknad funktion | Medel-Hög |
 
 **Reproduktionsunderlag:** filen `resurs_heart.rs` i Motor2 (rev c1c20629-era),
