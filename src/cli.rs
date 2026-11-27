@@ -3621,8 +3621,32 @@ fi
                     // refusing would be "metadata absence hides data" — but say
                     // the trust level out loud instead of implying verified.
                     crate::llm::semantic_index::StoreState::OriginUnknown { .. } => {
-                        if !json_mode_state {
-                            println!("⚠️  {}", state.summary());
+                        // DIAGNOSTIC-ONLY (owner directive 2026-11-27): rows are
+                        // listed so an operator can inspect what the store holds
+                        // and measure its compatibility, but the answer is
+                        // labelled unverified so a ranking cannot pass for a
+                        // verified one.
+                        if json_mode_state {
+                            println!(
+                                "{}",
+                                serde_json::json!({
+                                    "sense_state": "origin_unknown",
+                                    "access_class": state.access_class(),
+                                    "normal_search_allowed": state.normal_search_allowed(),
+                                    "diagnostic_access_allowed": state.diagnostic_access_allowed(),
+                                    "scores_verified": false,
+                                    "message": state.summary(),
+                                    "project_root": project_root.display().to_string(),
+                                })
+                            );
+                        } else {
+                            println!("🔎 DIAGNOSTIC MODE — {}", state.summary());
+                            println!(
+                                "   Scores below are UNVERIFIED: shown so you can inspect the \
+                                 store, not as a trustworthy ranking. Verify with \
+                                 `gnawtreewriter doctor` (semantic_store), or rebuild with \
+                                 `ai index`."
+                            );
                             println!();
                         }
                     }

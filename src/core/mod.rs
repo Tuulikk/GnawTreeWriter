@@ -1,4 +1,77 @@
 use crate::parser::{get_parser, TreeNode};
+/// Report duplicate definitions that were ALREADY present before an edit.
+///
+/// WHY (owner directive 2026-11-27: "report such problems without hiding
+/// them"): `check_duplicate_definitions` correctly refuses to blame an edit for
+/// a duplicate that predates it — the baseline rule `m_count > o_count` is what
+/// stops a broken file from blocking every unrelated change. But the corollary
+/// was silence: the file stays broken and nothing tells the caller. A guard that
+/// neither blocks nor mentions is how a known-broken file keeps looking fine.
+///
+/// Returns one line per pre-existing duplicate, sorted for a stable message.
+/// Deliberately NOT an error: the edit is legitimate, the pre-existing state is
+/// a separate fact.
+pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec<String> {
+    fn parent_of(path: &str) -> &str {
+        match path.rfind('.') {
+            Some(i) => &path[..i],
+            None => "",
+        }
+    }
+    fn collect(n: &TreeNode, out: &mut std::collections::HashMap<(String, String, String), usize>) {
+        const DECLARATION_TYPES: &[&str] = &[
+            "function_item",
+            "function_definition",
+            "method_definition",
+            "method_declaration",
+            "constructor_declaration",
+            "struct_item",
+            "enum_item",
+            "trait_item",
+            "interface_declaration",
+            "class_declaration",
+            "class_definition",
+            "type_item",
+            "union_item",
+            "mod_item",
+            "macro_definition",
+            "const_item",
+            "static_item",
+            "let_declaration",
+        ];
+        fn is_pattern_type(t: &str) -> bool {
+            t.contains("pattern") || t.starts_with("match_") || t == "binding_pattern"
+        }
+        let t = n.node_type.as_str();
+        let is_def = DECLARATION_TYPES.contains(&t)
+            && !is_pattern_type(t)
+            && !t.contains("impl")
+            && !t.contains("attribute");
+        if is_def {
+            if let Some(name) = n.get_name() {
+                if !name.is_empty() {
+                    *out.entry((parent_of(&n.path).to_string(), n.node_type.clone(), name))
+                        .or_insert(0) += 1;
+                }
+            }
+        }
+        for c in &n.children {
+            collect(c, out);
+        }
+    }
+
+    let mut counts: std::collections::HashMap<(String, String, String), usize> =
+        std::collections::HashMap::new();
+    collect(original_tree, &mut counts);
+    let mut out: Vec<String> = counts
+        .into_iter()
+        .filter(|(_, n)| *n > 1)
+        .map(|((scope, kind, name), n)| format!("{scope} {kind} {name} ×{n}"))
+        .collect();
+    out.sort();
+    out
+}
+
 /// Skeleton of a SUBTREE, addressed by node path.
 ///
 /// WHY (owner directive 2026-11-27; Motor2 Fynd 1+2): `get_skeleton` could only
@@ -2853,6 +2926,59 @@ mod tests {
     }
 
     /// Legitima fall ska PASSERA: samma metodnamn i olika impl-block är
+    /// The baseline rule (owner directive 2026-11-27): a legitimate change must
+    /// not be blocked by an ALREADY-EXISTING, unrelated problem — and that
+    /// problem must be REPORTED rather than hidden.
+    #[test]
+    fn preexisting_duplicates_are_reported_without_blocking() {
+        let broken = parse_tree(
+            "pub fn dup() -> u8 { 1 }\npub fn dup() -> u8 { 2 }\npub fn fine() -> u8 { 3 }\n",
+        );
+        let reported = preexisting_duplicate_definitions(&broken);
+        assert_eq!(
+            reported.len(),
+            1,
+            "the pre-existing duplicate must be reported"
+        );
+        assert!(reported[0].contains("dup"), "{reported:?}");
+        assert!(reported[0].contains("×2"), "{reported:?}");
+
+        // The unrelated edit is ALLOWED: same tree before and after for the
+        // duplicate key, so the baseline rule leaves it alone.
+        let edited = parse_tree(
+            "pub fn dup() -> u8 { 1 }\npub fn dup() -> u8 { 2 }\npub fn fine() -> u8 { 30 }\n",
+        );
+        check_duplicate_definitions(&broken, &edited)
+            .expect("editing an unrelated function must not be blamed for a pre-existing dup");
+    }
+
+    /// A CLEAN file reports nothing — the warning must not be noise.
+    #[test]
+    fn a_clean_file_reports_no_preexisting_duplicates() {
+        let clean = parse_tree("pub fn a() -> u8 { 1 }\npub fn b() -> u8 { 2 }\n");
+        assert!(
+            preexisting_duplicate_definitions(&clean).is_empty(),
+            "a clean file must produce no warning"
+        );
+    }
+
+    /// The baseline rule must not become a loophole: a NEW duplicate is still
+    /// refused even when the file already had a different one.
+    #[test]
+    fn a_new_duplicate_is_still_refused_even_with_a_broken_baseline() {
+        let broken = parse_tree("pub fn dup() -> u8 { 1 }\npub fn dup() -> u8 { 2 }\n");
+        let worse = parse_tree(
+                "pub fn dup() -> u8 { 1 }\npub fn dup() -> u8 { 2 }\npub fn fresh() -> u8 { 3 }\npub fn fresh() -> u8 { 4 }\n",
+            );
+        let err = check_duplicate_definitions(&broken, &worse)
+            .expect_err("a NEWLY introduced duplicate must still be refused");
+        let msg = format!("{err:#}");
+        assert!(msg.contains("DUPLICATE DEFINITION"), "{msg}");
+        assert!(
+            msg.contains("fresh"),
+            "the new offender must be named: {msg}"
+        );
+    }
     /// laglig Rust (olika föräldrar), och en omtitulering skapar ingen
     #[test]
     fn duplicate_definition_check_ignores_pattern_subnodes() {

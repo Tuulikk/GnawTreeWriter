@@ -593,6 +593,13 @@ impl DoctorReport {
             return;
         }
 
+        // verify_store_compatibility är `#[cfg(feature = "ai")]` (den kräver
+        // embeddern). Utan featuren kan lagret inte verifieras — säg det
+        // ärligt i stället för att anropa en icke-existerande metod
+        // (fynd 2026-11-27: gnawdrivers testprofil byggde UTAN `ai` och
+        // föll på E0599 här; `cargo check` med ai gick grönt, så felet
+        // syntes bara i den feature-fria profilen).
+        #[cfg(feature = "ai")]
         match mgr.verify_store_compatibility(8) {
             Ok(Some(v)) => self.record_check(DoctorCheck {
                 category: "ai_runtime".to_string(),
@@ -624,6 +631,22 @@ impl DoctorReport {
                 ),
                 detail: None,
             }),
+        }
+        // Utan `ai`-featuren: lagret kan inte verifieras. Ärligt av-läge,
+        // ingen påhittad dom (samma princip som Ok(None)-grenen ovan).
+        #[cfg(not(feature = "ai"))]
+        {
+            self.record_check(DoctorCheck {
+                category: "ai_runtime".to_string(),
+                name: "semantic_store".to_string(),
+                status: "warn".to_string(),
+                message: format!(
+                    "{} Compatibility could not be verified: this build has no `ai` feature \
+                     (the embedder is required to compare vectors).",
+                    state.summary()
+                ),
+                detail: None,
+            });
         }
     }
 

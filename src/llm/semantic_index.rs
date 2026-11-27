@@ -282,6 +282,49 @@ impl StoreState {
         )
     }
 
+    /// Is this state usable for NORMAL semantic search?
+    ///
+    /// Distinct from `searchable()` on purpose (owner directive 2026-11-27:
+    /// "separate diagnostic access to OriginUnknown from normal semantic
+    /// search — unknown origin must not give the appearance of verified
+    /// compatibility").
+    ///
+    ///   * `Usable` / `Incomplete` — normal search, scores meaningful as-is.
+    ///   * `OriginUnknown`          — DIAGNOSTIC access only: rows can be
+    ///     inspected so an operator can see what a store holds and measure
+    ///     whether the vectors match the current embedder, but a caller must not
+    ///     receive a ranking that LOOKS trustworthy while provenance is unknown.
+    ///   * `Missing` / `Incompatible` — nothing to search.
+    pub fn normal_search_allowed(&self) -> bool {
+        matches!(self, Self::Usable { .. } | Self::Incomplete { .. })
+    }
+
+    /// Is this state open to read-only inspection with an explicit caveat?
+    ///
+    /// `OriginUnknown` is inspectable — hiding the data would be the opposite
+    /// failure. `Incompatible` is inspectable too: seeing what the old store
+    /// holds is how an operator decides what to rebuild.
+    pub fn diagnostic_access_allowed(&self) -> bool {
+        matches!(
+            self,
+            Self::OriginUnknown { .. }
+                | Self::Incompatible { .. }
+                | Self::Usable { .. }
+                | Self::Incomplete { .. }
+        )
+    }
+
+    /// The category a caller should branch/log on, as a stable string.
+    pub fn access_class(&self) -> &'static str {
+        if self.normal_search_allowed() {
+            "verified"
+        } else if self.diagnostic_access_allowed() {
+            "diagnostic-only"
+        } else {
+            "unavailable"
+        }
+    }
+
     /// One line an agent can act on. Never says "no index" for a store that has
     /// vectors — that was the bug.
     pub fn summary(&self) -> String {
@@ -647,19 +690,65 @@ impl SemanticIndexManager {
             }
         }
         let has_model: i64 = tx.query_row("SELECT COUNT(*) FROM model_info", [], |r| r.get(0))?;
-        if has_model == 0 && legacy_info.exists() {
-            if let Ok(info) = serde_json::from_str::<ModelInfo>(&fs::read_to_string(&legacy_info)?)
-            {
-                tx.execute(
-                    "INSERT OR REPLACE INTO model_info (id, model_name, dimension, created_at)
-                     VALUES (1, ?1, ?2, ?3)",
-                    rusqlite::params![
-                        info.model_name,
-                        info.dimension as i64,
-                        info.created_at.to_rfc3339()
-                    ],
-                )?;
-            }
+        if has_model == 0 {
+            // WHERE THE LEGACY STAMP COMES FROM (root cause, 2026-11-27):
+            // Motor2 had 7 633 migrated vectors and an EMPTY model_info, so the
+            // store has always looked "origin unknown". The old code only wrote
+            // a stamp when `model_info.json` existed — and then RENAMED the
+            // shards to `.migrated` anyway, so the gap became permanent: the
+            // migration could never run again to fill it.
+            //
+            // The vectors still carry the information. Before the BGE switch
+            // (2026-10-06) the embedder was ModernBERT with mean-pooling and NO
+            // L2 normalisation, so a legacy row's norm is ~20-30 while a
+            // normalised BGE row is ~1.0. That is measurable, so the stamp is
+            // DERIVED from the data instead of being lost with a file — and the
+            // note says it was derived, because a guessed name is not the same
+            // thing as a recorded one.
+            let (stamp_model, stamp_note) = if legacy_info.exists() {
+                match serde_json::from_str::<ModelInfo>(&fs::read_to_string(&legacy_info)?) {
+                    Ok(info) => (info.model_name, "from model_info.json"),
+                    Err(_) => ("unknown-legacy".to_string(), "model_info.json unreadable"),
+                }
+            } else {
+                let probe: Option<Vec<u8>> = tx
+                    .query_row("SELECT vector FROM embeddings LIMIT 1", [], |r| r.get(0))
+                    .ok();
+                match probe.map(|b| {
+                    let v = blob_to_vector(&b);
+                    (v.len(), v.iter().map(|x| x * x).sum::<f32>().sqrt())
+                }) {
+                    Some((dim, norm)) if norm > 2.0 => (
+                        format!("legacy-unnormalised-{dim}d"),
+                        "derived from vector norms (mean-pooled, not normalised)",
+                    ),
+                    Some((dim, _)) => (
+                        format!("legacy-normalised-{dim}d"),
+                        "derived from vector norms (normalised)",
+                    ),
+                    None => ("unknown-legacy".to_string(), "no vectors to inspect"),
+                }
+            };
+            let dim: i64 = tx
+                .query_row(
+                    "SELECT LENGTH(vector) / 4 FROM embeddings LIMIT 1",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            tx.execute(
+                "INSERT OR REPLACE INTO model_info (id, model_name, dimension, created_at)
+                 VALUES (1, ?1, ?2, ?3)",
+                rusqlite::params![stamp_model, dim, Utc::now().to_rfc3339()],
+            )?;
+            // Say HOW the stamp was obtained: a derived name must never be
+            // mistaken for a recorded one. `verify_store_compatibility` settles
+            // it with measurement, and `doctor` reports both.
+            eprintln!(
+                "ai index: backfilled model_info for a legacy store ({stamp_model}, dim {dim}) \
+                 — provenance: {stamp_note}. Verify with `doctor` (semantic_store) before \
+                 trusting cosine scores."
+            );
         }
         tx.commit()?;
         for (path, _) in &legacy {
@@ -1989,6 +2078,63 @@ mod tests {
         }
 
         /// All five states must be mutually distinct — if two collapse, the
+        /// Diagnostic access must be separable from normal search (owner
+        /// directive 2026-11-27): an unknown-origin store may be INSPECTED but
+        /// must not hand out a ranking that looks verified.
+        #[test]
+        fn origin_unknown_is_diagnostic_only_not_normal_search() {
+            let st = StoreState::OriginUnknown {
+                vectors: 10,
+                files: 2,
+            };
+            assert!(
+                st.diagnostic_access_allowed(),
+                "an unknown-origin store must remain inspectable — hiding it would be \
+                         the opposite failure"
+            );
+            assert!(
+                !st.normal_search_allowed(),
+                "unknown provenance must NOT be presented as verified search"
+            );
+            assert_eq!(st.access_class(), "diagnostic-only");
+            // The older, looser predicate stays true: the rows exist.
+            assert!(st.searchable());
+        }
+
+        #[test]
+        fn a_stamped_store_is_verified_search() {
+            let st = StoreState::Usable {
+                vectors: 10,
+                files: 2,
+                model: "bge-base-en-v1.5".into(),
+            };
+            assert!(st.normal_search_allowed());
+            assert!(st.diagnostic_access_allowed());
+            assert_eq!(st.access_class(), "verified");
+        }
+
+        #[test]
+        fn an_empty_store_is_neither() {
+            let st = StoreState::Missing;
+            assert!(!st.normal_search_allowed());
+            assert!(!st.diagnostic_access_allowed());
+            assert_eq!(st.access_class(), "unavailable");
+        }
+
+        /// An incompatible store is still worth INSPECTING (that is how an
+        /// operator decides what to rebuild) but must never be searched.
+        #[test]
+        fn an_incompatible_store_is_inspectable_but_not_searchable() {
+            let st = StoreState::Incompatible {
+                stored_model: "modernbert".into(),
+                stored_dim: 768,
+                expected_model: "bge-base-en-v1.5".into(),
+            };
+            assert!(st.diagnostic_access_allowed());
+            assert!(!st.normal_search_allowed());
+            assert_eq!(st.access_class(), "diagnostic-only");
+            assert!(!st.searchable(), "the stricter predicate must stay false");
+        }
         /// classification is decoration.
         #[test]
         fn the_states_do_not_collapse() {

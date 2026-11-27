@@ -6084,11 +6084,28 @@ or list_nodes for a flat index of this file.",
                 bump_duplex_metric(&state.project_root, "applied");
                 let pulse = generate_pulse(state, file_path, node_path);
                 let receipt = w.last_edit_receipt().cloned();
+                // PRE-EXISTING problems are REPORTED, never silently tolerated
+                // (owner directive 2026-11-27). The baseline rule in
+                // check_duplicate_definitions correctly refuses to blame this
+                // edit for a duplicate that predates it — but silence would let a
+                // known-broken file keep looking fine. Non-blocking by design.
+                let baseline = crate::core::preexisting_duplicate_definitions(w.analyze());
+                let note = if baseline.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "\n\n⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by \
+                         this edit, not blocking it): {}. Fix them separately — `doctor`/`lint` \
+                         report them, and they make the file's symbol table ambiguous.",
+                        baseline.join("; ")
+                    )
+                };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("Node edited.\nDiff:\n{}", diff),
+                        format!("Node edited.\nDiff:\n{}{}", diff, note),
                         Some(json!({
                             "diff": diff,
+                            "preexisting_duplicates": baseline,
                             "transaction_id": w.last_transaction_id(),
                             "verified": receipt.as_ref().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": receipt.as_ref().map(|r| r.bytes_changed).unwrap_or(0),
