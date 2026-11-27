@@ -447,6 +447,29 @@ impl DoctorReport {
         self.total_checks += 1;
     }
 
+    /// A warning that carries the FULL evidence in `detail`.
+    ///
+    /// WHY (owner point, 2026-11-28): capping a message for readability must never
+    /// make the rest unreachable. `message` is for a human; `detail` is for any
+    /// consumer (MCP json, a collector, a summariser) that needs every item.
+    pub fn warn_with_detail(
+        &mut self,
+        category: &str,
+        name: &str,
+        message: &str,
+        detail: Option<String>,
+    ) {
+        self.checks.push(DoctorCheck {
+            category: category.to_string(),
+            name: name.to_string(),
+            status: "warn".to_string(),
+            message: message.to_string(),
+            detail,
+        });
+        self.warnings += 1;
+        self.total_checks += 1;
+    }
+
     /// Record a prebuilt check with the SAME counter semantics as
     /// pass()/fail()/warn() — one accounting path for sequential and
     /// parallel checks alike.
@@ -779,7 +802,7 @@ impl DoctorReport {
             // the same picture, a preserved timestamp looks like an untouched file, and
             // "matches neither before nor after" names no writer. What IS established
             // is the disagreement itself, and that is worth a warning.
-            self.warn(
+            self.warn_with_detail(
                 "interrupted_operations",
                 "indication_only",
                 &format!(
@@ -804,6 +827,8 @@ impl DoctorReport {
                         s
                     }
                 ),
+                // The FULL list, so the cap stays presentation-only.
+                Some(linked_only.join("; ")),
             );
         }
     }
