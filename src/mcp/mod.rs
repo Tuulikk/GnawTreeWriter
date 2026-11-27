@@ -5991,17 +5991,61 @@ or list_nodes for a flat index of this file.",
 
     fn handle_read_node(file_path: &str, node_path: &str) -> Value {
         match GnawTreeWriter::new_lenient(file_path) {
-            Ok((w, warning)) => w.show_node(node_path).map_or_else(
-                |e| tool_error_code(format!("Node read failed: {} — node_path may be stale; run analyze or list_nodes for current paths and retry", e), "E_NODE_NOT_FOUND"),
-                |c| match &warning {
-                    Some(wn) => tool_success(
-                        c,
-                        Some(json!({"syntax_warning": {"line": wn.line, "column": wn.column, "message": wn.message}})),
+            Ok((w, warning)) => {
+                // WHICH node answered? (Work sample 2026-11-27: reading a GUESSED
+                // path returned a `use` line as if it were the function — 76 bytes
+                // that look like a successful read. A wrong node is invisible when
+                // the answer carries no identity, so the caller has no reason to
+                // suspect it.) The tree walk is local to this handler because
+                // exposing `resolve_path` for an MCP-only concern would widen the
+                // core API for no other caller's benefit.
+                let mut identity = None;
+                {
+                    fn find<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode> {
+                        if n.path == path {
+                            return Some(n);
+                        }
+                        n.children.iter().find_map(|c| find(c, path))
+                    }
+                    let tree = w.analyze();
+                    if let Some(n) = find(tree, node_path) {
+                        identity = Some(json!({
+                            "path": n.path,
+                            "type": n.node_type,
+                            "name": n.get_name(),
+                        }));
+                    }                }
+                match w.show_node(node_path) {
+                    Err(e) => tool_error_code(
+                        format!(
+                            "Node read failed: {} — node_path may be stale; run analyze or \
+                             list_nodes for current paths and retry",
+                            e
+                        ),
+                        "E_NODE_NOT_FOUND",
                     ),
-                    None => tool_success(c, None),
-                },
-            ),
-            Err(e) => tool_error_code(format!("IO error: {} — check the path exists and points at a supported source file (search_nodes finds files by name; analyze parses any supported file)", e), "E_FILE_NOT_FOUND"), // Corrected: escaped curly brace
+                    Ok(c) => {
+                        let header = match &identity {
+                            Some(id) => format!(
+                                "read_node {} [{}] {}\n\n",
+                                id.get("path").and_then(Value::as_str).unwrap_or(node_path),
+                                id.get("type").and_then(Value::as_str).unwrap_or("?"),
+                                id.get("name").and_then(Value::as_str).unwrap_or("")
+                            ),
+                            None => String::new(),
+                        };
+                        let mut data = json!({ "node": identity, "body": c });
+                        if let Some(wn) = &warning {
+                            data.as_object_mut().unwrap().insert(
+                                "syntax_warning".to_string(),
+                                json!({"line": wn.line, "column": wn.column, "message": wn.message}),
+                            );
+                        }
+                        tool_success(format!("{header}{c}"), Some(data))
+                    }
+                }
+            }
+            Err(e) => tool_error_code(format!("IO error: {} — check the path exists and points at a supported source file (search_nodes finds files by name; analyze parses any supported file)", e), "E_FILE_NOT_FOUND"),
         }
     }
 
@@ -7036,6 +7080,81 @@ or list_nodes for a flat index of this file.",
         }
     }
 
+    #[cfg(test)]
+    /// `read_node` must NAME the node it returned (work sample 2026-11-27: a
+    /// guessed path returned a `use` line as 76 bytes that looked like a
+    /// successful read of the function). A wrong node is invisible when the
+    /// answer carries no identity.
+    #[cfg(test)]
+    mod read_node_identity_tests {
+        use super::*;
+
+        fn fixture() -> (tempfile::TempDir, String) {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let path = dir.path().join("id.rs");
+            std::fs::write(
+                &path,
+                "use std::fmt;\n\npub fn average(rows: &[u8]) -> f64 {\n    1.0\n}\n",
+            )
+            .expect("write");
+            let s = path.to_string_lossy().to_string();
+            (dir, s)
+        }
+
+        #[test]
+        fn a_guessed_path_announces_what_it_really_is() {
+            let (_d, file) = fixture();
+            let out = handle_read_node(&file, "0");
+            let text = out["content"][0]["text"].as_str().unwrap_or("");
+            assert!(
+                text.starts_with("read_node "),
+                "the answer must name the node: {text}"
+            );
+            assert!(
+                text.contains("[use_declaration]") || text.contains("[line_comment]"),
+                "it must say what path 0 actually is: {text}"
+            );
+            assert_ne!(
+                out["node"]["type"].as_str(),
+                Some("function_item"),
+                "path 0 is NOT the function — the whole point is that this is visible"
+            );
+        }
+
+        #[test]
+        fn the_right_path_names_the_function() {
+            let (_d, file) = fixture();
+            // Find the function's REAL path instead of guessing an index —
+            // the guess is exactly the trap this change exists to expose.
+            let w = GnawTreeWriter::new(&file).expect("open");
+            fn find(n: &TreeNode, name: &str) -> Option<String> {
+                // Match the DECLARATION, not a container that happens to inherit
+                // a child's name (source_file reports the first child's name,
+                // which is the trap this test hit).
+                if n.node_type == "function_item" && n.get_name().as_deref() == Some(name) {
+                    return Some(n.path.clone());
+                }
+                n.children.iter().find_map(|c| find(c, name))
+            }
+            let path = find(w.analyze(), "average").expect("average must exist");
+
+            let out = handle_read_node(&file, &path);
+            assert_eq!(out["node"]["type"], json!("function_item"));
+            assert_eq!(out["node"]["name"], json!("average"));
+            let text = out["content"][0]["text"].as_str().unwrap_or("");
+            assert!(
+                text.contains("[function_item] average"),
+                "the header must name the function: {text}"
+            );
+            assert!(
+                out["body"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("pub fn average"),
+                "the body must still be delivered"
+            );
+        }
+    }
     #[cfg(test)]
     mod scan_envelope_tests {
         use super::*;
