@@ -6413,6 +6413,87 @@ or list_nodes for a flat index of this file.",
     }
     /// Universal paging (owner directive 2026-11-27: "one size solution, not
     /// one per tool"). A capped list must have an honest way to ask for the
+    /// Combined limits must never add up to a "complete" answer (owner directive
+    /// 2026-11-27). This is the interaction that matters: a tool cap, a caller's
+    /// offset, and the transport clamp are three separate mechanisms, and any
+    /// combination of them is still partial.
+    #[cfg(test)]
+    mod combined_limits_tests {
+        use super::*;
+
+        fn capped_and_paged() -> Value {
+            // What list_nodes produces at its cap, then paged, then clamped.
+            let mut v = json!({
+                "content": [{ "type": "text", "text": "x" }],
+                "nodes": vec![json!({"i": 0}); 20],
+                "truncated": true,
+                "node_cap": 5000,
+            });
+            v["delivery"] = json!({"state": "complete", "complete": true});
+            v
+        }
+
+        /// cap alone
+        #[test]
+        fn a_tool_cap_is_not_complete() {
+            let out = clamp_response("list_nodes", capped_and_paged());
+            assert_eq!(out["delivery"]["state"], json!("capped"));
+            assert_eq!(out["delivery"]["complete"], json!(false));
+            assert!(
+                out["delivery"]["next"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("narrow"),
+                "a capped answer must say how to see the rest: {out}"
+            );
+        }
+
+        /// cap + paging: paging wins the label (the caller asked to skip rows),
+        /// and the answer is STILL not complete.
+        #[test]
+        fn a_cap_plus_paging_is_still_not_complete() {
+            let paged = paginate_payload(capped_and_paged(), 5);
+            assert_eq!(paged["delivery"]["state"], json!("paged"));
+            assert_eq!(paged["delivery"]["complete"], json!(false));
+            // Then the clamp runs last and must preserve that verdict.
+            let out = clamp_response("list_nodes", paged);
+            assert_eq!(out["delivery"]["complete"], json!(false));
+            assert_eq!(out["delivery"]["state"], json!("paged"));
+        }
+
+        /// cap + paging + transport clamp: the frame is reduced, and completeness
+        /// stays false through both reductions.
+        #[test]
+        fn a_cap_plus_paging_plus_clamp_is_still_not_complete() {
+            let mut big = capped_and_paged();
+            // Force the transport ceiling with a huge string.
+            big["blob"] = json!("y".repeat(MAX_RESPONSE_BYTES + 1024));
+            let paged = paginate_payload(big, 3);
+            assert_eq!(paged["delivery"]["complete"], json!(false));
+            let out = clamp_response("list_nodes", paged);
+            assert_eq!(
+                out["delivery"]["complete"],
+                json!(false),
+                "three reductions must never produce a 'complete' answer"
+            );
+            assert_eq!(out["delivery"]["state"], json!("truncated"));
+        }
+
+        /// The navigation affordances must be present so a caller does not guess:
+        /// the page block names the next offset, and delivery names the action.
+        #[test]
+        fn continued_navigation_is_stated_not_guessed() {
+            let out = paginate_payload(capped_and_paged(), 5);
+            let page = &out["page"];
+            assert_eq!(page["offset"], json!(5));
+            assert_eq!(page["returned"], json!(15));
+            assert_eq!(page["next_offset"], json!(20));
+            assert!(
+                page["note"].as_str().unwrap_or("").contains("THIS answer"),
+                "the page note must say what the offset refers to: {page}"
+            );
+        }
+    }
     /// rest, and a paged answer must never read as the whole set.
     #[cfg(test)]
     mod pagination_tests {
