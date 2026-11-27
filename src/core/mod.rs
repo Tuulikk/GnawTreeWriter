@@ -2273,9 +2273,29 @@ impl GnawTreeWriter {
             };
 
             // Handle the end line (with suffix)
+            //
+            // MEASURED 2026-11-27 — the multi-line comment trap. A node whose span
+            // ENDS AT THE START of the line after its text (a doc-comment block is
+            // `L1-2, C1-1`) must not consume that next line as a suffix: doing so
+            // swallowed the following statement's line and glued the replacement onto
+            // it. Measured on
+            //     /// Doc line one.
+            //     /// Doc line two.
+            //     pub fn real() ...
+            // editing node 0 produced `fn x() {}pub fn real() -> u8 {` — the second
+            // doc line AND the function's opening line were lost, and the result was
+            // still valid Rust, so no syntax gate could see it.
+            //
+            // A span ending at column 1 of a line it does not start on means "the node
+            // ends where that line BEGINS", so there is no suffix to carry.
             let end_line_idx = node.end_line - 1;
             let end_line_text = lines[end_line_idx];
-            let suffix: String = end_line_text.chars().skip(node.end_col - 1).collect();
+            let ends_at_line_start = node.end_col <= 1 && node.end_line > node.start_line;
+            let suffix: String = if ends_at_line_start {
+                String::new()
+            } else {
+                end_line_text.chars().skip(node.end_col - 1).collect()
+            };
 
             // Combine prefix, new_content, and suffix
             let mut combined = prefix;
@@ -2309,8 +2329,14 @@ impl GnawTreeWriter {
                 new_lines.push(line.to_string());
             }
 
-            // Lines after the node's end line
-            for line in lines.iter().skip(node.end_line) {
+            // Lines after the node's end line. When the span ends at the NEXT line's
+            // column 1, that line belongs AFTER the node, not to it.
+            let after_from = if ends_at_line_start {
+                node.end_line - 1
+            } else {
+                node.end_line
+            };
+            for line in lines.iter().skip(after_from) {
                 new_lines.push(line.to_string());
             }
 
@@ -3596,12 +3622,49 @@ mod tests {
         );
     }
 
-    /// Editing the root replaces the WHOLE file — no stray prefix, no leftover tail.
+    /// A multi-line node that ENDS AT THE NEXT LINE START must not swallow it.
     ///
-    /// Measured 2026-11-27: restoring a truncated file by editing node 0 produced
-    /// 7 443 lines instead of 7 429. Line 1 gained 24 leading spaces (the root's
-    /// span starts at the first TOKEN, not at byte 0) and the 15 junk lines still
-    /// in the file were appended after the restored content. The edit "succeeded".
+    /// Measured 2026-11-27 while USING GTW: a doc-comment block has the span
+    /// `L1-2, C1-1` — it ends where line 2 BEGINS. The splice treated line 2 as a
+    /// suffix, so replacing node 0 in
+    ///
+    ///     /// Doc line one.
+    ///     /// Doc line two.
+    ///     pub fn real() -> u8 {
+    ///
+    /// produced `fn x() {}pub fn real() -> u8 {` — the second doc line and the
+    /// function opening were LOST, and the result was still valid Rust, so no
+    /// syntax gate could see it. Structurally valid, semantically destroyed:
+    /// exactly the class the owner named.
+    #[test]
+    fn a_span_ending_at_the_next_line_start_does_not_swallow_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("doc.rs");
+        std::fs::write(
+            &path,
+            "/// Doc line one.\n/// Doc line two.\npub fn real() -> u8 {\n    1\n}\n",
+        )
+        .expect("write");
+        let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+
+        let computed = w
+            .edit_node_at_path("0", "fn x() {}")
+            .expect("comment edit must work");
+
+        assert!(
+            computed.contains("/// Doc line two."),
+            "the SECOND doc line must survive as a line of its own: {computed:?}"
+        );
+        assert!(
+            computed.contains("\npub fn real()"),
+            "the next statement must start on its own line, not be glued on: {computed:?}"
+        );
+        assert!(
+            !computed.contains("{}pub fn"),
+            "the replacement must not be glued to the following statement: {computed:?}"
+        );
+    }
+
     #[test]
     fn editing_the_root_replaces_the_whole_file() {
         let dir = tempfile::tempdir().expect("tempdir");

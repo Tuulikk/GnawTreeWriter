@@ -6468,6 +6468,14 @@ or list_nodes for a flat index of this file.",
                         );
                     }
                 }
+                // Capture WHAT we are about to replace BEFORE the write: after it, the
+                // tree describes the NEW content, so a post-edit lookup reports the
+                // replacement's type, not the replaced node's (measured 2026-11-27 —
+                // the leaf warning never fired because of exactly that).
+                let replaced_kind = w
+                    .describe_node(node_path)
+                    .map(|(_, ty, name)| (ty, name))
+                    .unwrap_or_default();
                 let old_source = w.get_source().to_string();
                 let op = EditOperation::Edit {
                     node_path: node_path.to_string(),
@@ -6497,11 +6505,47 @@ or list_nodes for a flat index of this file.",
                 // edit for a duplicate that predates it — but silence would let a
                 // known-broken file keep looking fine. Non-blocking by design.
                 let baseline = crate::core::preexisting_duplicate_definitions(w.analyze());
-                let note = if baseline.is_empty() {
+                // WHAT DID THIS EDIT ACTUALLY REPLACE? (owner point 3, 2026-11-27)
+                //
+                // Measured while USING GTW: `edit_node` on path "1" — a doc-comment
+                // line — reported "Node edited" and produced
+                //     fn x() {}/// Rust permits ...
+                // i.e. the replacement was glued onto the following comment text. The
+                // result was VALID Rust (the code sits inside the comment line), so
+                // every syntax gate passed, and the intent — a doc block — was gone.
+                //
+                // That is the "structurally valid, semantically wrong" class the owner
+                // named. The answer is not another gate: it is telling the agent WHAT
+                // it just replaced, because a comment or a leaf token is almost never
+                // what someone means by "edit this node".
+                let replaced_type = replaced_kind.0.clone();
+                let looks_like_prose = replaced_type.contains("comment")
+                    || replaced_type.contains("identifier")
+                    || replaced_type.contains("literal")
+                    || replaced_type.contains("string");
+                let kind_note = if looks_like_prose {
+                    format!(
+                        "\n\n⚠ You replaced a {} node{}. That is usually a LEAF of the \
+                         surrounding code — replacing it does not change the block around it, \
+                         and the new text may be glued onto neighbouring syntax (which can \
+                         still be valid, and therefore silently wrong). If you meant to change \
+                         the enclosing declaration, use `locate` or `get_skeleton` to get its \
+                         path and edit THAT. Verify with `read_node` on the parent.",
+                        replaced_type,
+                        replaced_kind
+                            .1
+                            .as_deref()
+                            .map(|n| format!(" ({n})"))
+                            .unwrap_or_default()
+                    )
+                } else {
                     String::new()
+                };
+                let note = if baseline.is_empty() {
+                    kind_note
                 } else {
                     format!(
-                        "\n\n⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by \
+                        "{kind_note}\n\n⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by \
                          this edit, not blocking it): {}. Fix them separately — `doctor`/`lint` \
                          report them, and they make the file's symbol table ambiguous.",
                         baseline.join("; ")
