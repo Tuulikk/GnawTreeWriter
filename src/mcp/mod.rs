@@ -2167,7 +2167,11 @@ pub mod mcp_server {
                      historical claim made by the wrong code, which no later fix can \
                      repair. READ paths still work (doctor, history, query, preview). \
                      Next: rebuild (scripts/commit-build.sh) and restart the host; or \
-                     pass allow_stale_binary=true deliberately and say why.",
+                     pass allow_stale_binary=true deliberately and say why.\n\
+                     To rescue a DAMAGED FILE without touching the journal: \
+                     `git checkout -- <file>` (only committed content) or copy the \
+                     checkpoint's stored content back manually — both leave the \
+                     journal untouched, which is exactly why they are allowed here.",
                     build.git_sha
                 )
             }],
