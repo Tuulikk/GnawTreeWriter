@@ -2314,16 +2314,33 @@ pub mod mcp_server {
             "content": [{
                 "type": "text",
                 "text": format!(
-                    "{tool}: refusing to write — {what} from a build that is older than \
+                    // A REFUSAL MUST NOT LEAVE THE AGENT STRANDED (owner point,
+                    // 2026-11-27). Motor2 reported the exact failure mode: `undo` was
+                    // refused for a stale build, the agent reached for another editing
+                    // tool, and DAMAGED AGENTS.md. A refusal that offers no safe next
+                    // step pushes the agent into the one action that loses work.
+                    //
+                    // So the message names the cheapest order: the read paths that
+                    // still answer, then `edit_node` (deliberately NOT refused for
+                    // staleness: wrong CONTENT is visible and undoable, unlike a wrong
+                    // historical claim), then an explicit rescue, then the override.
+                    "{tool}: refusing to write - {what} from a build that is older than \
                      the source (build {}, source is newer). The result would be a \
                      historical claim made by the wrong code, which no later fix can \
-                     repair. READ paths still work (doctor, history, query, preview). \
-                     Next: rebuild (scripts/commit-build.sh) and restart the host; or \
-                     pass allow_stale_binary=true deliberately and say why.\n\
-                     To rescue a DAMAGED FILE without touching the journal: \
-                     `git checkout -- <file>` (only committed content) or copy the \
-                     checkpoint's stored content back manually — both leave the \
-                     journal untouched, which is exactly why they are allowed here.",
+                     repair.\n\n\
+                     YOU CAN STILL FINISH THE JOB:\n\
+                     1. READ paths work: history, preview, read_node, get_skeleton, locate.\n\
+                     2. To CHANGE A FILE right now use edit_node / quick_replace: they are \
+                     NOT refused for a stale build, because wrong content is visible and \
+                     undoable while a wrong historical claim is not.\n\
+                     3. To rescue a damaged file without touching the journal, read the \
+                     previous content (read_node or history) and write it back with \
+                     edit_node.\n\
+                     4. Rebuild (scripts/commit-build.sh) and restart the host for full \
+                     write capability; or pass allow_stale_binary=true deliberately and \
+                     say why.\n\n\
+                     Do NOT switch to a text editor or a shell redirect: that bypasses the \
+                     syntax gate and the checkpoint, which is how the damage happens.",
                     build.git_sha
                 )
             }],
@@ -7388,8 +7405,20 @@ or list_nodes for a flat index of this file.",
             assert_eq!(refusal["_refused"], "stale_binary");
             let text = refusal["content"][0]["text"].as_str().unwrap_or("");
             assert!(
-                text.contains("older than the source") && text.contains("rebuild"),
+                text.contains("older than the source")
+                    && text.contains("(scripts/commit-build.sh)"),
                 "the refusal must say which way it is wrong and how to fix it: {text}"
+            );
+            // AND it must not strand the agent: Motor2's report was that a refused
+            // `undo` pushed the agent into another tool that damaged a file. The
+            // message has to name a safe way to finish the job.
+            assert!(
+                text.contains("edit_node") && text.contains("NOT refused"),
+                "the refusal must name a write path that still works: {text}"
+            );
+            assert!(
+                text.contains("Do NOT switch to a text editor"),
+                "it must warn against the bypass that causes the damage: {text}"
             );
 
             // The dry-run sibling writes nothing -> allowed even when stale.
