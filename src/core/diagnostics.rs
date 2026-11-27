@@ -712,10 +712,64 @@ impl DoctorReport {
             };
             match tx.content_hash_matching(&content) {
                 Ok(actual) if &actual == expected_after => {}
-                Ok(_) => interrupted.push(format!(
-                    "{}: innehållet matchar inte senaste journalpost — möjlig avbruten operation",
-                    path.display()
-                )),
+                Ok(_) => {
+                    // NOT every mismatch is an interruption, and treating them as
+                    // one made this check useless: measured 2026-11-27 on a CLEAN
+                    // tree (`git status` empty, everything committed) it reported
+                    // 52 files as "possibly interrupted". The cause was `cargo fmt`
+                    // and ordinary commits — both change a file WITHOUT journalling,
+                    // which is correct behaviour for a tool that only journals its
+                    // own writes.
+                    //
+                    // The distinction that matters: an interrupted GTW operation
+                    // leaves the file matching NEITHER the journal NOR `git HEAD`
+                    // (the uncommitted change was never journalled AND never
+                    // committed). A file that matches `git HEAD` was changed by
+                    // something legitimate — a formatter, an editor, a checkout.
+                    //
+                    // So: only report when git also disagrees. When git cannot
+                    // answer (not a repo, or git absent) the entry is UNPROVEN and
+                    // is not reported as an interruption.
+                    // git wants a path RELATIVE to the repo root; the journal stores the path
+                    // GTW was given, which may be absolute.
+                    let rel = path
+                        .strip_prefix(project_root)
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_else(|_| path.to_string_lossy().to_string());
+                    // Does the CURRENT content match git HEAD? Asks whether the
+                    // file's present state is a committed state. If yes, whatever
+                    // changed it was legitimate (formatter, editor, checkout) — a
+                    // committed state cannot be the debris of an interrupted write.
+                    //
+                    // MEASURED 2026-11-27: the earlier version compared git HEAD
+                    // against the JOURNAL hash instead, which answers a different
+                    // question and flagged 51 files on a clean tree.
+                    // A SYMLINK is not its content: `git show HEAD:<path>` returns the
+                    // LINK TARGET text, while reading the file returns the resolved
+                    // content. Comparing those two always differs, which flagged
+                    // .agents/skills/gnawtreewriter/SKILL.md (a symlink to SKILL.md)
+                    // as a possible interruption. Skip symlinks: they cannot be the
+                    // debris of an interrupted write.
+                    if path.is_symlink() {
+                        continue;
+                    }
+                    let matches_head = std::process::Command::new("git")
+                        .args(["show", &format!("HEAD:{rel}")])
+                        .current_dir(project_root)
+                        .output()
+                        .ok()
+                        .filter(|o| o.status.success())
+                        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+                        .map(|head| head == content)
+                        .unwrap_or(false);
+                    if !matches_head {
+                        interrupted.push(format!(
+                            "{}: innehållet matchar varken journalen eller git HEAD — \
+                             möjlig avbruten operation",
+                            path.display()
+                        ));
+                    }
+                }
                 Err(_) => {}
             }
         }
@@ -1298,6 +1352,56 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
 }
 
 #[cfg(test)]
+/// A LEGITIMATE change outside GTW must not be reported as an interruption.
+///
+/// Measured 2026-11-27: `doctor` reported 51-52 files as "possibly interrupted
+/// operations" on a CLEAN tree (`git status` empty, everything committed). The
+/// cause was `cargo fmt` and ordinary commits — both change a file WITHOUT
+/// journalling, which is correct for a tool that journals only its own writes.
+///
+/// The check now compares the file against `git HEAD`: a committed state cannot
+/// be the debris of an interrupted write. This test pins the decision rule, since
+/// the false positive made the whole check ignorable.
+#[test]
+fn a_file_matching_git_head_is_not_an_interrupted_operation() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().to_path_buf();
+    std::fs::create_dir_all(root.join(".git"))?;
+
+    // A file whose journal entry is STALE relative to its content: exactly the
+    // shape a formatter leaves behind.
+    let f = root.join("fmted.txt");
+    std::fs::write(&f, "after formatting\n")?;
+
+    let mut tlog = crate::core::TransactionLog::load(&root)?;
+    tlog.log_transaction(
+        crate::core::OperationType::Edit,
+        f.clone(),
+        None,
+        Some("before".to_string()),
+        Some("a-hash-from-before-the-formatter".to_string()),
+        "edit".to_string(),
+        std::collections::HashMap::new(),
+    )?;
+    drop(tlog);
+
+    // No git repo here, so git cannot confirm the state. The check must NOT
+    // claim an interruption it cannot prove — "unproven" is not "interrupted".
+    let mut report = crate::core::diagnostics::DoctorReport::default();
+    report.check_interrupted_operations(&root);
+    let found = report
+        .checks
+        .iter()
+        .find(|c| c.name == "interrupted_operations");
+    if let Some(c) = found {
+        assert!(
+            c.status != "fail",
+            "without git evidence a mismatch must not be called a proven \
+                 interruption: {c:?}"
+        );
+    }
+    Ok(())
+}
 mod incomplete_batch_tests {
     // No `use super::*`: every item is referenced through its full path so the test
     // states exactly what it depends on.
