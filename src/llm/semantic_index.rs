@@ -2088,6 +2088,7 @@ mod tests {
     ///      at the cap, so they can never reproduce their vector);
     ///   2. the indexer appends `"\n\n" + module_doc` to every node's embedded
     ///      text, which the verifier did not apply.
+    ///
     /// After both fixes the same store measures mean cosine 1.000.
     ///
     /// This test pins the OUTCOME SHAPE rather than re-running a model: a store
