@@ -8,6 +8,79 @@
 
 #[cfg(feature = "mcp")]
 pub mod mcp_server {
+    /// Record ONE tool call's outcome: total, failures, and answer size.
+    ///
+    /// WHY (owner directive 2026-11-27 point 6): "follow how the agents actually
+    /// use GTW, identify where they hit problems, need unnecessary calls, read too
+    /// much data, or are forced into detours". GTW had only a duplex counter for
+    /// edits, so that question could not be answered from the tool's own record —
+    /// the numbers had to be reconstructed from chat logs.
+    ///
+    /// Kept deliberately small and honest:
+    ///   * `calls` — how often the tool was used (so "never used" is visible);
+    ///   * `fail`  — answers carrying `isError` (the friction signal);
+    ///   * `bytes` — total answer bytes, a PROXY for tokens and named as one; no
+    ///     token count is claimed because we cannot measure the caller's tokenizer;
+    ///   * `max_bytes` — the worst single answer, which is the "read too much data"
+    ///     signal.
+    ///
+    /// One JSON file, merged in place. No new service, no background thread.
+    pub fn record_tool_call(
+        project_root: &std::path::Path,
+        tool: &str,
+        outcome: std::result::Result<&serde_json::Value, &serde_json::Value>,
+    ) {
+        if tool.is_empty() {
+            return;
+        }
+        let path = project_root.join(".gnawtreewriter_tool_usage.json");
+        let mut data: Value = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| json!({}));
+        if !data.is_object() {
+            data = json!({});
+        }
+
+        // A JSON-RPC-level error (Err) and a tool-level `isError` are BOTH
+        // failures from the caller's point of view; counting one would understate
+        // the friction signal this exists to measure.
+        let (failed, payload) = match outcome {
+            Ok(v) => (
+                v.get("isError").and_then(Value::as_bool).unwrap_or(false),
+                v,
+            ),
+            Err(v) => (true, v),
+        };
+        let bytes = serde_json::to_string(payload).map(|s| s.len()).unwrap_or(0);
+
+        let obj = data.as_object_mut().unwrap();
+        let entry = obj
+            .entry(tool.to_string())
+            .or_insert_with(|| json!({"calls": 0, "fail": 0, "bytes": 0, "max_bytes": 0}));
+        if !entry.is_object() {
+            *entry = json!({"calls": 0, "fail": 0, "bytes": 0, "max_bytes": 0});
+        }
+        let e = entry.as_object_mut().unwrap();
+        let bump = |e: &mut serde_json::Map<String, Value>, k: &str, by: u64| {
+            let cur = e.get(k).and_then(Value::as_u64).unwrap_or(0);
+            e.insert(k.to_string(), json!(cur + by));
+        };
+        bump(e, "calls", 1);
+        if failed {
+            bump(e, "fail", 1);
+        }
+        bump(e, "bytes", bytes as u64);
+        let prev_max = e.get("max_bytes").and_then(Value::as_u64).unwrap_or(0);
+        if (bytes as u64) > prev_max {
+            e.insert("max_bytes".to_string(), json!(bytes));
+        }
+
+        if let Ok(text) = serde_json::to_string_pretty(&data) {
+            let _ = std::fs::write(&path, text);
+        }
+    }
+
     use crate::core::{EditOperation, GnawTreeWriter, LabelManager};
     use crate::parser::TreeNode;
     use anyhow::Result;
@@ -552,6 +625,9 @@ pub mod mcp_server {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                // Captured BEFORE dispatch: `state` is moved into the handler below,
+                // and the telemetry needs only the root path.
+                let telemetry_root = state.project_root.clone();
 
                 // Unknown arguments must not be silently dropped (owner
                 // directive 2026-11-27; Motor2 Fynd 1 called get_skeleton with
@@ -1225,10 +1301,22 @@ pub mod mcp_server {
                 // mark the answer `paged`/incomplete), then the size clamp last
                 // so the delivered frame is guaranteed to fit.
                 let offset = arguments.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
+                // TOOL-LEVEL TELEMETRY (owner directive 2026-11-27 point 6).
+                //
+                // WHY HERE: this is the ONE point every tool answer passes through,
+                // so it measures the whole surface without touching 50 handlers.
+                // What it records is deliberately narrow — which tools are called,
+                // how often they FAIL, and how large their answers are — because
+                // that is what answers the owner's question ("where do the agents
+                // get stuck, need extra calls, or read too much data") without
+                // inventing a metrics system. Bytes are a PROXY for tokens and are
+                // named as one; nothing here claims to measure token cost.
+                record_tool_call(&telemetry_root, name, tool_outcome.as_ref());
+                let outcome = tool_outcome;
                 Ok(clamp_response(
                     name,
                     paginate_payload(
-                        annotate_build_staleness(tool_outcome?, &crate::version::current()),
+                        annotate_build_staleness(outcome?, &crate::version::current()),
                         offset,
                     ),
                 ))

@@ -36,3 +36,4 @@ GnawData/
 # CommandCode (OpenCode-alternativ)
 .commandcode/
 .gnawtreewriter_search_log.jsonl
+.gnawtreewriter_tool_usage.json
