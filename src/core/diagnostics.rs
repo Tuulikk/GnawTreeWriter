@@ -562,6 +562,86 @@ impl DoctorReport {
         }
     }
 
+    /// AVBROTTSSÄKERHET (operatören 2026-11-27): rollback vid hanterat fel är
+    /// INTE samma sak som säkerhet vid avbrott mitt i en operation.
+    ///
+    /// Journalen loggar EFTER en lyckad operation. Ett SIGKILL mitt emellan
+    /// (t.ex. under `move`, mellan delete och insert) lämnar därför INGEN
+    /// post — men filen är ändrad. Rollback-koden i move kan inte köras när
+    /// processen är död; den skyddar bara hanterade fel.
+    ///
+    /// Denna check hittar det tillståndet: en fil vars innehåll inte matchar
+    /// senaste journalpostens `after_hash` OCH som saknar en motsvarande
+    /// post för sin nuvarande hash. Det betyder "någon skrev utan att
+    /// journalföra" — antingen en avbruten operation eller en utomstående
+    /// ändring. Båda förtjänar uppmärksamhet, ingen av dem får antas vara OK.
+    ///
+    /// Read-only: rapporterar, skriver aldrig.
+    pub fn check_interrupted_operations(&mut self, project_root: &std::path::Path) {
+        use crate::core::transaction_log::TransactionLog;
+        let Ok(tlog) = TransactionLog::load(project_root) else {
+            // Kan inte ladda journalen — redan rapporterat av
+            // check_transaction_log; säg inget dubbelt här.
+            return;
+        };
+        let Ok(history) = tlog.get_full_history() else {
+            return;
+        };
+        // Senaste AFTER-hash per fil ur journalen.
+        let mut last_after: std::collections::HashMap<std::path::PathBuf, String> =
+            std::collections::HashMap::new();
+        for tx in &history {
+            if let Some(after) = &tx.after_hash {
+                last_after.insert(tx.file_path.clone(), after.clone());
+            }
+        }
+        let mut interrupted: Vec<String> = Vec::new();
+        for (path, expected_after) in &last_after {
+            if !path.exists() {
+                continue; // raderad fil är inte en avbruten operation
+            }
+            let Ok(content) = std::fs::read_to_string(path) else {
+                continue;
+            };
+            // Hitta den post som gav expected_after, för att hasha med RÄTT
+            // scheme (legacy siphash vs md5 — att jämföra över schemes är
+            // den falska-vägran-klass journalen själv varnar om).
+            let Some(tx) = history
+                .iter()
+                .rev()
+                .find(|t| t.after_hash.as_deref() == Some(expected_after.as_str()))
+            else {
+                continue;
+            };
+            match tx.content_hash_matching(&content) {
+                Ok(actual) if &actual == expected_after => {}
+                Ok(_) => interrupted.push(format!(
+                    "{}: innehållet matchar inte senaste journalpost — möjlig avbruten operation",
+                    path.display()
+                )),
+                Err(_) => {}
+            }
+        }
+        if interrupted.is_empty() {
+            self.pass(
+                "interrupted_operations",
+                "none",
+                "Inga avbrutna operationer hittade (journal och filer stämmer)",
+            );
+        } else {
+            self.fail(
+                "interrupted_operations",
+                "hash_mismatch",
+                &format!(
+                    "{} fil(er) avviker från journalen utan post — möjligen avbruten \
+                     operation (rollback kunde inte köras). Granska: {}",
+                    interrupted.len(),
+                    interrupted.join("; ")
+                ),
+            );
+        }
+    }
+
     /// T5 (issue log 2026-10-23): the semantic channels degrade silently
     /// away without the bge-base model files; one doctor run should
     /// reveal that state instead of a sense call discovering it. Mirrors
@@ -1095,6 +1175,9 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
 
     report.check_backups(project_root);
     report.check_transaction_log(project_root);
+    // Avbrottssäkerhet (operatören 2026-11-27): en avbruten operation kan
+    // inte rullas tillbaka (processen är död) — men den ska SYNAS.
+    report.check_interrupted_operations(project_root);
     report.check_knowledge_graph(project_root);
     report.check_code_index_store(project_root);
 
