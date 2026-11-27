@@ -1111,7 +1111,8 @@ pub mod mcp_server {
                         let fp = validate_arg("file_path")?;
                         let query = validate_arg("query")?;
                         let content = validate_arg("content")?;
-                        Ok(handle_semantic_edit(state, fp, query, content).await)
+                        let scope = arguments.get("scope").and_then(Value::as_str);
+                        Ok(handle_semantic_edit_scoped(state, fp, query, content, scope).await)
                     }
                     "batch" => {
                         let file = validate_arg("file")?;
@@ -1876,7 +1877,8 @@ pub mod mcp_server {
                     "properties": {
                         "file_path": { "type": "string" },
                         "query": { "type": "string", "description": "Semantic description of what to edit (e.g. 'the backup initialization')" },
-                        "content": { "type": "string", "description": "The new code content" }
+                        "content": { "type": "string", "description": "The new code content" },
+                        "scope": { "type": "string", "description": "Optional node path (or declaration name) to SEARCH WITHIN — restricts matching to that subtree. USE THIS in any file with several similar functions: without it the best cosines across the whole file compete, and the top hit can be a different function that reads similarly. A scope that does not resolve is an ERROR, never a silent whole-file search." }
                     },
                     "required": ["file_path", "query", "content"]
                 }
@@ -5775,25 +5777,97 @@ or list_nodes for a flat index of this file.",
         }
     }
 
-    async fn handle_semantic_edit(
+    /// `semantic_edit` with an optional SCOPE (Motor2 Fynd 5).
+    ///
+    /// WHY (owner directive 2026-11-27 point 2): without a scope, every node in the
+    /// file competes on cosine, so in a file with several similar functions the top
+    /// hit can be a DIFFERENT function that reads alike — and the edit lands there
+    /// with a confident-looking report. `scope` restricts the candidate set to one
+    /// subtree (a node path, or a declaration name resolved through
+    /// `core::address`), which is the parameter the caller actually has.
+    ///
+    /// A scope that does not resolve is an ERROR. Falling back to the whole file
+    /// would be the same failure the scope exists to prevent, only quieter.
+    async fn handle_semantic_edit_scoped(
         state: Arc<AppState>,
         file_path: &str,
         query: &str,
         content: &str,
+        scope: Option<&str>,
     ) -> Value {
         #[cfg(feature = "ai")]
         {
-            use crate::llm::{GnawSenseBroker, SenseResponse};
-            let broker = match GnawSenseBroker::new(&state.project_root) {
+            // Resolve the scope FIRST, so an invalid scope costs no model work and
+            // cannot be mistaken for "no candidates matched".
+            let scope_prefix = match scope {
+                None => None,
+                Some(s) => {
+                    let w = match GnawTreeWriter::new(file_path) {
+                        Ok(w) => w,
+                        Err(e) => {
+                            return tool_error_code(
+                                format!("IO error reading {}: {e}", file_path),
+                                "E_FILE_NOT_FOUND",
+                            )
+                        }
+                    };
+                    let resolved = crate::core::address::named(w.analyze(), "", s)
+                        .map(|a| a.node.path.clone())
+                        .or_else(|| w.describe_node(s).map(|(path, _, _)| path));
+                    match resolved {
+                        Some(p) => Some(p),
+                        None => {
+                            return tool_error_code(
+                                format!(
+                                    "scope {s:?} does not resolve in {file_path} — use a node \
+                                     path from list_nodes/locate, or a declaration name that \
+                                     exists. Refusing to search the whole file instead: that \
+                                     is the ambiguity a scope removes."
+                                ),
+                                "E_SCOPE_NOT_FOUND",
+                            )
+                        }
+                    }
+                }
+            };
+
+            use crate::llm::SenseResponse;
+            let broker = match state.sense_broker_for(&state.project_root).await {
                 Ok(b) => b,
                 Err(e) => return tool_error_code(format!("Semantic model init failed: {} — run `gnawtreewriter ai setup` to fetch models (ai status shows what is installed), then retry", e), "E_MODEL_UNAVAILABLE"),
             };
 
             match broker.sense(query, Some(file_path)).await {
                 Ok(SenseResponse::Zoom { nodes, .. }) if !nodes.is_empty() => {
-                    let best_node = &nodes[0];
+                    // Apply the scope BEFORE picking the best node: filtering the
+                    // result afterwards would still have chosen the wrong winner.
+                    // Filter by REFERENCE — `NodeMatch` is not Clone, and copying it
+                    // just to pick one would be wasted work.
+                    let scoped: Vec<&crate::llm::NodeMatch> = match &scope_prefix {
+                        None => nodes.iter().collect(),
+                        Some(prefix) => nodes
+                            .iter()
+                            .filter(|n| {
+                                n.path == *prefix
+                                    || n.path.starts_with(&format!("{prefix}."))
+                            })
+                            .collect(),
+                    };
+                    if scoped.is_empty() {
+                        return tool_error_code(
+                            format!(
+                                "No node INSIDE scope {prefix:?} scored for {query:?} — {} \
+                                 candidate(s) matched elsewhere in the file but none within \
+                                 the scope. Widen the scope, rephrase, or drop it.",
+                                nodes.len(),
+                                prefix = scope_prefix.as_deref().unwrap_or("?")
+                            ),
+                            "E_SEMANTIC_NO_MATCH_IN_SCOPE",
+                        );
+                    }
+                    let best_node = scoped[0];
                     let confidence = best_node.score;
-                    let candidates: Vec<Value> = nodes
+                    let candidates: Vec<Value> = scoped
                         .iter()
                         .take(5)
                         .map(|n| json!({"path": n.path, "score": n.score, "preview": n.preview}))
@@ -5826,8 +5900,7 @@ or list_nodes for a flat index of this file.",
                             false,
                             None,
                             None,
-                        );
-                    if let Some(obj) = result.as_object_mut() {
+                        );                    if let Some(obj) = result.as_object_mut() {
                         obj.insert(
                             "semantic_match".to_string(),
                             json!({
