@@ -2342,6 +2342,25 @@ impl GnawTreeWriter {
             } else {
                 node.end_line
             };
+            // TRAILING BLANK LINES ARE SEPARATORS, NOT CONTENT (measured 2026-11-27).
+            //
+            // A Markdown section's span swallows the blank line that separates it
+            // from the next section, so replacing the section BODY silently REMOVED
+            // the separator and glued the next heading on:
+            //     Alpha body REWRITTEN.
+            //     ## Beta                      <- was separated by a blank line
+            // The result is still valid Markdown, which is exactly why no gate saw it,
+            // and it is precisely the owner's rule: a structural operation must not
+            // change unrelated parts just because the result is still syntactically
+            // valid. A trailing blank line belongs to the BOUNDARY, so it stays after
+            // the node instead of being consumed by it.
+            let mut after_from = after_from;
+            while after_from > region_start && after_from > 0 {
+                match lines.get(after_from - 1) {
+                    Some(l) if l.trim().is_empty() => after_from -= 1,
+                    _ => break,
+                }
+            }
             for line in lines.iter().skip(after_from) {
                 new_lines.push(line.to_string());
             }
@@ -3628,20 +3647,35 @@ mod tests {
         );
     }
 
-    /// A multi-line node that ENDS AT THE NEXT LINE START must not swallow it.
+    /// A Markdown section swallows the blank line that separates it from the next
+    /// section, so replacing the section BODY must not delete the separator.
     ///
-    /// Measured 2026-11-27 while USING GTW: a doc-comment block has the span
-    /// `L1-2, C1-1` — it ends where line 2 BEGINS. The splice treated line 2 as a
-    /// suffix, so replacing node 0 in
-    ///
-    ///     /// Doc line one.
-    ///     /// Doc line two.
-    ///     pub fn real() -> u8 {
-    ///
-    /// produced `fn x() {}pub fn real() -> u8 {` — the second doc line and the
-    /// function opening were LOST, and the result was still valid Rust, so no
-    /// syntax gate could see it. Structurally valid, semantically destroyed:
-    /// exactly the class the owner named.
+    /// Measured 2026-11-27 on a LEARNINGS-shaped document: the blank line between
+    /// the rewritten body and `## Beta` disappeared. Still valid Markdown, which is
+    /// why no gate saw it. Owner rule: a structural operation must not change
+    /// unrelated parts just because the result stays syntactically valid.
+    #[test]
+    fn a_section_edit_keeps_the_blank_line_that_separates_sections() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("L.md");
+        std::fs::write(
+            &path,
+            "# Title\n\n## Alpha\n\nAlpha body.\n\n## Beta\n\nBeta body.\n",
+        )
+        .expect("write");
+        let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+        // edit_node_at_path COMPUTES the new source; it does not write.
+        let after = w
+            .edit_node_at_path("0.1", "## Alpha\n\nAlpha body REWRITTEN.")
+            .expect("section edit must work");
+        assert!(
+            after.contains("Alpha body REWRITTEN.\n\n## Beta"),
+            "the blank separator before the next section must survive: {after:?}"
+        );
+        assert!(after.contains("## Beta"), "the next section must survive");
+        assert!(after.starts_with("# Title"), "the title must survive");
+    }
+
     #[test]
     fn a_span_ending_at_the_next_line_start_does_not_swallow_it() {
         let dir = tempfile::tempdir().expect("tempdir");
