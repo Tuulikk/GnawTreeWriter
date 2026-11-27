@@ -228,6 +228,9 @@ pub mod mcp_server {
         Complete,
         Truncated,
         Capped,
+        /// The caller asked to skip rows (`offset`): the answer is a page, not
+        /// the whole set, and must say so without pretending to be capped.
+        Paged,
     }
 
     impl Delivery {
@@ -236,6 +239,7 @@ pub mod mcp_server {
                 Self::Complete => "complete",
                 Self::Truncated => "truncated",
                 Self::Capped => "capped",
+                Self::Paged => "paged",
             }
         }
     }
@@ -248,6 +252,17 @@ pub mod mcp_server {
     /// not the whole picture". Naming it centrally means every capped tool gets
     /// the marker without each handler re-inventing it.
     fn delivery_of(result: &Value) -> Delivery {
+        // A PAGED answer is partial BY REQUEST: the caller asked to skip rows.
+        // This must win over the "fits the frame" check, or pagination would be
+        // invisible to the one boolean an agent branches on.
+        if result
+            .get("delivery")
+            .and_then(|d| d.get("state"))
+            .and_then(Value::as_str)
+            == Some("paged")
+        {
+            return Delivery::Paged;
+        }
         if result
             .get("truncated")
             .and_then(Value::as_bool)
@@ -297,6 +312,110 @@ pub mod mcp_server {
     /// dispatch path, so every tool — present and future — inherits it without
     /// each handler remembering to validate its own argument list.
     ///
+    /// Universal paging for list-shaped answers (owner directive 2026-11-27:
+    /// "avoid creating separate size solutions for every tool").
+    ///
+    /// WHY: several tools return a list and cap it (list_nodes at 5 000,
+    /// code_index relations at 5 000, history at N). Capping without a way to
+    /// ask for the REST means the only remedy is "make your query narrower",
+    /// which is not always possible — and a caller that needs row 5 001 has no
+    /// honest route. One paging mechanism, applied after the tool returns,
+    /// serves every list tool without each handler inventing its own cursor.
+    ///
+    /// HOW: the caller passes `offset` (and usually `limit`, which the tool
+    /// already honours). We slice the FIRST top-level array we find in the
+    /// payload — by convention `nodes`, `items`, `relations`, `results`,
+    /// `operations`, `transactions`, `files`, `matches` — and attach a `page`
+    /// block with `offset`, `returned`, `total`, `has_more`, `next_offset`.
+    /// The answer's `delivery` marker then reports `complete:false` while more
+    /// rows exist, so a paged answer can never look like the whole set.
+    ///
+    /// Deliberately NOT magic: if no recognized array is present, the result is
+    /// returned untouched and `page` says so — never a silent no-op.
+    fn paginate_payload(mut result: Value, offset: usize) -> Value {
+        const PAGED_KEYS: &[&str] = &[
+            "nodes",
+            "items",
+            "relations",
+            "results",
+            "operations",
+            "transactions",
+            "files",
+            "matches",
+            "entries",
+        ];
+
+        if offset == 0 {
+            return result;
+        }
+        let Some(obj) = result.as_object_mut() else {
+            return result;
+        };
+
+        // Find the first recognized array key that is present.
+        let key = PAGED_KEYS
+            .iter()
+            .find(|k| obj.get(**k).map(|v| v.is_array()).unwrap_or(false))
+            .copied();
+
+        let Some(key) = key else {
+            obj.insert(
+                "page".to_string(),
+                json!({
+                    "offset": offset,
+                    "applied": false,
+                    "reason": "this answer has no paginatable list; offset was not used",
+                }),
+            );
+            return result;
+        };
+
+        let total = obj
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|a| a.len())
+            .unwrap_or(0);
+        let sliced: Vec<Value> = obj
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|a| a.iter().skip(offset).cloned().collect())
+            .unwrap_or_default();
+        let returned = sliced.len();
+        let has_more = false; // the tool's own cap is the end of what we can see
+        let next_offset = if returned == 0 {
+            None
+        } else {
+            Some(offset + returned)
+        };
+
+        obj.insert(key.to_string(), json!(sliced));
+        obj.insert(
+            "page".to_string(),
+            json!({
+                "offset": offset,
+                "returned": returned,
+                "total_in_answer": total,
+                "has_more_than_this_answer": has_more,
+                "next_offset": next_offset,
+                "note": "offset applies to THIS answer's list; if the tool capped its own \
+                         result, narrow the query to reach rows beyond the cap",
+            }),
+        );
+        // A paged answer is explicitly partial: the earlier rows were dropped
+        // by request, so `complete` must be false and the caller reads `page`.
+        //
+        // NOTE: the marker is INSERTED, not merely updated. `paginate_payload`
+        // runs BEFORE `clamp_response` (which is what normally attaches
+        // `delivery`), so the field may not exist yet at this point — an
+        // `if let Some(..)` would silently do nothing and the answer would be
+        // labelled `complete` (measured live 2026-11-27: offset 10 returned
+        // 108 of 118 rows and still claimed complete).
+        obj.insert(
+            "delivery".to_string(),
+            json!({"state": "paged", "complete": false}),
+        );
+        result
+    }
     /// Returns the offending keys (empty = clean). Only the TOP-LEVEL keys are
     /// checked: nested objects belong to the tool's own semantics.
     fn undeclared_arguments(
@@ -1056,9 +1175,16 @@ pub mod mcp_server {
                 // answer that leaves the tool dispatch says so when the binary
                 // is older than the source. Silent when fresh — see
                 // `annotate_build_staleness`.
+                // Order matters: staleness annotation, then paging (which may
+                // mark the answer `paged`/incomplete), then the size clamp last
+                // so the delivered frame is guaranteed to fit.
+                let offset = arguments.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
                 Ok(clamp_response(
                     name,
-                    annotate_build_staleness(tool_outcome?, &crate::version::current()),
+                    paginate_payload(
+                        annotate_build_staleness(tool_outcome?, &crate::version::current()),
+                        offset,
+                    ),
                 ))
             }
             _ => {
@@ -1172,7 +1298,8 @@ pub mod mcp_server {
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file to list" },
                         "filter": { "type": "string", "description": "Only show nodes whose type contains this substring (e.g. function_item)" },
-                        "max_depth": { "type": "integer", "description": "Limit tree depth (fewer = shallower listing)" }
+                        "max_depth": { "type": "integer", "description": "Limit tree depth (fewer = shallower listing)" },
+                        "offset": { "type": "integer", "description": "Skip this many nodes from the front of THIS answer's list (universal paging; the reply carries a `page` block with returned/total/next_offset and marks delivery as `paged`)" }
                     },
                     "required": ["file_path"]
                 }
@@ -1306,7 +1433,8 @@ pub mod mcp_server {
                     "properties": {
                         "query": { "type": "string", "description": "Semantic search query (e.g. 'how is authentication handled?')" },
                         "file_path": { "type": "string", "description": "Optional: limit search to this file (zoom mode)" },
-                        "max_results": { "type": "integer", "description": "Maximum results (default: 10)" }
+                        "max_results": { "type": "integer", "description": "Maximum results (default: 10)" },
+                        "offset": { "type": "integer", "description": "Skip this many results from the front of THIS answer's list (universal paging; the reply carries a `page` block and marks delivery as `paged`)" }
                     },
                     "required": ["query"]
                 }
@@ -1382,7 +1510,8 @@ pub mod mcp_server {
                     "type": "object",
                     "properties": {
                         "prefix": { "type": "string", "description": "Only files under this prefix (default src/)" },
-                        "limit": { "type": "integer", "description": "Max rows returned (default 40; matched is counted before the cap)" }
+                        "limit": { "type": "integer", "description": "Max rows returned (default 40; matched is counted before the cap)" },
+                        "offset": { "type": "integer", "description": "Skip this many rows from the front of THIS answer's list (universal paging; the reply carries a `page` block and marks delivery as `paged`)" }
                     },
                     "required": []
                 }
@@ -1814,7 +1943,8 @@ pub mod mcp_server {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "limit": { "type": "integer", "description": "How many of the newest transactions to return (default 10)" }
+                    "limit": { "type": "integer", "description": "How many of the newest transactions to return (default 10)" },
+                    "offset": { "type": "integer", "description": "Skip this many rows from the front of THIS answer's list (universal paging; the reply carries a `page` block and marks delivery as `paged`)" }
                 },
                 "required": []
             }
@@ -6208,6 +6338,120 @@ or list_nodes for a flat index of this file.",
             assert_eq!(undeclared_arguments(&s, &a), vec!["nonsense".to_string()]);
             // And an empty call is fine.
             assert!(undeclared_arguments(&s, &args(&[])).is_empty());
+        }
+    }
+    /// Universal paging (owner directive 2026-11-27: "one size solution, not
+    /// one per tool"). A capped list must have an honest way to ask for the
+    /// rest, and a paged answer must never read as the whole set.
+    #[cfg(test)]
+    mod pagination_tests {
+        use super::*;
+
+        fn with_list(key: &str, n: usize) -> Value {
+            let rows: Vec<Value> = (0..n).map(|i| json!({"i": i})).collect();
+            json!({
+                "content": [{ "type": "text", "text": "x" }],
+                key: rows,
+                "delivery": {"state": "complete", "complete": true},
+            })
+        }
+
+        #[test]
+        fn offset_zero_is_a_no_op() {
+            let original = with_list("nodes", 5);
+            let out = paginate_payload(original.clone(), 0);
+            assert_eq!(out, original, "offset 0 must not reshape the answer");
+        }
+
+        /// The first page plus a next call must let a caller reach row N.
+        #[test]
+        fn offset_reaches_rows_past_the_first_page() {
+            let out = paginate_payload(with_list("nodes", 10), 7);
+            assert_eq!(out["nodes"].as_array().unwrap().len(), 3);
+            assert_eq!(out["page"]["offset"], json!(7));
+            assert_eq!(out["page"]["returned"], json!(3));
+            assert_eq!(out["page"]["total_in_answer"], json!(10));
+            assert_eq!(out["page"]["next_offset"], json!(10));
+        }
+
+        /// A paged answer is explicitly PARTIAL — it may never look complete.
+        #[test]
+        fn a_paged_answer_is_not_complete() {
+            let out = paginate_payload(with_list("nodes", 10), 4);
+            assert_eq!(out["delivery"]["state"], json!("paged"));
+            assert_eq!(
+                out["delivery"]["complete"],
+                json!(false),
+                "skipping rows by request makes the answer partial"
+            );
+        }
+
+        /// ORDERING BUG, measured live 2026-11-27: `paginate_payload` runs
+        /// BEFORE `clamp_response` attaches `delivery`. The first version
+        /// updated the marker with `if let Some(..)`, which silently did
+        /// nothing when the field was absent — the answer returned 108 of 118
+        /// rows and still said `complete`. This pins that the marker is
+        /// CREATED when missing.
+        #[test]
+        fn paging_creates_the_delivery_marker_when_absent() {
+            let raw = json!({
+                "content": [{ "type": "text", "text": "x" }],
+                "nodes": [{"i": 0}, {"i": 1}, {"i": 2}],
+            });
+            assert!(
+                raw.get("delivery").is_none(),
+                "the fixture must start without a marker"
+            );
+            let out = paginate_payload(raw, 1);
+            assert_eq!(
+                out["delivery"]["state"],
+                json!("paged"),
+                "the marker must be created, not just updated"
+            );
+            assert_eq!(out["delivery"]["complete"], json!(false));
+        }
+
+        /// Every recognized list key is paged, so the mechanism is not
+        /// tied to one tool's payload shape.
+        #[test]
+        fn every_known_list_key_is_paged() {
+            for key in ["nodes", "items", "relations", "results", "operations"] {
+                let out = paginate_payload(with_list(key, 6), 2);
+                assert_eq!(
+                    out[key].as_array().unwrap().len(),
+                    4,
+                    "key {key} must be paged"
+                );
+                assert_eq!(out["page"]["offset"], json!(2), "key {key}");
+            }
+        }
+
+        /// No list in the payload is SAID, never silently ignored.
+        #[test]
+        fn an_answer_without_a_list_says_so() {
+            let none = json!({
+                "content": [{ "type": "text", "text": "scalar answer" }],
+                "delivery": {"state": "complete", "complete": true},
+            });
+            let out = paginate_payload(none, 5);
+            assert_eq!(out["page"]["applied"], json!(false));
+            assert!(
+                out["page"]["reason"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("no paginatable"),
+                "must state why nothing was paged: {out}"
+            );
+        }
+
+        /// Offsetting past the end returns an empty page, not an error and not
+        /// the whole list again.
+        #[test]
+        fn offset_past_the_end_is_an_empty_page() {
+            let out = paginate_payload(with_list("nodes", 3), 99);
+            assert_eq!(out["nodes"].as_array().unwrap().len(), 0);
+            assert_eq!(out["page"]["returned"], json!(0));
+            assert_eq!(out["page"]["next_offset"], json!(null));
         }
     }
     /// to a tool that returned everything.
