@@ -7526,17 +7526,34 @@ fn list_nodes(
         return;
     }
 
-    if offset > 0 || total_count > limit {
+    // TRUNCATION MUST BE UNMISSABLE (measured 2026-11-27).
+    //
+    // GnawRelay reported that a document with 60+ sections listed as a handful.
+    // Not a parser bug: `limit` defaults to 100 rows, and a Markdown document
+    // expands to ~7 rows per section, so 65 sections became 455 rows and 100 were
+    // shown. The header SAID so but printed above the list and scrolled away, which
+    // reads as "that is all". A partial listing must never look whole.
+    let truncated = total_count > offset + target_nodes.len();
+    if offset > 0 || truncated {
         println!(
-            "--- Showing {} nodes (offset {}, total {}) ---",
+            "\u{26a0} PARTIAL LISTING: showing {} of {} nodes (offset {}). Raise --limit, or page with --offset {}",
             target_nodes.len(),
+            total_count,
             offset,
-            total_count
+            offset + target_nodes.len()
         );
     }
 
     for (path, node_type, name) in &target_nodes {
         println!("  {} [{}] {}", path, node_type, name);
+    }
+
+    if truncated {
+        println!(
+            "\n\u{26a0} {} more node(s) exist. This listing is PARTIAL (next offset {}).",
+            total_count - offset - target_nodes.len(),
+            offset + target_nodes.len()
+        );
     }
 
     if let Some((path, _, name)) = target_nodes.first() {
