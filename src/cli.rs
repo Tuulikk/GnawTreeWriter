@@ -2288,7 +2288,13 @@ impl Cli {
             return Ok(());
         }
 
-        let results = undo_manager.undo(steps)?;
+        // GROUPED undo (owner directive 2026-11-27): a batch logs one
+        // transaction per file under a shared `auto:batch-` change_id, and a
+        // plain per-transaction undo reverted only the LAST file of a 3-file
+        // batch (measured live). A batch is one logical change, so `--steps 1`
+        // must revert all of it; ordinary single edits are unaffected because
+        // only generated batch groups collapse.
+        let results = undo_manager.undo_grouped(steps)?;
 
         if results.is_empty() {
             println!("Nothing to undo");
@@ -2321,7 +2327,10 @@ Undo/Redo state: {} undo, {} redo available",
         let project_root = find_project_root(&current_dir);
         let mut undo_manager = UndoRedoManager::new(&project_root)?;
 
-        let results = undo_manager.redo(steps)?;
+        // Symmetric with undo_grouped: a batch restored per-file must come back
+        // as one step, or undo/redo is not usable as a pair (owner directive
+        // 2026-11-27).
+        let results = undo_manager.redo_grouped(steps)?;
 
         if results.is_empty() {
             println!("Nothing to redo");

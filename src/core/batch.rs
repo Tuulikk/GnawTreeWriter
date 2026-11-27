@@ -662,6 +662,7 @@ fn format_diff(before: &str, after: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::UndoRedoManager;
     use tempfile::tempdir;
 
     #[test]
@@ -1020,6 +1021,104 @@ mod tests {
         Ok(())
     }
 
+    /// Batch undo must be ONE step for a multi-file batch (owner directive
+    /// 2026-11-27). Measured live before the fix: a 3-file batch, then
+    /// `undo --steps 1`, restored only the LAST file — `a.rs` and `b.rs` kept
+    /// their edits. A batch is one logical change, so its undo must revert all
+    /// of it.
+    #[test]
+    fn a_multi_file_batch_undo_is_one_step() -> Result<()> {
+        let tmp = tempdir()?;
+        let root = tmp.path().to_path_buf();
+        std::fs::create_dir_all(root.join(".git"))?;
+
+        let files = ["a.txt", "b.txt", "c.txt"];
+        for f in files {
+            fs::write(root.join(f), format!("original {f}\n"))?;
+        }
+
+        let txns = |f: &str, after: &str| BatchOp::ReplaceText {
+            file: root.join(f).to_string_lossy().to_string(),
+            old_string: "original".into(),
+            new_string: after.into(),
+            expected_matches: Some(1),
+        };
+
+        let batch = Batch {
+            description: Some("3-file batch".into()),
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![
+                txns("a.txt", "CHANGED"),
+                txns("b.txt", "CHANGED"),
+                txns("c.txt", "CHANGED"),
+            ],
+        };
+        batch.apply()?;
+        for f in files {
+            assert!(
+                fs::read_to_string(root.join(f))?.contains("CHANGED"),
+                "{f} should have been changed by the batch"
+            );
+        }
+
+        // Now the point of the test: ONE undo step must revert ALL THREE.
+        let mut mgr = UndoRedoManager::new(&root)?;
+        let undone = mgr.undo_grouped(1)?;
+        assert_eq!(
+            undone.len(),
+            3,
+            "one undo step must revert every file in the batch, got {} result(s)",
+            undone.len()
+        );
+        for f in files {
+            assert!(
+                fs::read_to_string(root.join(f))?.contains("original"),
+                "{f} was NOT restored by the grouped undo — a partial batch undo \
+                     leaves a half-applied change, which is the failure this groups"
+            );
+        }
+
+        // And redo must be symmetric: one step brings all three back.
+        let redone = mgr.redo_grouped(1)?;
+        assert_eq!(redone.len(), 3, "redo must be symmetric with undo");
+        for f in files {
+            assert!(fs::read_to_string(root.join(f))?.contains("CHANGED"));
+        }
+        Ok(())
+    }
+
+    /// An ordinary single edit must still be ONE undo step — grouping must not
+    /// swallow unrelated history.
+    #[test]
+    fn ordinary_single_edits_are_not_grouped() -> Result<()> {
+        let tmp = tempdir()?;
+        let root = tmp.path().to_path_buf();
+        std::fs::create_dir_all(root.join(".git"))?;
+        let f = root.join("one.txt");
+        fs::write(&f, "alpha\n")?;
+
+        let batch = Batch {
+            description: Some("single".into()),
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![BatchOp::ReplaceText {
+                file: f.to_string_lossy().to_string(),
+                old_string: "alpha".into(),
+                new_string: "beta".into(),
+                expected_matches: Some(1),
+            }],
+        };
+        batch.apply()?;
+
+        let mut mgr = UndoRedoManager::new(&root)?;
+        let undone = mgr.undo_grouped(1)?;
+        assert_eq!(undone.len(), 1, "a one-file batch is still one step");
+        assert!(fs::read_to_string(&f)?.contains("alpha"));
+        Ok(())
+    }
     /// A missing anchor is a refusal, not a silent no-op.
     #[test]
     fn replace_text_missing_anchor_is_refused() -> Result<()> {

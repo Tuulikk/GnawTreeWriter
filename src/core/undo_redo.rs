@@ -73,6 +73,146 @@ impl UndoRedoManager {
 
     /// Undo the last N operations
     /// Transaction ids `undo(steps)` WOULD revert, newest first —
+    /// Undo the last N operations, treating one `change_id` group as ONE step.
+    ///
+    /// Redo the last N operations, treating one `change_id` group as ONE step.
+    ///
+    /// The mirror of `undo_grouped`: after a batch undo pushed its per-file
+    /// transactions onto the redo stack, a plain `redo --steps 1` would restore
+    /// only one file. A batch is one logical change, so redo must be symmetric
+    /// with undo or the pair is not usable.
+    pub fn redo_grouped(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>> {
+        let mut results = Vec::new();
+        let mut groups_done = 0usize;
+
+        while groups_done < steps {
+            let Some(top) = self.redo_stack.last().cloned() else {
+                break;
+            };
+            let group = match self.transaction_log.find_transaction(&top)? {
+                Some(tx) => tx
+                    .metadata
+                    .get("change_id")
+                    .filter(|id| id.starts_with("auto:batch-"))
+                    .cloned(),
+                None => None,
+            };
+            let Some(group) = group else {
+                match self.redo(1)? {
+                    mut r if !r.is_empty() => {
+                        results.append(&mut r);
+                        groups_done += 1;
+                    }
+                    _ => break,
+                }
+                continue;
+            };
+
+            let mut group_results = Vec::new();
+            for _ in 0..10_000 {
+                let Some(next) = self.redo_stack.last().cloned() else {
+                    break;
+                };
+                let belongs = self
+                    .transaction_log
+                    .find_transaction(&next)?
+                    .map(|tx| {
+                        tx.metadata.get("change_id").map(|s| s.as_str()) == Some(group.as_str())
+                    })
+                    .unwrap_or(false);
+                if !belongs {
+                    break;
+                }
+                self.redo_stack.pop();
+                let result = self.redo_single_transaction(&next)?;
+                if result.success {
+                    self.record_reaction(OperationType::Redo, "restored_txn", &next, &result)?;
+                }
+                self.undo_stack.push(next);
+                group_results.push(result);
+            }
+            if group_results.is_empty() {
+                break;
+            }
+            results.append(&mut group_results);
+            groups_done += 1;
+        }
+        Ok(results)
+    }
+    /// WHY (owner directive 2026-11-27: batch must support "undo/redo och
+    /// återställning vid delvis misslyckad operation"): a batch logs ONE
+    /// transaction PER FILE, each carrying the same `auto:` change_id. A plain
+    /// `undo --steps 1` therefore reverted only the LAST file of a 3-file batch
+    /// — measured live: `a.rs` and `b.rs` kept their edits while `c.rs` was
+    /// restored. A batch is one logical change, so its undo must be one step.
+    ///
+    /// The grouping key is the `change_id` already recorded for provenance; this
+    /// adds no new bookkeeping, it makes `undo` respect what the batch already
+    /// declared about itself.
+    pub fn undo_grouped(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>> {
+        let mut results = Vec::new();
+        let mut groups_done = 0usize;
+
+        while groups_done < steps {
+            let Some(top) = self.undo_stack.last().cloned() else {
+                break;
+            };
+            // Which change_id does the top transaction belong to? Only a
+            // GENERATED batch id groups; a caller's own change_id across many
+            // separate commands must not be collapsed into one undo.
+            let group = match self.transaction_log.find_transaction(&top)? {
+                Some(tx) => tx
+                    .metadata
+                    .get("change_id")
+                    .filter(|id| id.starts_with("auto:batch-"))
+                    .cloned(),
+                None => None,
+            };
+            let Some(group) = group else {
+                // Not a batch: undo exactly one transaction, as before.
+                match self.undo(1)? {
+                    mut r if !r.is_empty() => {
+                        results.append(&mut r);
+                        groups_done += 1;
+                    }
+                    _ => break,
+                }
+                continue;
+            };
+
+            // Collect every transaction in this batch group, newest first, and
+            // revert them together. Bounded so a runaway group cannot loop.
+            let mut group_results = Vec::new();
+            for _ in 0..10_000 {
+                let Some(next) = self.undo_stack.last().cloned() else {
+                    break;
+                };
+                let belongs = self
+                    .transaction_log
+                    .find_transaction(&next)?
+                    .map(|tx| {
+                        tx.metadata.get("change_id").map(|s| s.as_str()) == Some(group.as_str())
+                    })
+                    .unwrap_or(false);
+                if !belongs {
+                    break;
+                }
+                self.undo_stack.pop();
+                let result = self.undo_single_transaction(&next)?;
+                if result.success {
+                    self.record_reaction(OperationType::Undo, "reverted_txn", &next, &result)?;
+                }
+                self.redo_stack.push(next);
+                group_results.push(result);
+            }
+            if group_results.is_empty() {
+                break;
+            }
+            results.append(&mut group_results);
+            groups_done += 1;
+        }
+        Ok(results)
+    }
     /// read-only (Motor2/Phase 10: preview before mutating).
     pub fn peek_undo(&self, steps: usize) -> Vec<String> {
         self.undo_stack.iter().rev().take(steps).cloned().collect()
