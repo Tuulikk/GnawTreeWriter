@@ -1015,6 +1015,54 @@ fn flatten_comment_children(node: &mut TreeNode) {
     }
 }
 
+/// Strip blank lines that TRAIL a node's text, keeping exactly the final
+/// newline that terminates its last non-blank line.
+///
+/// WHY (measured 2026-11-27 on a real `docs/fardplan.md` reorder): a Markdown
+/// section's tree-sitter span swallows the blank line that separates it from the
+/// next section, so the node's content ends in `text\n\n\n` instead of
+/// `text\n\n`. That is not the node's text — it is the BOUNDARY to the next
+/// node, and `edit_node_at_path` already treats it that way when it writes
+/// (it pushes trailing blank lines back outside the replaced region).
+///
+/// Handing the swallowed blank line to a caller made the documented
+/// `read_node -> quick_replace(block -> "")` sequence delete the separator
+/// together with the section:
+///
+///     ---
+///     ## Etapp 20          <- the blank line between them was gone
+///
+/// The document still parsed, so no gate could object. Trimming here (and
+/// using `GnawTreeWriter::show_node_raw` when the text is going to be
+/// REINSERTED) keeps the read contract and the write contract from disagreeing.
+///
+/// A node with no trailing blank lines is returned unchanged, so code nodes
+/// (`fn f() {}\n`) are byte-identical to before — only prose-like spans that
+/// swallowed a separator differ.
+fn trim_trailing_blank_lines(content: &str) -> String {
+    if !content.ends_with('\n') {
+        // No line structure to trim; a node that ends mid-line is returned as-is.
+        return content.to_string();
+    }
+    // Find the end of the last NON-blank line, then keep its terminator.
+    let without_trailing_lines = content.trim_end_matches(['\n', '\r']);
+    if without_trailing_lines.is_empty() {
+        // The node is nothing but blank lines — no text to preserve.
+        return content.to_string();
+    }
+    if !content[without_trailing_lines.len()..].contains('\n') {
+        return content.to_string();
+    }
+    let terminator = if content.ends_with("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut out = without_trailing_lines.to_string();
+    out.push_str(terminator);
+    out
+}
+
 impl GnawTreeWriter {
     pub fn new(file_path: &str) -> Result<Self> {
         Self::new_with_boundary(file_path, None)
@@ -1232,7 +1280,48 @@ impl GnawTreeWriter {
         &self.tree
     }
 
+    /// The node's source text AS AN AGENT READS IT.
+    ///
+    /// Trailing blank lines belong to the BOUNDARY between this node and the
+    /// next one, not to the node — the same rule `edit_node` applies when it
+    /// writes (they stay in the document; see the TRAILING BLANK LINES ARE
+    /// SEPARATORS note in `edit_node_at_path`).
+    ///
+    /// WHY THIS IS NOT COSMETIC (measured 2026-11-27 on a real `docs/fardplan.md`
+    /// reorder): a Markdown section's tree-sitter span swallows the blank line
+    /// that separates it from the next section. `quick_replace` locates its
+    /// anchor by exact substring, so the documented `read_node ->
+    /// quick_replace(block -> "")` sequence matched the swallowed blank line
+    /// too and DELETED the separator:
+    ///
+    ///     ---
+    ///     ## Etapp 20          <- the blank line between them was gone
+    ///
+    /// The result still parses, so no gate saw it. Measured on the real
+    /// 1101-line file: raw content ate the separator, content trimmed to one
+    /// terminal newline kept it.
+    ///
+    /// Use [`Self::show_node_raw`] when the text will be REINSERTED — there the
+    /// trailing blank line is the separator the DESTINATION needs, and trimming
+    /// it would glue the moved block onto the next heading.
     pub fn show_node(&self, node_path: &str) -> Result<String> {
+        let node = self
+            .resolve_path(node_path)
+            .context(format!("Node not found: {}", node_path))?;
+        Ok(trim_trailing_blank_lines(&node.content))
+    }
+
+    /// The node's source text BYTE-EXACT — trailing blank lines included.
+    ///
+    /// The WRITE-side twin of `show_node`: a block that is about to be inserted
+    /// somewhere else must carry the blank line that separated it from its
+    /// neighbour, or the insert lands flush against the next heading. Measured
+    /// 2026-11-27: inserting a section whose trailing blank line had been
+    /// trimmed produced `Moved body.## 3.16 Sixteen` — two headings glued on one
+    /// line — while the same insert with the blank line kept them apart.
+    ///
+    /// Callers: `move_node` (MCP + CLI) and anything else that reinserts.
+    pub fn show_node_raw(&self, node_path: &str) -> Result<String> {
         let node = self
             .resolve_path(node_path)
             .context(format!("Node not found: {}", node_path))?;
@@ -2755,9 +2844,26 @@ impl GnawTreeWriter {
             String::new()
         };
 
+        // A DOCUMENT-SCOPE INSERT IS NOT INDENTED (measured 2026-11-27).
+        //
+        // Motor2 reported that GTW "cannot prepend", and the real defect was here:
+        // inserting at the START of a file inherited the indentation of the node that
+        // followed it. Measured on Python: `insert m.py 0 0` with a top-level
+        // comment produced
+        //     "    # WARNING"      <- indented by the function body below it
+        //     "def a():"
+        // Valid Python (a comment may be indented) but a WRONG placement, and the
+        // same rule applies to a Rust line comment before an indented item.
+        //
+        // An insert that lands at column 1 of the document must stay at column 1:
+        // it is the caller's spelling of "top of the file", and inheriting a
+        // neighbour's indent silently re-scopes it.
+        let at_document_start = insert_pos == 0;
+        let effective_indent: &str = if at_document_start { "" } else { &indentation };
+
         let indented_content: Vec<String> = content
             .lines()
-            .map(|line| format!("{}{}", indentation, line))
+            .map(|line| format!("{}{}", effective_indent, line))
             .collect();
 
         if insert_pos >= new_lines.len() {
@@ -2767,7 +2873,6 @@ impl GnawTreeWriter {
                 new_lines.insert(insert_pos + i, line);
             }
         }
-
         Ok(Self::join_preserving_newline(&new_lines, &self.source_code))
     }
 
@@ -3792,14 +3897,32 @@ mod tests {
         assert!(after.starts_with("# Title"), "the title must survive");
     }
 
-    /// THE SHARED STRUCTURAL CONTRACT: unrelated content must survive a
-    /// structural edit, and that must not depend on a compiler noticing later.
+    /// A document-scope insert must land at column 1, not inherit a neighbour indent.
     ///
-    /// Measured across Rust, Python, JS and Markdown: the failures were all cases
-    /// where the addressed node covered MORE than the caller meant. The result was
-    /// still valid, so clippy/compilers were blind. The invariant is direct: a line
-    /// outside the replaced node that is neither re-stated nor present afterwards
-    /// has been consumed unintentionally.
+    /// Motor2 reported "GTW cannot prepend". The capability existed (`insert` at the
+    /// root with position 0), but the placement was wrong: inserting at the START of a
+    /// Python file inherited the indentation of the function below it, so
+    /// `# WARNING` became `    # WARNING` — valid Python, wrong scope. Same rule for
+    /// a Rust line comment before an indented item.
+    #[test]
+    fn a_document_scope_insert_is_not_indented() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("m.py");
+        std::fs::write(&path, "def a():\n    return 1\n").expect("write");
+        let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+        let out = w
+            .insert_node_at_path("0", 0, "# WARNING\n")
+            .expect("a document-scope insert must work");
+        assert!(
+            out.starts_with("# WARNING"),
+            "a document-scope insert must stay at column 1, got: {out:?}"
+        );
+        assert!(
+            out.contains("def a():"),
+            "the existing content must survive: {out:?}"
+        );
+    }
+
     #[test]
     fn unrelated_content_survives_a_structural_edit() {
         let dir = tempfile::tempdir().expect("tempdir");

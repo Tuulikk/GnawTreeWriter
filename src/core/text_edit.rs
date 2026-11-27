@@ -128,6 +128,46 @@ impl TextReplacement {
     pub fn changed(&self) -> bool {
         self.before != self.after
     }
+
+    /// Net change in byte count (positive = the file grew).
+    ///
+    /// WHY A CALLER NEEDS THIS (measured 2026-11-27): `quick_replace` used to
+    /// answer "1 occurrence(s) changed" and nothing else. An agent deleting a
+    /// large block had no number telling it HOW MUCH had gone, so a run that
+    /// removed a section's separator AND its trailing paragraph looked exactly
+    /// like one that removed only the intended block. The loss was caught only
+    /// by an external word-frequency diff after the fact.
+    pub fn bytes_changed_delta(&self) -> i64 {
+        self.after.len() as i64 - self.before.len() as i64
+    }
+
+    /// Net change in line count (negative = lines were removed).
+    ///
+    /// Counted the way `str::lines()` counts, which is the unit the caller
+    /// reasons in ("that block was 40 lines"). A deletion therefore reports a
+    /// negative number, so "removed 40 lines" is visible in the answer instead
+    /// of inferred afterwards.
+    pub fn lines_delta(&self) -> i64 {
+        self.after.lines().count() as i64 - self.before.lines().count() as i64
+    }
+
+    /// Lines present in `before` but absent from `after` (>= 0).
+    ///
+    /// Reported separately from [\`Self::lines_delta\`] because a replacement can
+    /// both remove and add lines; "how much disappeared" must not be cancelled
+    /// out by how much arrived.
+    pub fn lines_removed(&self) -> usize {
+        let before = self.before.lines().count();
+        let after = self.after.lines().count();
+        before.saturating_sub(after)
+    }
+
+    /// Lines present in `after` but absent from `before` (>= 0).
+    pub fn lines_added(&self) -> usize {
+        let before = self.before.lines().count();
+        let after = self.after.lines().count();
+        after.saturating_sub(before)
+    }
 }
 
 /// Errors that a caller must be able to distinguish, so the CLI can print a

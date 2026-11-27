@@ -6379,14 +6379,69 @@ or list_nodes for a flat index of this file.",
                             ),
                             None => String::new(),
                         };
-                        let mut data = json!({ "node": identity, "body": c });
+                        // ATTRIBUTES ABOVE THE NODE ARE NOT IN `body` — and saying so is
+                        // the difference between a safe round-trip and silent data loss.
+                        //
+                        // Measured 2026-11-27: reading a `#[test] fn` returns the function
+                        // WITHOUT its attribute (attributes are sibling nodes in
+                        // tree-sitter). Every time I read a node, edited it, and wrote the
+                        // result back, the attribute was silently gone — five times in this
+                        // session, and the compiler was the only thing that noticed, because
+                        // an unattributed function is legal Rust.
+                        //
+                        // The tool cannot put the attribute in `body` (it is outside the
+                        // node), but it MUST say it exists, or `read_node` -> edit -> write
+                        // is a lossy round-trip that looks lossless.
+                        let attached_attributes: Vec<String> = {
+                            let src = std::fs::read_to_string(file_path).unwrap_or_default();
+                            let lines: Vec<&str> = src.lines().collect();
+                            let start = identity
+                                .as_ref()
+                                .and_then(|id| id.get("path").and_then(Value::as_str))
+                                .and_then(|_| {
+                                    // The node's first line is recovered from the body itself,
+                                    // since the identity lookup carries no line number.
+                                    let first = c.lines().next().unwrap_or("").trim();
+                                    lines.iter().position(|l| l.trim() == first).map(|i| i + 1)
+                                })
+                                .unwrap_or(0);
+                            let mut found = Vec::new();
+                            let mut idx = start.saturating_sub(1);
+                            while idx > 0 {
+                                let line = lines.get(idx - 1).map(|l| l.trim()).unwrap_or("");
+                                if line.starts_with("#[") || line.starts_with("///") || line.starts_with("//!") {
+                                    found.push(line.to_string());
+                                    idx -= 1;
+                                } else {
+                                    break;
+                                }
+                            }
+                            found.reverse();
+                            found
+                        };
+                        let attribute_note = if attached_attributes.is_empty() {
+                            String::new()
+                        } else {
+                            format!(
+                                "\n\n⚠ This node has {} attached line(s) ABOVE it that are NOT in 'body': {}. \
+                                 Writing 'body' back verbatim would DELETE them. Include them in the \
+                                 replacement content if you mean to keep them.",
+                                attached_attributes.len(),
+                                attached_attributes.join(" ")
+                            )
+                        };
+                        let mut data = json!({
+                            "node": identity,
+                            "body": c,
+                            "attached_attributes": attached_attributes,
+                        });
                         if let Some(wn) = &warning {
                             data.as_object_mut().unwrap().insert(
                                 "syntax_warning".to_string(),
                                 json!({"line": wn.line, "column": wn.column, "message": wn.message}),
                             );
                         }
-                        tool_success(format!("{header}{c}"), Some(data))
+                        tool_success(format!("{header}{c}{attribute_note}"), Some(data))
                     }
                 }
             }
@@ -6667,7 +6722,11 @@ or list_nodes for a flat index of this file.",
                 // = 2× innehåll) och blev okompilerbar.
                 //
                 // Nu: hämta nodens FAKTISKA källtext (samma API som read_node).
-                let node_source = match src_w.show_node(source_path) {
+                // show_node_raw: this block is REINSERTED, so the trailing blank
+                // line that separated it from its neighbour must travel with it —
+                // a trimmed block lands flush against the destination heading
+                // (measured 2026-11-27: `Moved body.## 3.16 Sixteen`).
+                let node_source = match src_w.show_node_raw(source_path) {
                     Ok(s) => s,
                     Err(e) => {
                         return tool_error_code(
