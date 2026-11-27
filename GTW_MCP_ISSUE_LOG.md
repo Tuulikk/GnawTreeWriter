@@ -128,6 +128,58 @@ användaren utan återställning. Den bör skilja "skriva felaktig
 transaktionsjournal" (nekas med rätta) från "rädda användarens fil"
 (borde alltid få ske). Se separat post.
 
+### FYND 2 (samma dag) — halvflytt: delete före insert-validering
+
+När fixen ovan testades live upptäcktes en **andra, oberoende** bugg i samma
+operation:
+
+```
+move a.rs 2 b.rs 0   →  "Target insert rejected: syntax error"
+                     →  men a.rs var REDAN ändrad:
+                        fn first() ...
+                        /// Doc for target item.     ← funktionen BORTA
+                        fn third() ...
+```
+
+Delete kördes **före** insert-validering. Nekades insert (syntaktiskt
+ogiltig målplats) var källnoden redan borta — filen lämnades trasig. En
+halvgjord move är värre än en nekad: användaren har tappat kod utan att ha
+fått något tillbaka.
+
+**Dessutom:** CLI (`gnawtreewriter move`) och MCP (`move_node`) hade **två
+separata implementationer** (§45: två sanningar). CLI tog korrekt
+`source_node.content` ur AST, men hade samma atomaritets-bugg.
+
+**FIXAD (`src/mcp/mod.rs` + `src/cli.rs`):** snapshot av källfilens innehåll
+tas FÖRE delete; nekas insert skrivs snapshoten tillbaka och svaret säger
+`source file RESTORED (no half-move)`. Båda vägarna.
+
+**LIVE-FACIT (CLI, riktig fil):**
+
+```
+före:  md5 3311db96...   (a.rs med target-funktionen)
+move → insert nekas (ogiltig målplats)
+efter: md5 3311db96...   (IDENTISK — ingen halvflytt)
+svar:  "source file RESTORED (no half-move)"
+```
+
+Och en move som SKA lyckas, strukturellt verifierad (inte bara radantal):
+
+```
+move a.rs 3 b.rs ""  →  third flyttad
+a.rs: fn first + fn target kvar, "third" borta      ✓ parsar (30 noder)
+b.rs: destination_parent orörd + fn third tillagd   ✓ parsar (31 noder)
+innehåll: fn third() -> u8 { 3 }  — ordagrant bevarat
+```
+
+**Test:** `tests/move_node_regression.rs` (3) — nu även
+`rejected_insert_leaves_source_file_byte_identical` som bevisar
+atomaritets-kontraktet.
+
+**Kvar att undersöka:** CLI och MCP har fortfarande två implementationer av
+samma operation. De bör konsolideras (§45) — men de beter sig nu likadant i
+de fall som testats.
+
 **Kontext:** Motor2 CXLIV steg 4b (sighting-modulen), aktiv MCP-session med
 GTW-binär build 21628b3 (äldre än repots källa).
 

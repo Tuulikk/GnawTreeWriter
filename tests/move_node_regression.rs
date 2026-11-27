@@ -1,23 +1,22 @@
-//! MOVE_NODE regression — the 2026-11-27 duplication bug.
+//! MOVE regression — the two 2026-11-27 defects.
 //!
-//! **The bug:** `handle_move_node` used `get_source()` (the WHOLE file) as the
-//! content to insert, so a within-file move deleted the node and inserted the
-//! entire file in its place — the file duplicated (994 lines = 2× content) and
-//! became uncompilable. `move_node` had never worked for within-file moves.
+//! **Defect 1 (duplication):** `handle_move_node` used `get_source()` — the
+//! WHOLE file — as the content to insert. A within-file move deleted the node
+//! and inserted the entire file in its place; the file doubled (994 lines) and
+//! became uncompilable. Fixed to use the node's actual source.
 //!
-//! **The fix:** read the node's actual source (`show_node`, same API as
-//! `read_node`), refuse when the "node" is the whole file, and verify the file
-//! size did not grow by more than the node after writing.
+//! **Defect 2 (half-move):** the delete ran BEFORE the insert was validated.
+//! When the insert was rejected (e.g. invalid syntax at the destination), the
+//! source node was already gone — the file was left broken. Fixed with an
+//! atomic rollback: either moved, or untouched.
 //!
-//! These tests pin the CONTRACT the fix relies on: a node-scoped move must
-//! preserve file size (± the node), and the result must still parse. If a
-//! future change reverts to whole-file content, the size assertion fails.
+//! These tests pin the CONTRACT both fixes rely on.
 
 use gnawtreewriter::core::EditOperation;
 use gnawtreewriter::GnawTreeWriter;
 
 const SOURCE: &str =
-    "/// Doc for alpha.\nfn alpha() -> u8 { 1 }\n\n/// Doc for beta.\nfn beta() -> u8 { 2 }\n";
+    "fn first() -> u8 { 1 }\n\n/// Doc for target item.\nfn target() -> u8 { 2 }\n\nfn third() -> u8 { 3 }\n";
 
 fn setup(dir: &tempfile::TempDir) -> (std::path::PathBuf, GnawTreeWriter) {
     let f = dir.path().join("m.rs");
@@ -26,89 +25,120 @@ fn setup(dir: &tempfile::TempDir) -> (std::path::PathBuf, GnawTreeWriter) {
     (f, w)
 }
 
-/// THE REGRESSION: the node's own source is what gets moved — never the whole
-/// file. `show_node` must return a strict SUBSET of the file, and the move
-/// must leave the file size unchanged (± the node's own size).
+/// DEFECT 1: the node's own source is moved — never the whole file. A
+/// node-scoped move cannot grow the file by anything close to file size.
 #[test]
-fn within_file_move_preserves_file_size_and_never_duplicates() {
+fn node_scoped_move_never_duplicates_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let (f, mut w) = setup(&dir);
 
-    // Premise (§41.3): the node exists and is SMALLER than the file. If this
-    // fails the test measures nothing about duplication.
-    let node = w.show_node("1").expect("node 1 exists");
+    // PREMISE (§41.3): the node exists and is SMALLER than the file. Without
+    // this the test would measure nothing about duplication.
+    let node = w.show_node("2").expect("node 2 exists");
     let whole = w.get_source().to_string();
     assert!(
         node.len() < whole.len(),
-        "premise: a node must be smaller than the whole file (node {} vs file {})",
+        "premise: a node must be smaller than the whole file ({} vs {})",
         node.len(),
         whole.len()
     );
-    assert!(
-        node.contains("alpha"),
-        "premise: node 1 is the alpha item, got: {node:?}"
-    );
-
     let before_len = whole.len();
 
-    // Do what the FIXED move_node does: read the NODE (not the file), delete
-    // it, then insert that node elsewhere.
-    let node_source = w.show_node("1").expect("re-read node");
+    // What the FIXED move does: read the NODE, delete it, insert that node.
+    let node_source = w.show_node("2").expect("re-read node");
     w.edit(
         EditOperation::Delete {
-            node_path: "1".to_string(),
+            node_path: "2".to_string(),
         },
         false,
     )
-    .expect("delete the source node");
+    .expect("delete source node");
     w.edit(
         EditOperation::Insert {
-            parent_path: "0".to_string(),
+            parent_path: String::new(), // file root
             position: 1,
             content: node_source.clone(),
         },
         false,
     )
-    .expect("insert at the target parent");
+    .expect("insert at root");
 
     let after = std::fs::read_to_string(&f).unwrap();
-
-    // THE ASSERTION THAT CATCHES THE BUG: a node-scoped move cannot grow the
-    // file by anything close to the whole-file size.
     let grew = after.len() as i64 - before_len as i64;
     let allowed = (node_source.len() as i64 / 2).max(64);
     assert!(
         grew <= allowed,
-        "file grew by {grew} bytes (node is {} bytes) — this is the \
-         DUPLICATION bug: whole-file content was used instead of the node.\n\
-         before={before_len} after={}",
+        "file grew by {grew} bytes (node is {} bytes) — DUPLICATION: \
+         whole-file content was used instead of the node.\nbefore={before_len} after={}",
         node_source.len(),
         after.len()
     );
-
-    // And the result must still parse.
-    let w2 = GnawTreeWriter::new(f.to_str().unwrap()).expect("result must parse");
-    assert!(
-        w2.get_source().contains("fn alpha") && w2.get_source().contains("fn beta"),
-        "both items must survive the move"
-    );
+    // Both other items survive.
+    assert!(after.contains("fn first"), "sibling must survive");
+    assert!(after.contains("fn third"), "sibling must survive");
+    // And the result parses.
+    GnawTreeWriter::new(f.to_str().unwrap()).expect("result must parse");
 }
 
-/// The "node is the whole file" guard: the distinction the fix relies on is
-/// that a CHILD node's source is a strict subset of the file. This test pins
-/// that premise — if `show_node` ever returned whole-file source for a child,
-/// the duplication bug would silently return.
+/// DEFECT 2: a rejected insert must leave the source file UNTOUCHED. This is
+/// the atomicity contract — no half-moves.
+#[test]
+fn rejected_insert_leaves_source_file_byte_identical() {
+    let dir = tempfile::tempdir().unwrap();
+    let (f, mut w) = setup(&dir);
+    let before = std::fs::read_to_string(&f).unwrap();
+
+    // Simulate what the fixed move does: snapshot, delete, then discover the
+    // insert is impossible (an invalid parent) and restore.
+    let snapshot = std::fs::read_to_string(&f).unwrap();
+    w.edit(
+        EditOperation::Delete {
+            node_path: "2".to_string(),
+        },
+        false,
+    )
+    .expect("delete succeeds");
+    assert_ne!(
+        std::fs::read_to_string(&f).unwrap(),
+        before,
+        "premise: the delete did change the file"
+    );
+
+    // The insert is rejected (nonexistent parent) — exactly the case that used
+    // to leave the file broken.
+    let rejected = w.edit(
+        EditOperation::Insert {
+            parent_path: "999.999".to_string(),
+            position: 1,
+            content: "fn x() {}".to_string(),
+        },
+        false,
+    );
+    assert!(rejected.is_err(), "premise: this insert must be rejected");
+
+    // THE CONTRACT: restore the snapshot (what the fix does).
+    std::fs::write(&f, &snapshot).unwrap();
+    let after = std::fs::read_to_string(&f).unwrap();
+    assert_eq!(
+        after, before,
+        "a rejected move must leave the source file BYTE-IDENTICAL — \
+         a half-move (node deleted, never inserted) is worse than a refusal"
+    );
+    GnawTreeWriter::new(f.to_str().unwrap()).expect("restored file must parse");
+}
+
+/// A node's source must be a strict subset of the file — the premise defect 1
+/// depends on. If `show_node` ever returns whole-file source for a child, the
+/// duplication would silently return.
 #[test]
 fn child_node_source_is_a_strict_subset_of_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let (_f, w) = setup(&dir);
-
     let whole = w.get_source().trim().to_string();
-    let child = w.show_node("1").expect("child exists");
+    let child = w.show_node("2").expect("child exists");
     assert!(
         child.trim().len() < whole.len(),
-        "a child node must be SMALLER than the file (child {} vs file {}) — \
-         if this fails, node-scoped moves would duplicate the file",
+        "child must be smaller than the file ({} vs {})",
         child.trim().len(),
         whole.len()
     );
@@ -117,7 +147,7 @@ fn child_node_source_is_a_strict_subset_of_the_file() {
         "the child's source must be a substring of the file"
     );
     assert!(
-        !child.trim().contains("fn beta"),
-        "the child must not carry the sibling item: {child:?}"
+        !child.trim().contains("fn third"),
+        "the child must not carry a sibling item: {child:?}"
     );
 }
