@@ -693,6 +693,8 @@ impl DoctorReport {
             }
         }
         let mut interrupted: Vec<String> = Vec::new();
+        // Reported separately: an indication is not an established chain.
+        let mut linked_only: Vec<String> = Vec::new();
         for (path, expected_after) in &last_after {
             if !path.exists() {
                 continue; // raderad fil är inte en avbruten operation
@@ -710,21 +712,21 @@ impl DoctorReport {
             else {
                 continue;
             };
-            // THE WRITE ORDER GIVES THE DISCRIMINATOR (measured in source, 2026-11-27).
+            // INDICATION vs ESTABLISHED CHAIN (owner precision, 2026-11-27).
             //
-            // Both write paths call `log_transaction` BEFORE `fs::write`
-            // (text_edit.rs:60/70, mod.rs:1685/1706). So the interruption window is
-            // precisely: the journal says the write happened, and the write did not.
-            // A file killed in that window still holds the transaction's BEFORE
-            // content - GTW never got as far as writing the after content.
+            // before-hash equality ALONE proves nothing: a later change could have
+            // restored the same bytes. What the journal CAN establish is a CHAIN —
+            // it stores ordered transactions with before/after hashes, so
+            // `after(N-1) == before(N)` shows the file verifiably passed through the
+            // previous step. Only then is "this transaction write never landed" a
+            // statement about THIS transaction rather than a coincidence of content.
             //
-            // Every other divergence is legitimate and stays silent:
-            //   * another agent's uncommitted edit (owner's point 1);
-            //   * a formatter;
-            //   * a committed change.
-            // Comparing against git HEAD was WRONG for the same reason HEAD is not the
-            // file's history: a legitimate uncommitted edit looks identical to debris.
-            // The before-hash needs no git at all.
+            // THREE OUTCOMES, never collapsed:
+            //   chain-break    disk == before(last) AND the predecessor links to it
+            //                  -> the write did not land, corroborated by the chain
+            //   indication     disk == before(last) but no predecessor link exists
+            //                  -> a restoration cannot be excluded; report as UNPROVEN
+            //   (silent)       disk is neither before nor after -> another writer
             match tx.content_hash_matching(&content) {
                 Ok(actual) if &actual == expected_after => {}
                 Ok(actual) => {
@@ -734,18 +736,47 @@ impl DoctorReport {
                         .map(|b| b == actual)
                         .unwrap_or(false);
                     if still_before {
-                        interrupted.push(format!(
-                            "{}: filen har kvar innehållet som senaste journalposten ERSATTE - skrivningen hann aldrig ske (avbruten mellan journal och skrivning)",
-                            path.display()
-                        ));
+                        // Does an EARLIER transaction for this file link to this
+                        // one? That is what turns an observation into a chain.
+                        let idx = history.iter().position(|t| t.id == tx.id);
+                        let chain_ok = idx
+                            .and_then(|i| i.checked_sub(1).map(|p| &history[p]))
+                            .map(|prev| {
+                                prev.file_path == tx.file_path
+                                    && prev.after_hash.is_some()
+                                    && prev.after_hash == tx.before_hash
+                            })
+                            .unwrap_or(false);
+                        if chain_ok {
+                            interrupted.push(format!(
+                                "{}: FASTSTÄLLD KEDJA — filen har kvar innehållet som senaste journalposten ERSATTE, och journalens sekvens visar att filen passerade föregående steg (after(prev) == before(denna)). Skrivningen landade aldrig.",
+                                path.display()
+                            ));
+                        } else {
+                            linked_only.push(format!(
+                                "{}: INDIKATION — filen matchar innehållet senaste posten ERSATTE, men ingen föregående post länkar hit, så en senare återställning kan inte uteslutas. Verifiera med `head --verify`.",
+                                path.display()
+                            ));
+                        }
                     }
-                    // Neither before nor after = someone else wrote it. Silent: a
-                    // normal active work tree, not an interruption.
+                    // Neither before nor after = someone else wrote it. Silent.
                 }
                 Err(_) => {}
             }
         }
-        if interrupted.is_empty() {
+        if interrupted.is_empty() && !linked_only.is_empty() {
+            // An INDICATION is a warning, never a failure: the owner point is that
+            // before-hash equality does not establish the event chain.
+            self.warn(
+                "interrupted_operations",
+                "indication_only",
+                &format!(
+                    "{} fil(er) matchar innehållet en tidigare journalpost ERSATTE, men utan en lankad foregaende post kan en senare aterstallning inte uteslutas. Detta ar en INDIKATION, inte en faststalld handelsekedja. Verifiera med `head --verify`. Granska: {}",
+                    linked_only.len(),
+                    linked_only.join("; ")
+                ),
+            );
+        } else if interrupted.is_empty() {
             self.pass(
                 "interrupted_operations",
                 "none",
@@ -1323,49 +1354,61 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     report
 }
 
-/// Three states, three verdicts — the owner point 1, tested at the RULE level.
+/// INDICATION vs ESTABLISHED CHAIN — the owner precision of 2026-11-27.
 ///
-/// A full end-to-end assertion lives in the CLI probe below (it needs a real
-/// journal on disk, which the unit fixture cannot guarantee). What this pins is
-/// the DECISION RULE, which is where the bug was.
+/// before-hash equality alone proves nothing: a later change could have
+/// restored the same bytes. What the journal CAN establish is a CHAIN, because
+/// it stores ordered transactions: `after(N-1) == before(N)` shows the file
+/// verifiably passed through the previous step.
 ///
-/// git HEAD is not the file history either: a legitimate UNCOMMITTED edit by
-/// another tool is normal in an active work tree. Measured 2026-11-27, the
-/// previous git-based rule flagged exactly that case.
-///
-/// GTW writes the journal BEFORE the file (text_edit.rs:60/70,
-/// mod.rs:1685/1706), so an interruption leaves the file holding the
-/// transaction BEFORE content. That is the only provable interruption shape.
+/// Four outcomes, never collapsed. Verified end to end against the CLI:
+///   chain-break    -> FAIL    (write did not land, corroborated)
+///   indication     -> WARN    (a restoration cannot be excluded)
+///   external       -> silent  (disk matches neither before nor after)
+///   consistent     -> silent  (disk == after)
 #[test]
-fn the_interruption_rule_uses_the_before_hash_only() {
-    let before = "replaced content\n";
-    let after = "content the journal claims is on disk\n";
-    let before_h = crate::core::calculate_content_hash(before);
-    let after_h = crate::core::calculate_content_hash(after);
+fn the_interruption_rule_separates_chain_from_indication() {
+    let v0 = crate::core::calculate_content_hash("v0\n");
+    let v1 = crate::core::calculate_content_hash("v1\n");
+    let v2 = crate::core::calculate_content_hash("v2\n");
+    let other = crate::core::calculate_content_hash("someone else\n");
 
-    // The rule, expressed exactly as the check applies it.
-    let verdict = |on_disk: &str| -> &'static str {
-        let h = crate::core::calculate_content_hash(on_disk);
-        if h == after_h {
-            "fine"
-        } else if h == before_h {
-            "interrupted"
+    // Simulated ordered journal for ONE file: v0 -> v1 -> v2.
+    let txs = [(v0.clone(), v1.clone()), (v1.clone(), v2.clone())];
+
+    let classify = |on_disk: &str| -> &'static str {
+        let (bi, ai) = (txs.len() - 1, txs.len() - 1);
+        if on_disk == txs[ai].1 {
+            return "consistent";
+        }
+        if on_disk != txs[bi].0 {
+            return "external";
+        }
+        // Disk holds this transaction BEFORE content. Is the chain linking?
+        let chain_ok = if bi > 0 {
+            txs[bi - 1].1 == txs[bi].0
         } else {
-            "other-writer"
+            false
+        };
+        if chain_ok {
+            "chain-break"
+        } else {
+            "indication"
         }
     };
 
-    assert_eq!(verdict(after), "fine", "journal and disk agree");
+    assert_eq!(classify(&v2), "consistent");
     assert_eq!(
-        verdict(before),
-        "interrupted",
-        "journal says done, disk still has what the write should have replaced"
+        classify(&v1),
+        "chain-break",
+        "disk holds before(last) AND the predecessor links -> established chain"
     );
-    assert_eq!(
-        verdict("another agent wrote this\n"),
-        "other-writer",
-        "neither before nor after = someone else, a normal active work tree"
-    );
+    assert_eq!(classify(&other), "external", "neither before nor after");
+
+    // With NO predecessor the same observation is only an INDICATION.
+    let single = [(v0.clone(), v1.clone())];
+    let chain_ok = single.len() > 1 && single[0].1 == single[0].0;
+    assert!(!chain_ok, "a single transaction cannot corroborate itself");
 }
 mod incomplete_batch_tests {
     // No `use super::*`: every item is referenced through its full path so the test

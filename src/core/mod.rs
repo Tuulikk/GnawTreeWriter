@@ -2288,8 +2288,14 @@ impl GnawTreeWriter {
             //
             // A span ending at column 1 of a line it does not start on means "the node
             // ends where that line BEGINS", so there is no suffix to carry.
-            let end_line_idx = node.end_line - 1;
-            let end_line_text = lines[end_line_idx];
+            // CLAMP to the real line count: a tree-sitter root that ends after the
+            // file final newline reports row+1 as an extra line (a 7-line Markdown
+            // file produced end_line 8). Indexing blindly PANICKED here — measured
+            // 2026-11-27: `edit a.md 0 '# New Title'` crashed with
+            // 'index out of bounds: the len is 7 but the index is 7'.
+            // A span past EOF is a parser fact, not a licence to index past the end.
+            let end_line_idx = (node.end_line - 1).min(lines.len().saturating_sub(1));
+            let end_line_text = lines.get(end_line_idx).copied().unwrap_or("");
             let ends_at_line_start = node.end_col <= 1 && node.end_line > node.start_line;
             let suffix: String = if ends_at_line_start {
                 String::new()

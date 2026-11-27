@@ -157,6 +157,35 @@ impl TreeNode {
             }
         }
 
+        // PROSE HEADINGS ARE NAMES TOO (owner point 4, measured 2026-11-27).
+        //
+        // Measured on a real Markdown file: NO node had a name, so an agent
+        // maintaining LEARNINGS/färdplan had to count dot-paths to find "the section
+        // called X" — and section paths shift when any earlier section changes.
+        // A heading IS the name of the section it starts, so a section takes its own
+        // heading text and a heading takes its inline text. This is the same
+        // identifier lookup, applied to the node types prose uses.
+        if nt.ends_with("_heading") || nt == "atx_heading" || nt == "setext_heading" {
+            for child in &self.children {
+                if child.node_type == "inline" && !child.content.trim().is_empty() {
+                    return Some(child.content.trim().to_string());
+                }
+            }
+        }
+        if nt == "section" {
+            // The section is named by its FIRST heading — that is what a reader calls
+            // it. Without this, every section is "unnamed" and unaddressable by name.
+            if let Some(heading) = self
+                .children
+                .iter()
+                .find(|c| c.node_type.contains("heading"))
+            {
+                if let Some(name) = heading.get_name() {
+                    return Some(name);
+                }
+            }
+        }
+
         // Look one level deeper if needed (common in some complex AST structures)
         for child in &self.children {
             for subchild in &child.children {
