@@ -72,8 +72,8 @@ pids=$(pgrep -f "$PATTERN" 2>/dev/null | grep -vx "$$")
 
 # Fields per daemon:
 #   PID AGE CWD BINARY RSS IDLE CPU VERSION
-printf '%-9s %-6s %-22s %-10s %-6s %-7s %-7s %s\n' \
-    PID AGE CWD BINARY RSS IDLE CPU VERSION
+printf '%-9s %-6s %-22s %-10s %-6s %-7s %-7s %-5s %s\n' \
+    PID AGE CWD BINARY RSS IDLE CPU CONN VERSION
 stale=""
 count=0
 for p in $pids; do
@@ -112,14 +112,52 @@ for p in $pids; do
         ver=$("$exe" --version 2>/dev/null | awk '{print $2}')
     fi
 
-    printf '%-9s %-6s %-22s %-10s %-6s %-7s %-7s %s\n' \
-        "$p" "${age}m" "$(basename "$cwd")" "$state" "$rss" \
-        "${idle_min}m" "${cpu_s}s" "${ver:-?}"
+    # CONNECTION EVIDENCE — the strongest signal, and the one that was missing.
+    #
+    # Measured on this machine 2026-11-27: every `(deleted)` daemon had a LIVE
+    # PARENT (opencode.exe) and an OPEN stdio socket (`/proc/<pid>/fd/0` ->
+    # `socket:[...]` with a peer visible to `ss`). That is an ACTIVE MCP
+    # CONNECTION, not an orphan — and a CPU-time heuristic alone would have
+    # reaped it: daemon 3925965 had 0s CPU after 47 minutes while still holding
+    # its client's only channel.
+    #
+    # So a daemon whose parent is alive AND whose stdin is still a socket is
+    # NEVER reaped automatically. It may be idle because its client is idle,
+    # which is not the same as abandoned. Only `--force-stale` overrides this,
+    # and that is a human decision with the table in front of them.
+    ppid=$(awk '{print $4}' "/proc/$p/stat" 2>/dev/null || echo 0)
+    parent_alive=0
+    [ "$ppid" -gt 0 ] && [ -d "/proc/$ppid" ] && parent_alive=1
 
-    # Reap rule: stale VERSION *and* (force OR idle enough). Never "deleted"
-    # alone — that was the rule that could strand an active session.
-    if [ "$state" = '(deleted)' ] && [ "$age" -ge "$MIN_AGE" ]; then
-        if [ "$FORCE_STALE" -eq 1 ] || [ "$idle_min" -ge "$MIN_IDLE" ]; then
+    stdin_link=$(readlink "/proc/$p/fd/0" 2>/dev/null || echo '')
+    has_socket=0
+    case "$stdin_link" in
+        socket:*|pipe:*) has_socket=1 ;;
+    esac
+
+    connected=0
+    if [ "$parent_alive" -eq 1 ] && [ "$has_socket" -eq 1 ]; then
+        connected=1
+    fi
+
+    printf '%-9s %-6s %-22s %-10s %-6s %-7s %-7s %-5s %s\n' \
+        "$p" "${age}m" "$(basename "$cwd")" "$state" "$rss" \
+        "${idle_min}m" "${cpu_s}s" "${connected}" "${ver:-?}"
+
+    # Reap rule, in order of authority:
+    #   1. CONNECTED (live parent + open channel) -> never automatic.
+    #   2. stale VERSION (deleted binary) AND idle longer than --idle-min.
+    #   3. --force-stale overrides 1 and 2 (deliberate operator action).
+    if [ "$FORCE_STALE" -eq 1 ]; then
+        if [ "$state" = '(deleted)' ] && [ "$age" -ge "$MIN_AGE" ]; then
+            stale="$stale $p"
+            count=$((count + 1))
+        fi
+    elif [ "$connected" -eq 1 ]; then
+        # Reported above with CONN=1; left alone by design.
+        :
+    elif [ "$state" = '(deleted)' ] && [ "$age" -ge "$MIN_AGE" ]; then
+        if [ "$idle_min" -ge "$MIN_IDLE" ]; then
             stale="$stale $p"
             count=$((count + 1))
         fi
@@ -128,10 +166,10 @@ done
 
 echo
 if [ "$count" -eq 0 ]; then
-    echo "Nothing to reap (stale = deleted binary AND idle${MIN_IDLE:+ >= ${MIN_IDLE}m};"
-    echo "                 also age >= ${MIN_AGE}m)."
-    echo "A daemon on a deleted binary that is still busy is REPORTED above and left"
-    echo "alone — it may be a live session's only MCP connection."
+    echo "Nothing to reap. A daemon is reaped only when it is (deleted binary)"
+    echo "AND idle >= ${MIN_IDLE}m AND NOT connected. CONN=1 means a live parent and"
+    echo "an open stdio channel — an active session's only MCP connection, which is"
+    echo "never killed automatically. Use --force-stale to override deliberately."
     exit 0
 fi
 
