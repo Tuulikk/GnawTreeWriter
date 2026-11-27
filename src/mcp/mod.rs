@@ -6159,7 +6159,37 @@ or list_nodes for a flat index of this file.",
     ) -> Value {
         match GnawTreeWriter::new(source_file) {
             Ok(mut src_w) => {
-                let old_source = src_w.get_source().to_string();
+                // ROTORSAK-FIX (2026-11-27, GTW_MCP_ISSUE_LOG): här stod
+                // `src_w.get_source()`, som returnerar HELA FILENS källkod —
+                // inte nodens. Vid move inom samma fil raderades noden och hela
+                // filen infogades på målplatsen ⇒ filen duplicerades (994 rader
+                // = 2× innehåll) och blev okompilerbar.
+                //
+                // Nu: hämta nodens FAKTISKA källtext (samma API som read_node).
+                let node_source = match src_w.show_node(source_path) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        return tool_error_code(
+                            format!(
+                                "Cannot read node {source_path}: {e} — source_path must be \
+                                 an existing node (search_nodes finds it); retry with a fresh path"
+                            ),
+                            "E_NODE_NOT_FOUND",
+                        )
+                    }
+                };
+                // SKYDDSVAKT: en nod som bär hela filens innehåll är ingen nod —
+                // då är paths fel och en move skulle duplicera filen.
+                if node_source.trim() == src_w.get_source().trim() {
+                    return tool_error_code(
+                        "move_node refused: the node's content equals the whole file — \
+                         the node_path probably points at the file root, not a child node. \
+                         Run list_nodes/get_skeleton for valid child paths."
+                            .to_string(),
+                        "E_MOVE_WOULD_DUPLICATE",
+                    );
+                }
+                let old_source_len = src_w.get_source().len();
                 let delete_op = EditOperation::Delete {
                     node_path: source_path.to_string(),
                 };
@@ -6170,15 +6200,35 @@ or list_nodes for a flat index of this file.",
                 let insert_op = EditOperation::Insert {
                     parent_path: target_path.to_string(),
                     position: 1,
-                    content: old_source.clone(),
+                    content: node_source.clone(),
                 };
                 match GnawTreeWriter::new(target_file) {
                     Ok(mut tgt_w) => {
                         let old_target = tgt_w.get_source().to_string();
+                        let same_file = source_file == target_file;
+                        let target_len_before = old_target.len();
                         if let Err(e) = tgt_w.edit(insert_op, false) {
                             return tool_error_code(format!("Target edit rejected: {} — target_path must exist as a parent (list_nodes shows valid paths); retry with a fresh path", e), "E_NODE_NOT_FOUND");
                         }
                         let new_target = std::fs::read_to_string(target_file).unwrap_or_default();
+                        // SKYDDSVAKT EFTER SKRIVNING (inom samma fil): storleken
+                        // ska vara ungefär oförändrad (noden flyttad, inte
+                        // duplicerad). En dubblering är alltid ett fel.
+                        if same_file {
+                            let grew = new_target.len() as i64 - target_len_before as i64;
+                            let allowed = (node_source.len() as i64 / 2).max(64);
+                            if grew > allowed {
+                                return tool_error_code(
+                                    format!(
+                                        "move_node wrote {} bytes more than expected (node is {} bytes) \
+                                         — the file appears DUPLICATED. Restore with undo and report this.",
+                                        grew, node_source.len()
+                                    ),
+                                    "E_MOVE_WOULD_DUPLICATE",
+                                );
+                            }
+                        }
+                        let _ = old_source_len;
                         let diff = generate_diff_string(&old_target, &new_target);
                         let pulse = generate_pulse(state, target_file, target_path);
                         tool_success_with_pulse(
