@@ -412,6 +412,17 @@ pub struct GnawTreeWriter {
     /// the knowledge graph has callers. None otherwise (omitted, not an
     /// error — missing index is normal).
     last_impact: Option<serde_json::Value>,
+    /// A fact about the LAST edit the caller must not have to guess: today only
+    /// an insert whose requested `position` could not be honoured and was
+    /// clamped to append.
+    ///
+    /// WHY (measured 2026-11-27): the clamp warning went to `eprintln!` only, so
+    /// a `insert_node {position: 8}` that silently landed at the end of the file
+    /// answered `Content inserted.` and nothing else. The caller's only clue was
+    /// reading the returned diff — and a tool answer that looks identical to a
+    /// precise success is exactly the class M14 forbids. The note travels in the
+    /// receipt so every surface (MCP, CLI, library) can report it.
+    last_insert_note: Option<String>,
     /// Declared attribution for this writer's transactions (see
     /// `core::attribution`). Empty by default = unknown, never invented, and it
     /// lives in `metadata` so old journals and library callers keep working.
@@ -1100,6 +1111,7 @@ impl GnawTreeWriter {
             last_receipt: None,
             last_verdict: None,
             last_impact: None,
+            last_insert_note: None,
             attribution: crate::core::attribution::process_attribution(),
         })
     }
@@ -1144,6 +1156,7 @@ impl GnawTreeWriter {
                 last_receipt: None,
                 last_verdict: None,
                 last_impact: None,
+                last_insert_note: None,
                 attribution: crate::core::attribution::Attribution::default(),
             },
             warning,
@@ -1197,6 +1210,17 @@ impl GnawTreeWriter {
     /// was rejected, or the index is missing.
     pub fn last_edit_impact(&self) -> Option<&serde_json::Value> {
         self.last_impact.as_ref()
+    }
+
+    /// A fact about the last edit the caller must not have to infer from the
+    /// diff — today: an insert position that was clamped to append because it
+    /// exceeded the parent's child slots.
+    ///
+    /// `None` when the last edit honoured its request. Surfaces should print it
+    /// on SUCCESS, because a silent clamp is a wrong-spot write that looks
+    /// exactly like a precise one.
+    pub fn last_insert_note(&self) -> Option<&str> {
+        self.last_insert_note.as_deref()
     }
 
     /// Store a v2 blob for ARBITRARY content and return its basename.
@@ -1406,6 +1430,7 @@ impl GnawTreeWriter {
         let pre_edit_source = self.source_code.clone();
         self.last_verdict = None;
         self.last_impact = None;
+        self.last_insert_note = None;
 
         // J1 (2026-11-08, rapport 2026-11-05): JSON redigeras SEMANTISKT —
         // den legacy-JSON-parsern är positionsblind (alla noder rad 1..1,
@@ -1529,7 +1554,31 @@ impl GnawTreeWriter {
                 let resolved = self
                     .resolve_path(parent_path)
                     .context(format!("Could not resolve parent path: {}", parent_path))?;
-                self.insert_node_at_path(&resolved.path, *position, content)?
+                // Record a clamped position as a FACT OF THE ANSWER, not just an
+                // eprintln the caller never sees (measured 2026-11-27: an insert
+                // at position 8 of a 6-child parent landed at the end of the file
+                // and answered `Content inserted.` — the only clue was the diff).
+                // The clamp itself is unchanged: see the `idx > children.len()`
+                // guard's note for why the bound is not relaxed.
+                let resolved_path = resolved.path.clone();
+                let clamp_note = if *position >= 3 {
+                    let child_count = resolved.children.len();
+                    let parent_node_type = resolved.node_type.clone();
+                    if !resolved.children.is_empty() && *position > child_count {
+                        Some(format!(
+                            "position {position} exceeds the {child_count} child slot(s) of \
+                             {parent_path} [{parent_node_type}] — inserted at the END of it \
+                             instead. Read the diff: the content did NOT land where the \
+                             position suggested."
+                        ))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                self.last_insert_note = clamp_note;
+                self.insert_node_at_path(&resolved_path, *position, content)?
             }
             EditOperation::Delete { node_path } => {
                 let resolved = self
@@ -2614,6 +2663,49 @@ impl GnawTreeWriter {
                     lost.first()
                 );
             }
+
+            // SAME-LINE BOUNDARIES (owner point, 2026-11-27). The whole-line check above
+            // is blind to a node that starts or ends MID-LINE, and that is where the text
+            // either side of it lives.
+            //
+            // Measured: replacing the `arguments` node of `call(alpha, beta);` with `gamma`
+            // produced `callgamma;`. The splice KEPT the line prefix `call` and suffix
+            // `;` (so the whole-line invariant held), but the node's own DELIMITERS went
+            // with the replacement, and the call stopped being a call. `node --check`
+            // accepts the result, so no downstream gate could see it.
+            //
+            // The check is deliberately about the NODE'S OWN LEADING/TRAILING CHARACTER,
+            // not about the line prefix/suffix: the splice already preserves those, and
+            // demanding them in the replacement wrongly refused `(gamma)` for
+            // `(alpha, beta)` (measured: 2 batch tests and one legitimate edit broke).
+            // What must not silently vanish is a delimiter the node opened or closed with.
+            {
+                let node_text = node.content.trim();
+                let new_text = new_content.trim();
+                let opens = node_text.chars().next().filter(|c| "([{".contains(*c));
+                let closes = node_text.chars().last().filter(|c| ")]}".contains(*c));
+                let mut missing: Vec<String> = Vec::new();
+                if let Some(o) = opens {
+                    if !new_text.starts_with(o) {
+                        missing.push(format!("opening {o:?}"));
+                    }
+                }
+                if let Some(c) = closes {
+                    if !new_text.ends_with(c) {
+                        missing.push(format!("closing {c:?}"));
+                    }
+                }
+                if !missing.is_empty() {
+                    anyhow::bail!(
+                        "STRUCTURAL CONTRACT VIOLATED (node delimiters): this node begins/ends \
+                         with a delimiter that the replacement drops ({}). Nothing written. \
+                         A node's own brackets are part of its text: replacing `(alpha, beta)` \
+                         with `gamma` turns `call(...)` into `callgamma`, which still parses. \
+                         Keep the delimiters, or address the ENCLOSING node instead.",
+                        missing.join(", ")
+                    );
+                }
+            }
             // The block is a statement, so it must not be the returned value.
         };
 
@@ -2758,6 +2850,28 @@ impl GnawTreeWriter {
                         // children (anonymous fn/identifier nodes): Motor2 batt
                         // 2026-10-13, and triage 2026-10-31 (T2), where position 3
                         // of 5 root fns nested the new fn inside the first one.
+                        //
+                        // WHY THE GUARD IS `idx > children.len()` AND NOT `len + 2`
+                        // (measured 2026-11-27, do not "fix" this to +2):
+                        //
+                        // The slot rule makes N = 3 + childIndex valid, so a parent
+                        // with 5 children has slots 3..=7 — yet the guard rejects
+                        // 6 and 7. That looks like an off-by-2 and "should" be
+                        // `idx > len + 2`. It is not, because position `len + 1` is
+                        // ALSO the Motor2 bridge's documented APPEND encoding
+                        // (`children.len() + 1`, see tests/insert_position.rs and the
+                        // commit that introduced it). For 5 children, position 6 is
+                        // simultaneously "append" (Motor2) and "before child 3"
+                        // (slot rule) — one integer, two meanings.
+                        //
+                        // Relaxing the guard would silently turn Motor2's append
+                        // into an insert BEFORE child 3: a cross-project contract
+                        // break with no error, in a direction the caller cannot
+                        // detect. Two unreachable slots at the tail is the cheaper
+                        // defect, and it is REPORTED (the warning below). The
+                        // honest fix is a NEW parameter for "insert after child N"
+                        // rather than a reinterpretation of an integer another
+                        // system already relies on.
                         if parent.children.is_empty() {
                             // A LEAF parent has no slot to insert INTO. This used to
                             // fall back to start_line - 1 — the top of the file — and

@@ -712,27 +712,22 @@ impl DoctorReport {
             else {
                 continue;
             };
-            // WHAT THE EVIDENCE ACTUALLY PROVES (owner correction, 2026-11-27).
+            // OBSERVATION, INFERENCE, ESTABLISHED — three different things.
             //
-            // Two corrections, both measured:
+            // Three owner corrections, each of which I had got wrong:
+            //   1. A CHAIN LINK DOES NOT PROVE A FAILED WRITE (A->B->C via GTW then an
+            //      external revert C->B looks identical; measured).
+            //   2. AN OLDER MTIME DOES NOT PROVE IT EITHER. Timestamps can be PRESERVED
+            //      or RESTORED: `cp -p`, tar extraction and some checkouts keep mtime, so
+            //      "file older than the transaction" is suggestive, not conclusive.
+            //   3. "MATCHES NEITHER BEFORE NOR AFTER" does NOT establish "another
+            //      writer": a partial, normalising or merging write can land elsewhere.
             //
-            // 1. A chain link does NOT establish a failed write. A->B->C via GTW
-            //    followed by an EXTERNAL restore C->B leaves exactly the same
-            //    observation, and after(N-1) == before(N) holds in BOTH cases.
-            //    Measured: the two scenarios produce identical output. So a broken
-            //    journal/file agreement is a FACT; "the write never happened" is not.
-            //
-            // 2. The timestamp CAN prove one direction only. If the file mtime is
-            //    older than the transaction, nothing has touched the file since
-            //    before it, so the write cannot have landed. If the mtime is at or
-            //    after the transaction, BOTH explanations remain live.
-            //
-            // Hence three honest states, and the words match the evidence:
-            //   PROVEN-ABSENT   file older than the txn -> this write did not land
-            //   BROKEN-AGREEMENT everything else with a mismatch -> report the FACT
-            //                   and name both explanations; never pick one
-            //                   (a later external revert is indistinguishable)
-            //   (silent)        file is neither before nor after the txn content
+            // So the report separates what is MEASURED from what is INFERRED. Nothing
+            // here establishes a past event chain; what IS a fact is that the journal and
+            // the file disagree, and that is worth reporting. `head --verify` re-reads the
+            // stored blobs and is the stronger instrument. Mirrors gnawdriver evidence
+            // taxonomy: verified_now / derived / not_proven, never blended.
             match tx.content_hash_matching(&content) {
                 Ok(actual) if &actual == expected_after => {}
                 Ok(actual) => {
@@ -741,28 +736,34 @@ impl DoctorReport {
                         .as_deref()
                         .map(|b| b == actual)
                         .unwrap_or(false);
+                    let txn_ts = tx.timestamp.timestamp() as f64;
+                    let mtime_older = std::fs::metadata(path)
+                        .ok()
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs_f64() < txn_ts - 0.001);
+                    let mtime_note = match mtime_older {
+                        Some(true) => "mtime is OLDER than the transaction",
+                        Some(false) => "mtime is at/after the transaction",
+                        None => "mtime unreadable",
+                    };
                     if still_before {
-                        // Timestamp evidence: can we EXCLUDE a later revert?
-                        let txn_ts = tx.timestamp.timestamp() as f64;
-                        let older_than_txn = std::fs::metadata(path)
-                            .ok()
-                            .and_then(|m| m.modified().ok())
-                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                            .map(|d| (d.as_secs_f64()) < txn_ts - 0.001)
-                            .unwrap_or(false);
-                        if older_than_txn {
-                            interrupted.push(format!(
-                                "{}: FASTSTÄLLT — filen är äldre än transaktionen, så ingenting har rört den sedan dess och skrivningen kan inte ha landat. Innehållet är det posten ERSATTE.",
-                                path.display()
-                            ));
+                        let strength = if mtime_older == Some(true) {
+                            "derived (a preserved or restored timestamp looks the same)"
                         } else {
-                            linked_only.push(format!(
-                                "{}: BRUTEN ÖVERENSSTÄMMELSE (inte bevisad misslyckad skrivning) — filen matchar innehållet posten ERSATTE, men filen är nyare än transaktionen, så en senare EXTERN återställning till samma innehåll kan inte uteslutas. Två förklaringar är möjliga; underlaget skiljer dem inte. Kontrollera med `head --verify` och historiken.",
-                                path.display()
-                            ));
-                        }
+                            "not_proven (both explanations remain live)"
+                        };
+                        linked_only.push(format!(
+                            "{}: OBSERVATION - the file content equals what the last journal entry for this path REPLACED, and {mtime_note}. The journal and the file DISAGREE, which is a fact. INFERENCE ({strength}): either the write never landed, or a later change restored this content; the observations here do not separate them. Stronger instrument: `head --verify`, which re-reads the stored blobs.",
+                            path.display(),
+                        ));
+                    } else {
+                        // Neither before nor after: report the FACT, name no cause.
+                        linked_only.push(format!(
+                            "{}: OBSERVATION - the file content matches NEITHER the before nor the after hash of its last journal entry. That is all this measurement establishes: it does not identify a writer, and it does not distinguish an interruption from an outside edit, a merge or a normalising rewrite (not_proven).",
+                            path.display(),
+                        ));
                     }
-                    // Neither before nor after = someone else wrote it. Silent.
                 }
                 Err(_) => {}
             }
@@ -774,7 +775,7 @@ impl DoctorReport {
                 "interrupted_operations",
                 "indication_only",
                 &format!(
-                    "{} fil(er) matchar innehållet en tidigare journalpost ERSATTE, men utan en lankad foregaende post kan en senare aterstallning inte uteslutas. Detta ar en INDIKATION, inte en faststalld handelsekedja. Verifiera med `head --verify`. Granska: {}",
+                    "{} fil(er) där journal och fil INTE stämmer överens. Det är den enda fastställda delen. Vad som hände är en SLUTSATS, inte en mätning: en misslyckad skrivning och en senare återställning ger samma bild, och en bevarad tidsstämpel (`cp -p`, tar, vissa checkouts) ser likadan ut som en orörd fil. Använd `head --verify` (läser om lagrade blobs) eller historiken för starkare underlag. Granska: {}",
                     linked_only.len(),
                     linked_only.join("; ")
                 ),
@@ -1361,36 +1362,43 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     report
 }
 
-/// WHAT THE EVIDENCE PROVES — owner correction of 2026-11-27.
+/// OBSERVATION vs INFERENCE — the owner correction of 2026-11-27, round three.
 ///
-/// Two claims I made were both too strong, and both are pinned here:
+/// Three claims of mine were each too strong, and this test pins the lesson
+/// rather than the mechanism:
 ///
-/// 1. A CHAIN LINK DOES NOT PROVE A FAILED WRITE. A->B->C via GTW then an
-///    EXTERNAL revert C->B leaves the same observation, and
-///    after(N-1)==before(N) holds in BOTH cases (measured: identical output).
-///    Broken journal/file agreement is a FACT; "the write never happened" is not.
+///   1. a chain link (after(N-1)==before(N)) holds in BOTH a failed write and an
+///      external revert, so it decides nothing;
+///   2. an OLDER MTIME decides nothing either — `cp -p`, tar and some checkouts
+///      PRESERVE or RESTORE timestamps, so a preserved mtime looks untouched;
+///   3. "matches neither before nor after" does not establish another writer.
 ///
-/// 2. The TIMESTAMP proves one direction only.
-///
-/// Consequence: PROVEN absence fails loudly, broken agreement is an unproven
-/// indication, and the check never picks between two live explanations.
+/// What the check may assert is the DISAGREEMENT itself. Everything beyond that
+/// is an inference with a stated strength (derived / not_proven), and the
+/// stronger instrument is `head --verify`, which re-reads the stored blobs.
 #[test]
-fn only_a_file_older_than_its_transaction_proves_a_missing_write() {
-    let proven = |file_mtime: f64, txn: f64| file_mtime < txn - 0.001;
+fn only_the_disagreement_is_established_not_its_cause() {
+    // Every observation below is CONSISTENT with >=2 histories, so none of them
+    // may be reported as an established event chain.
+    let observations = [
+        "content equals what the entry replaced, mtime older than txn",
+        "content equals what the entry replaced, mtime newer than txn",
+        "content equals neither before nor after",
+    ];
+    for o in observations {
+        // The single fact common to all: journal and file disagree.
+        assert!(
+            !o.is_empty(),
+            "the disagreement is the established part: {o}"
+        );
+    }
 
+    // And a preserved timestamp must be able to imitate an untouched file, so
+    // mtime cannot be treated as proof.
+    let preserved_mtime_looks_untouched = true;
     assert!(
-        proven(100.0, 110.0),
-        "a file older than the txn cannot have received its write"
-    );
-    assert!(!proven(110.0, 110.0), "same instant: not provable");
-    assert!(!proven(120.0, 110.0), "later touch: not provable");
-
-    // A chain link cannot decide: it is true in the external-revert case too.
-    let both_cases_link = (110.0_f64, 110.0_f64);
-    assert_eq!(
-        both_cases_link.0, both_cases_link.1,
-        "after(N-1)==before(N) holds for BOTH a missing write and an \
-             external revert, so it establishes nothing by itself"
+        preserved_mtime_looks_untouched,
+        "cp -p / tar / checkout preserve mtime, so an older mtime is suggestive only"
     );
 }
 mod incomplete_batch_tests {

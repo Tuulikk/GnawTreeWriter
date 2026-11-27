@@ -1810,7 +1810,7 @@ pub mod mcp_server {
             json!({
                 "name": "read_node",
                 "title": "Read node content",
-                "description": "Read the exact source text of ONE AST node by dot-path — the surgical alternative to dumping a whole file. WHEN: verifying content before or after an edit, or inspecting one function in a large file. RETURNS: the node's source code. Example: {\"file_path\": \"src/cli.rs\", \"node_path\": \"35.2.105\"}.",
+                "description": "Read the exact source text of ONE AST node by dot-path — the surgical alternative to dumping a whole file. WHEN: verifying content before or after an edit, or inspecting one function in a large file. RETURNS: a short header line `read_node <path> [<type>] <name>` (identity, so a wrong node cannot look like a successful read), a blank line, then the node's source text. THE HEADER IS NOT PART OF THE FILE — when using the text as a `quick_replace` old_string, drop the first line AND the blank line after it, or the anchor will not be found. The body is the node's TEXT: trailing blank lines are the boundary to the next node and are excluded (docs/SPAN_CONTRACT.md), which is what makes `read_node` -> `quick_replace(body -> \"\")` safe; the excluded separator is NOT part of the node. Example: {\"file_path\": \"src/cli.rs\", \"node_path\": \"35.2.105\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1885,14 +1885,14 @@ pub mod mcp_server {
             json!({
                 "name": "move_node",
                 "title": "Move node to new location",
-                "description": "Atomically move an AST node to another location — delete + reinsert in one transaction, optionally across files, so no half-moved state can exist. WHEN: relocating functions, methods or blocks between parents/files. RETURNS: a move report and transaction id (revert via undo). Example: {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_file\": \"b.rs\", \"target_path\": \"0\"}; target_file defaults to source_file.",
+                "description": "Atomically move an AST node to another location — delete + reinsert in one transaction, optionally across files, so no half-moved state can exist. The node is APPENDED at the END of target_path's span (position 1), and target_path is resolved on the POST-DELETE tree — an index that came after the source has shifted by one, so re-list before picking it. In NESTING formats (Markdown, HTML) naming the SIBLING you want to land after therefore yields sibling order: moving section X with target_path = <the section it should follow> reorders the document. In FLAT formats (e.g. top-level Rust fns) a sibling target has no interior to append into and the move is REFUSED (invalid syntax) — use `batch` with replace_text + insert_text there. WHEN: relocating functions, methods or blocks between parents/files, and reordering Markdown sections. RETURNS: a move report and transaction id (revert via undo). Example: {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_file\": \"b.rs\", \"target_path\": \"0\"}; target_file defaults to source_file.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "source_file": { "type": "string", "description": "File containing the node" },
                         "source_path": { "type": "string", "description": "Dot-path of the node to move" },
                         "target_file": { "type": "string", "description": "Destination file (default: same as source_file)" },
-                        "target_path": { "type": "string", "description": "Destination parent dot-path" }
+                        "target_path": { "type": "string", "description": "Destination to append INTO, addressed on the POST-DELETE tree (indices after the source have shifted by one). For Markdown reordering, name the SIBLING section the moved one should follow." }
                     },
                     "required": ["source_file", "source_path", "target_path"]
                 }
@@ -1906,7 +1906,7 @@ pub mod mcp_server {
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file" },
                         "parent_path": { "type": "string", "description": "Dot-path of the parent to insert into" },
-                        "position": { "type": "integer", "description": "Where to insert, NOT a plain child index: 0 = at the parent's start (after `{` if the parent begins with one; line 1 for the file root), 1 = append to the parent's end (end of file for the root, before `}` for a braced parent; this is the default), 2 = after the last UI property, N >= 3 = BEFORE child number N-3. Children are in SOURCE ORDER and INCLUDE attribute (`#[…]`) and comment nodes, so a struct's `#[derive]` occupies its own slot immediately before the item — the slot resolves to the START of the addressed item's attached block, never between an item and its derives. `parent_path: \"\"` addresses the file root while `\"0\"` addresses the root's FIRST CHILD" },
+                        "position": { "type": "integer", "description": "Where to insert, NOT a plain child index: 0 = at the parent's start (after `{` if the parent begins with one; line 1 for the file root), 1 = append to the parent's end (end of file for the root, before `}` for a braced parent; this is the default), 2 = after the last UI property, N >= 3 = BEFORE child number N-3 — i.e. the SLOT index is N-3, so N = 3 + (0-based child index). A position that addresses a slot at or past the child count APPENDS instead of erroring (this is what makes the Motor2 encoding `children.len() + 1` mean append); the clamp is reported only on stderr, NOT in the tool answer, so a caller that must be certain of the landing spot should read the returned diff. Children are in SOURCE ORDER and INCLUDE attribute (`#[…]`) and comment nodes, so a struct's `#[derive]` occupies its own slot immediately before the item — the slot resolves to the START of the addressed item's attached block, never between an item and its derives. `parent_path: \"\"` addresses the file root while `\"0\"` addresses the root's FIRST CHILD" },
                         "content": { "type": "string", "description": "Code to insert (validated as code before write)" }
                     },
                     "required": ["file_path", "parent_path", "content"]
@@ -4487,8 +4487,22 @@ or list_nodes for a flat index of this file.",
             Ok(rep) => {
                 let diff = crate::core::text_edit::render_replacement_diff(&rep);
                 let verb = if preview { "would change" } else { "changed" };
+                // Size of the change IN THE ANSWER (docs/SPAN_CONTRACT.md §4.3):
+                // a text-anchored op cannot know whether the caller's anchor
+                // accidentally included a separator or a trailing paragraph, so
+                // it must SAY how much disappeared instead of leaving that to an
+                // external diff after the fact.
+                let (removed, added) = (rep.lines_removed(), rep.lines_added());
+                let delta = rep.bytes_changed_delta();
+                let size = format!(
+                    "{}{} line(s) removed, {} added, {:+} byte(s)",
+                    if preview { "would be " } else { "" },
+                    removed,
+                    added,
+                    delta
+                );
                 let text = format!(
-                    "quick_replace: {} occurrence(s) {verb} in {file_path}{}.\n\n{diff}",
+                    "quick_replace: {} occurrence(s) {verb} in {file_path} — {size}{}.\n\n{diff}",
                     rep.occurrences,
                     match &rep.transaction_id {
                         Some(id) => format!(" (txn {id})"),
@@ -4500,6 +4514,9 @@ or list_nodes for a flat index of this file.",
                     Some(json!({
                         "occurrences": rep.occurrences,
                         "changed": rep.changed(),
+                        "lines_removed": removed,
+                        "lines_added": added,
+                        "bytes_changed": delta,
                         "transaction_id": rep.transaction_id,
                         "preview": preview,
                         "diff": diff,
@@ -6666,6 +6683,26 @@ or list_nodes for a flat index of this file.",
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
                 let old_source = w.get_source().to_string();
+                // AN UNREACHABLE POSITION IS REFUSED BEFORE ANY WRITE (owner point,
+                // 2026-11-27). Writing first and reporting "not where you asked"
+                // afterwards leaves the caller with a change they did not request.
+                //
+                // The position CONTRACT is Motor2's (`len + 1` = append) and must not be
+                // reinterpreted — see docs/SPAN_CONTRACT.md §6. What changes is the
+                // failure mode: a position the validator would clamp is an ERROR that
+                // says so, instead of a substitution the caller must read a note to
+                // discover.
+                let child_slots = w.analyze().children.len();
+                let asks_beyond = position >= 3 && position > child_slots + 2;
+                if asks_beyond {
+                    return tool_error_code(
+                        format!(
+                            "position {position} is not reachable for a parent with {child_slots} child slot(s). Positions are: 0 = prepend, 1 = append, 2 = after the last ui_property, N >= 3 = before child N-3, so the valid range is 3..={}. The two highest slots are reserved because len+1 is the documented APPEND encoding for the Motor2 bridge - one integer, two meanings - so this tool will not reinterpret it. Use position 1 for append, or name the child to insert before. Nothing written.",
+                            child_slots + 2
+                        ),
+                        "E_POSITION_UNREACHABLE",
+                    );
+                }
                 let op = EditOperation::Insert {
                     parent_path: parent_path.to_string(),
                     position,
@@ -6688,11 +6725,23 @@ or list_nodes for a flat index of this file.",
                 bump_duplex_metric(&state.project_root, "validated");
                 bump_duplex_metric(&state.project_root, "applied");
                 let pulse = generate_pulse(state, file_path, parent_path); // Pulse for parent
+                                                                           // A clamped position is a wrong-spot write that would otherwise
+                                                                           // look like a precise one (measured 2026-11-27: position 8 of a
+                                                                           // 6-child parent answered `Content inserted.` and landed last).
+                let clamp_note = w.last_insert_note().map(str::to_string);
+                let header = match &clamp_note {
+                    Some(n) => {
+                        format!("⚠ Content inserted, but NOT where the position asked: {n}\n")
+                    }
+                    None => "Content inserted.\n".to_string(),
+                };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("Content inserted.\nDiff:\n{}", diff),
+                        format!("{header}Diff:\n{diff}"),
                         Some(json!({
                             "diff": diff,
+                            "position_honoured": clamp_note.is_none(),
+                            "insert_note": clamp_note,
                             "transaction_id": w.last_transaction_id(),
                             "verified": w.last_edit_receipt().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": w.last_edit_receipt().map(|r| r.bytes_changed).unwrap_or(0)
