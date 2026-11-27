@@ -195,6 +195,7 @@ pub mod island_scan;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod address;
 pub mod age;
 pub mod alf;
 pub mod anchor;

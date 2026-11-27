@@ -1026,6 +1026,16 @@ pub mod mcp_server {
                         let pattern = validate_arg("pattern")?;
                         Ok(handle_search_nodes(fp, pattern))
                     }
+                    "locate" => {
+                        let fp = validate_arg("file_path")?;
+                        Ok(handle_locate(
+                            fp,
+                            arguments.get("line").and_then(Value::as_u64),
+                            arguments.get("column").and_then(Value::as_u64),
+                            arguments.get("name").and_then(Value::as_str),
+                            arguments.get("kind").and_then(Value::as_str),
+                        ))
+                    }
                     "read_node" => {
                         let fp = validate_arg("file_path")?;
                         let np = validate_arg("node_path")?;
@@ -1283,6 +1293,7 @@ pub mod mcp_server {
             "get_semantic_report",
             "search_nodes",
             "read_node",
+            "locate",
             "edit_node",
             "move_node",
             "insert_node",
@@ -1692,6 +1703,22 @@ pub mod mcp_server {
                 }
             }),
             json!({
+                "name": "locate",
+                "title": "Resolve an observation to a node path",
+                "description": "Turn what you SAW into an exact structural node path — the missing link between reading/searching and editing. WHEN: you have a LINE number from a diff, a log, or a file view and need the node to edit; you have a (line,column) position; or you know a declaration's name but not its path. Prefer this over guessing a dot-path (a wrong guess silently edits a different node) and over reading a large region to find the target. INPUT: exactly one of `line`, `line`+`column`, or `name` (+ optional `kind`, a substring of the node type — 'function' matches both function_item and function_definition). RETURNS: {node: {path,type,name,start,end}, containers: [narrowest..file], enclosing_declaration: {path,type,name}} — the ancestry is included so you can choose granularity (the exact hit OR its function) without a second call. An out-of-range line is an ERROR, never a silent fallback to the file root. Example: {\"file_path\": \"src/core/mod.rs\", \"line\": 885}.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": { "type": "string", "description": "Path to the file" },
+                        "line": { "type": "integer", "description": "1-based line number to resolve" },
+                        "column": { "type": "integer", "description": "Optional 1-based column, for byte-precise position" },
+                        "name": { "type": "string", "description": "Declaration name to find (alternative to line)" },
+                        "kind": { "type": "string", "description": "With name: substring of the node type (default: any declaration)" }
+                    },
+                    "required": ["file_path"]
+                }
+            }),
+            json!({
                 "name": "read_node",
                 "title": "Read node content",
                 "description": "Read the exact source text of ONE AST node by dot-path — the surgical alternative to dumping a whole file. WHEN: verifying content before or after an edit, or inspecting one function in a large file. RETURNS: the node's source code. Example: {\"file_path\": \"src/cli.rs\", \"node_path\": \"35.2.105\"}.",
@@ -1752,12 +1779,12 @@ pub mod mcp_server {
             json!({
                 "name": "quick_insert",
                 "title": "Insert text after a matched line",
-                "description": "Insert content immediately AFTER (or before) the lines matching an anchor, without hunting for a node path — the insertion counterpart to quick_replace. WHAT: literal (not regex) line matching; `unique:true` requires the anchor to match exactly one line and refuses otherwise, so a bulk insert cannot silently land in the wrong place; the file is parsed BEFORE writing. WHEN: adding an import to a block, inserting a statement after a known line, or stamping the same line into several spots. For a structurally positioned insert, insert_node is safer. RETURNS: {inserted, diff, transaction_id}. Refuses when the anchor matches nothing (or, with unique, more than once) or when the result would not parse. Example: {\"file_path\": \"a.rs\", \"after\": \"use std::fmt;\", \"content\": \"use std::io;\", \"unique\": true}.",
+                "description": "Insert content immediately AFTER (or before) the lines matching an anchor, without hunting for a node path — the insertion counterpart to quick_replace. WHAT: the anchor is a REGULAR EXPRESSION matched against ONE line at a time (it is NOT a literal string): escape metacharacters (`Vec::new(),` → `Vec::new\\(\\),`, `^…$` for a whole-line match) and note that a multi-line anchor can never match. `unique:true` requires the anchor to match exactly one line and refuses otherwise, so a bulk insert cannot silently land in the wrong place; the file is parsed BEFORE writing. WHEN: adding an import to a block, inserting a statement after a known line, or stamping the same line into several spots. For a structurally positioned insert, insert_node is safer. RETURNS: {inserted, diff, transaction_id}. Refuses when the anchor matches nothing (or, with unique, more than once) or when the result would not parse. Example: {\"file_path\": \"a.rs\", \"after\": \"^use std::fmt;$\", \"content\": \"use std::io;\", \"unique\": true}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file" },
-                        "after": { "type": "string", "description": "Literal line/lines to match (every match gets the insertion, unless unique is set)" },
+                        "after": { "type": "string", "description": "Anchor pattern — a REGULAR EXPRESSION matched against ONE line at a time (`^…$` for a whole-line match). Escape metacharacters: `Vec::new(),` must be written `Vec::new\\(\\),`; `{`/`(`/`)` are groups/quantifiers, not literals. A multi-line anchor never matches (matching is per line). Every matching line gets the insertion, unless unique is set" },
                         "content": { "type": "string", "description": "Text to insert" },
                         "unique": { "type": "boolean", "description": "Require exactly one matching line; more than one is an error instead of a bulk insert (default false)" },
                         "before": { "type": "boolean", "description": "Insert BEFORE the matched line instead of after (default false)" },
@@ -1790,7 +1817,7 @@ pub mod mcp_server {
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file" },
                         "parent_path": { "type": "string", "description": "Dot-path of the parent to insert into" },
-                        "position": { "type": "integer", "description": "Child index to insert at (default 1)" },
+                        "position": { "type": "integer", "description": "Where to insert, NOT a plain child index: 0 = at the parent's start (after `{` if the parent begins with one; line 1 for the file root), 1 = append to the parent's end (end of file for the root, before `}` for a braced parent; this is the default), 2 = after the last UI property, N >= 3 = BEFORE child number N-3. Children are in SOURCE ORDER and INCLUDE attribute (`#[…]`) and comment nodes, so a struct's `#[derive]` occupies its own slot immediately before the item — the slot resolves to the START of the addressed item's attached block, never between an item and its derives. `parent_path: \"\"` addresses the file root while `\"0\"` addresses the root's FIRST CHILD" },
                         "content": { "type": "string", "description": "Code to insert (validated as code before write)" }
                     },
                     "required": ["file_path", "parent_path", "content"]
@@ -5961,6 +5988,144 @@ or list_nodes for a flat index of this file.",
         }
         tool_error(
             "diff needs either {old_file, new_file} (file-to-file) or {file_path, old_path, node_path} (node-to-node in one file) — nothing to compare without them.".to_string(),
+        )
+    }
+
+    /// Resolve an OBSERVATION (line, position, or name) to a node path.
+    ///
+    /// WHY (owner directive 2026-11-27, point 2): the expensive failure in agent
+    /// work is not a wrong edit — it is the step before it, where the agent has a
+    /// line number from a diff or a semantic hit and turns it into a dot-path.
+    /// Guessing produces a silently different node; reading the surrounding region
+    /// produces 200 lines of context for one target. `core::address` resolves it
+    /// from spans that already exist.
+    fn handle_locate(
+        file_path: &str,
+        line: Option<u64>,
+        column: Option<u64>,
+        name: Option<&str>,
+        kind: Option<&str>,
+    ) -> Value {
+        let w = match GnawTreeWriter::new(file_path) {
+            Ok(w) => w,
+            Err(e) => {
+                return tool_error_code(
+                    format!(
+                        "IO error: {} — check the path exists and points at a supported \
+                             source file",
+                        e
+                    ),
+                    "E_FILE_NOT_FOUND",
+                )
+            }
+        };
+
+        let resolved = match (line, name) {
+            (Some(_), Some(_)) => {
+                return tool_error_code(
+                    "Give EITHER `line` (with optional `column`) OR `name`, not both — \
+                         two answers in one request would silently pick one"
+                        .to_string(),
+                    "E_DECLARED_ARGUMENTS",
+                )
+            }
+            (Some(l), None) => match column {
+                Some(c) => crate::core::address::at_position(w.analyze(), l as usize, c as usize),
+                None => crate::core::address::at_line(w.analyze(), l as usize),
+            },
+            (None, Some(n)) => crate::core::address::named(w.analyze(), kind.unwrap_or(""), n),
+            (None, None) => {
+                return tool_error_code(
+                    "locate needs `line` (optionally with `column`) or `name` — see the tool \
+                         description for the two shapes"
+                        .to_string(),
+                    "E_DECLARED_ARGUMENTS",
+                )
+            }
+        };
+
+        let Some(addr) = resolved else {
+            // NAMED ABSENCE, never a fallback: a line past EOF and an unknown name
+            // are different failures with different fixes, and answering either
+            // with "the root" would look like success.
+            let what = match (line, name) {
+                (Some(l), _) => format!(
+                    "line {l} is not inside {file_path} (the file has {} line(s))",
+                    w.get_source().lines().count()
+                ),
+                (_, Some(n)) => format!(
+                    "no declaration named {n:?} in {file_path} — the name must match exactly; \
+                         use get_skeleton or list_nodes to see the names that exist"
+                ),
+                _ => "no target given".to_string(),
+            };
+            return tool_error_code(
+                format!("{what}. Nothing resolved — this is not a fallback to the file root."),
+                "E_NOT_FOUND",
+            );
+        };
+
+        let node = json!({
+            "path": addr.node.path,
+            "type": addr.node.node_type,
+            "name": addr.node.name,
+            "start": addr.node.start_line,
+            "end": addr.node.end_line,
+        });
+        let containers: Vec<Value> = addr
+            .containers
+            .iter()
+            .map(|c| {
+                json!({
+                    "path": c.path,
+                    "type": c.node_type,
+                    "name": c.name,
+                    "start": c.start_line,
+                    "end": c.end_line,
+                })
+            })
+            .collect();
+        let decl = crate::core::address::declaration_for(w.analyze(), &addr).map(|d| {
+            json!({
+                "path": d.path,
+                "type": d.node_type,
+                "name": d.name,
+                "start": d.start_line,
+                "end": d.end_line,
+            })
+        });
+
+        let summary = match &decl {
+            Some(d) if d["path"] != node["path"] => format!(
+                "resolved by {}: node {} [{}] — inside {} [{}] {}",
+                addr.via,
+                node["path"].as_str().unwrap_or("?"),
+                node["type"].as_str().unwrap_or("?"),
+                d["path"].as_str().unwrap_or("?"),
+                d["type"].as_str().unwrap_or("?"),
+                d["name"].as_str().unwrap_or("(unnamed)")
+            ),
+            _ => format!(
+                "resolved by {}: node {} [{}] {}",
+                addr.via,
+                node["path"].as_str().unwrap_or("?"),
+                node["type"].as_str().unwrap_or("?"),
+                node["name"].as_str().unwrap_or("(unnamed)")
+            ),
+        };
+
+        tool_success(
+            summary,
+            Some(json!({
+                "node": node,
+                "containers": containers,
+                "enclosing_declaration": decl,
+                "via": addr.via,
+                // Stated plainly: this resolves STRUCTURE, and the caller should
+                // confirm the type/name before editing (a line can sit inside a
+                // comment, which is a valid but usually unwanted target).
+                "next": "verify the type/name above, then read_node or edit_node with `path`",
+            })),
         )
     }
 
