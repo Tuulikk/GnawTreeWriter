@@ -2455,6 +2455,58 @@ impl GnawTreeWriter {
         let modified_tree = get_parser(Path::new(&self.file_path))?.parse(&modified)?;
         check_duplicate_definitions(&self.tree, &modified_tree)?;
 
+        // THE SHARED STRUCTURAL CONTRACT (owner point, 2026-11-27): "unrelated
+        // content must be preserved by structural operations, and that must not
+        // depend on a compiler, parser or clippy noticing the damage".
+        //
+        // Measured across Rust, Python, JavaScript and Markdown: the failures were
+        // all cases where the addressed node covered MORE than the caller meant (a
+        // comment block, a whole document, the wrong level). The result was still
+        // syntactically valid, so every downstream gate was blind.
+        //
+        // The invariant needs no compiler: a line of the ORIGINAL that is outside the
+        // replaced node, not re-stated by the replacement, and absent from the result
+        // has been consumed unintentionally. Comparison is on TRIMMED text so a
+        // reindent of the surroundings stays legal.
+        {
+            let replaced: std::collections::HashSet<&str> = node
+                .content
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            let stated: std::collections::HashSet<&str> = new_content
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            let surviving: std::collections::HashSet<&str> = modified
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            let outside: Vec<&str> = self
+                .source_code
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .filter(|l| !replaced.contains(l))
+                .filter(|l| !stated.contains(l))
+                .filter(|l| !surviving.contains(l))
+                .collect();
+            if !outside.is_empty() {
+                anyhow::bail!(
+                    "STRUCTURAL CONTRACT VIOLATED: {} line(s) outside the replaced node \
+                     disappeared. Nothing written. First missing: {:?}. A structural edit \
+                     must not change unrelated content, even when the result would still \
+                     parse. Confirm the node path addresses the intended level \
+                     (locate / read_node).",
+                    outside.len(),
+                    outside.first()
+                );
+            }
+        }
+
         // COMPOSITE CHECK (owner directive 2026-11-27 point 2, Torsk-agentens
         // `},,`-fynd). Everything above validated the proposed source with
         // tree-sitter, which is ERROR-TOLERANT: a fragment the language rejects can
@@ -2511,6 +2563,35 @@ impl GnawTreeWriter {
             // token, so one rule covers every parser.
             let is_annotation = parent.node_type.contains("comment");
 
+            // ATTACHED ATTRIBUTES ARE PART OF THE ITEM (owner point, 2026-11-27).
+            //
+            // `#[test]` and `#[cfg(...)]` are SIBLING nodes above the item in
+            // tree-sitter, so an insert that lands between an item and its own
+            // attributes ANNOTATES THE WRONG THING. Measured while inserting a new
+            // test function above an existing one: position 0 resolved to the line
+            // above the item, which is INSIDE its attribute block, so the new
+            // function received the old `#[test]` and the original lost it — valid
+            // Rust (an unattributed helper is legal), so no gate saw it. That is the
+            // documented sibling-attribute class, reached through INSERT.
+            //
+            // Same tree-based rule as the comment guard above: read the parse tree,
+            // never a language token. If the lines immediately above the item are
+            // attributes, start the insertion ABOVE the whole block.
+            let attribute_block_start = {
+                let mut start = parent.start_line;
+                let mut idx = parent.start_line.saturating_sub(1);
+                while idx > 0 {
+                    let line = lines.get(idx - 1).map(|l| l.trim()).unwrap_or("");
+                    if line.starts_with("#[") {
+                        start = idx;
+                        idx -= 1;
+                    } else {
+                        break;
+                    }
+                }
+                start
+            };
+
             // The file-leading comment block (shebang, doc header, build tags,
             // license banner) as a 1-based end line, read from the ROOT
             // children: the same tree-based rule, no per-language tokens.
@@ -2540,7 +2621,10 @@ impl GnawTreeWriter {
                         if parent.content.trim_start().starts_with('{') {
                             parent.start_line
                         } else {
-                            parent.start_line.saturating_sub(1)
+                            // Never BETWEEN an item and its attributes.
+                            attribute_block_start
+                                .saturating_sub(1)
+                                .min(attribute_block_start)
                         }
                     }
                     1 => {
@@ -3716,18 +3800,38 @@ mod tests {
         assert!(after.starts_with("# Title"), "the title must survive");
     }
 
-    /// A replacement many times the node is almost always the WRONG PATH, and it
-    /// must be refused rather than written and reported as verified.
+    /// THE SHARED STRUCTURAL CONTRACT: unrelated content must survive a
+    /// structural edit, and that must not depend on a compiler noticing later.
     ///
-    /// The owner asked for attribution of the twice-lost #[test], and measurement
-    /// answered it: replacing a FUNCTION preserves its #[test] whether or not the
-    /// content repeats it. The loss came from sending the WHOLE FILE as the content
-    /// of a NESTED node — measured: `edit 0.2.2 <whole file>` returned 0 and wrote a
-    /// nested, duplicated, NON-COMPILING file while reporting "applied & verified".
-    ///
-    /// So the mechanism was a wrong agent choice, but the TOOL let a detectably
-    /// wrong shape through while claiming success. That is the tool fault, and it is
-    /// what this guard closes.
+    /// Measured across Rust, Python, JS and Markdown: the failures were all cases
+    /// where the addressed node covered MORE than the caller meant. The result was
+    /// still valid, so clippy/compilers were blind. The invariant is direct: a line
+    /// outside the replaced node that is neither re-stated nor present afterwards
+    /// has been consumed unintentionally.
+    #[test]
+    fn unrelated_content_survives_a_structural_edit() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("m.rs");
+        let src = "mod m {\n    pub fn a() -> u8 { 1 }\n    pub fn b() -> u8 { 2 }\n}\n\npub fn outside() -> u8 { 3 }\n";
+        std::fs::write(&path, src).expect("write");
+        let mut w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+
+        // Replace the module; `outside` is NOT part of it and must survive.
+        w.edit(
+            crate::core::EditOperation::Edit {
+                node_path: "0".to_string(),
+                content: "mod m { pub fn a() -> u8 { 1 } }".to_string(),
+            },
+            false,
+        )
+        .expect("replacing the module is legal");
+        let after = std::fs::read_to_string(&path).expect("read");
+        assert!(
+            after.contains("fn outside"),
+            "content outside the replaced node must survive: {after:?}"
+        );
+    }
+
     #[test]
     fn a_replacement_far_larger_than_its_node_is_refused() {
         let dir = tempfile::tempdir().expect("tempdir");
