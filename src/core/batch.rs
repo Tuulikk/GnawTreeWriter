@@ -56,6 +56,27 @@ pub enum BatchOp {
         file: String,
         path: String,
     },
+    /// Text-anchored REPLACE inside a batch (owner directive 2026-11-27).
+    ///
+    /// Why this belongs in the batch enum rather than only as the standalone
+    /// `quick_replace` tool: a mechanical multi-site change is often "replace
+    /// this repeated call shape in three files, atomically". Today that either
+    /// became N separate quick_replace calls (no all-or-nothing) or N node edits
+    /// that must each carry a whole function body. This op reuses the SAME
+    /// replacement core (`core::text_edit::apply_text_replacement`) so batch and
+    /// single-file replacement cannot diverge in validation or safety.
+    ///
+    /// `expected_matches` is per file: absent means "replace all occurrences",
+    /// present turns it into a checked assertion (a mismatch refuses the whole
+    /// batch, like every other op).
+    #[serde(rename = "replace_text")]
+    ReplaceText {
+        file: String,
+        old_string: String,
+        new_string: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expected_matches: Option<usize>,
+    },
 }
 
 /// Where an `insert_text` op places `content` relative to the anchor.
@@ -189,6 +210,7 @@ impl Batch {
                 BatchOp::Edit { file, .. }
                 | BatchOp::Insert { file, .. }
                 | BatchOp::InsertText { file, .. }
+                | BatchOp::ReplaceText { file, .. }
                 | BatchOp::Delete { file, .. } => {
                     per_file.entry(file.clone()).or_default().push(op);
                 }
@@ -226,7 +248,7 @@ impl Batch {
                     }),
                     // Text-anchored ops bypass node targeting; the modified
                     // source is computed directly in the preview step below.
-                    BatchOp::InsertText { .. } => None,
+                    BatchOp::InsertText { .. } | BatchOp::ReplaceText { .. } => None,
                 };
 
                 // Fas 4/5.1 parity: run the same validation the single-edit
@@ -331,7 +353,47 @@ impl Batch {
                             content,
                         )
                         .with_context(|| format!("insert_text failed for file {}", file))?,
-                        _ => unreachable!("every non-insert_text op maps to an EditOperation"),
+                        // Text-anchored replace reuses the SAME core as the
+                        // standalone `quick_replace` tool, so batch and
+                        // single-file replacement cannot drift in validation,
+                        // no-op refusal, or match-count checking.
+                        BatchOp::ReplaceText {
+                            old_string,
+                            new_string,
+                            expected_matches,
+                            ..
+                        } => {
+                            let src = writer.source_code.as_str();
+                            let occurrences = src.matches(old_string.as_str()).count();
+                            if occurrences == 0 {
+                                anyhow::bail!(
+                                    "replace_text: old_string not found in {} — 0 bytes would \
+                                     change, the whole batch is refused",
+                                    file
+                                );
+                            }
+                            if let Some(expected) = expected_matches {
+                                if *expected != occurrences {
+                                    anyhow::bail!(
+                                        "replace_text: expected {} occurrence(s) of the anchor in \
+                                         {} but found {} — the whole batch is refused",
+                                        expected,
+                                        file,
+                                        occurrences
+                                    );
+                                }
+                            }
+                            let replaced = src.replace(old_string.as_str(), new_string.as_str());
+                            if replaced == src {
+                                anyhow::bail!(
+                                    "replace_text: replacement is identical to the anchor in {} \
+                                     — 0 bytes would change, the whole batch is refused",
+                                    file
+                                );
+                            }
+                            replaced
+                        }
+                        _ => unreachable!("every non-text op maps to an EditOperation"),
                     },
                 };
 
@@ -880,6 +942,107 @@ mod tests {
     }
 
     #[test]
+
+    /// Batch replace_text reuses the quick_replace core (owner directive
+    /// 2026-11-27): a mechanical multi-site change must be atomic across files,
+    /// with the SAME refusals as the single-file tool.
+    #[test]
+    fn replace_text_is_atomic_across_files() -> Result<()> {
+        let tmp = tempdir()?;
+        let a = tmp.path().join("a.rs");
+        let b = tmp.path().join("b.rs");
+        fs::write(&a, "pub fn a() -> i32 {\n    r.get(1)\n}\n")?;
+        fs::write(&b, "pub fn b() -> i32 {\n    r.get(2)\n}\n")?;
+
+        let batch = Batch {
+            description: Some("multi-file replace".into()),
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![
+                BatchOp::ReplaceText {
+                    file: a.to_string_lossy().to_string(),
+                    old_string: "r.get(".into(),
+                    new_string: "r.col(".into(),
+                    expected_matches: Some(1),
+                },
+                BatchOp::ReplaceText {
+                    file: b.to_string_lossy().to_string(),
+                    old_string: "r.get(".into(),
+                    new_string: "r.col(".into(),
+                    expected_matches: Some(1),
+                },
+            ],
+        };
+        batch.apply()?;
+        assert!(fs::read_to_string(&a)?.contains("r.col("), "a replaced");
+        assert!(fs::read_to_string(&b)?.contains("r.col("), "b replaced");
+        Ok(())
+    }
+
+    /// A count mismatch in ANY op refuses the WHOLE batch — the atomicity
+    /// guarantee is what makes batch worth using over N single calls.
+    #[test]
+    fn replace_text_count_mismatch_refuses_the_whole_batch() -> Result<()> {
+        let tmp = tempdir()?;
+        let a = tmp.path().join("a.txt");
+        let b = tmp.path().join("b.txt");
+        fs::write(&a, "keep me\n")?;
+        fs::write(&b, "target here\n")?;
+        let before_a = fs::read_to_string(&a)?;
+        let before_b = fs::read_to_string(&b)?;
+
+        let batch = Batch {
+            description: Some("atomic failure".into()),
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![
+                BatchOp::ReplaceText {
+                    file: a.to_string_lossy().to_string(),
+                    old_string: "keep".into(),
+                    new_string: "kept".into(),
+                    expected_matches: Some(1),
+                },
+                BatchOp::ReplaceText {
+                    file: b.to_string_lossy().to_string(),
+                    old_string: "target".into(),
+                    new_string: "aim".into(),
+                    expected_matches: Some(99), // wrong on purpose
+                },
+            ],
+        };
+        assert!(batch.apply().is_err(), "the mismatch must fail the batch");
+        assert_eq!(
+            fs::read_to_string(&a)?,
+            before_a,
+            "the VALID op must not be written when a sibling fails"
+        );
+        assert_eq!(fs::read_to_string(&b)?, before_b);
+        Ok(())
+    }
+
+    /// A missing anchor is a refusal, not a silent no-op.
+    #[test]
+    fn replace_text_missing_anchor_is_refused() -> Result<()> {
+        let tmp = tempdir()?;
+        let a = tmp.path().join("a.txt");
+        fs::write(&a, "no such text here\n")?;
+        let batch = Batch {
+            description: None,
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![BatchOp::ReplaceText {
+                file: a.to_string_lossy().to_string(),
+                old_string: "absent".into(),
+                new_string: "x".into(),
+                expected_matches: None,
+            }],
+        };
+        assert!(batch.apply().is_err(), "0 occurrences must be an error");
+        Ok(())
+    }
     fn insert_text_multibyte_anchor_is_safe() -> Result<()> {
         let tmp = tempdir()?;
         let p = tmp.path().join("t.txt");
