@@ -61,6 +61,15 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
     m.insert("delete", Mcp("delete_node"));
     m.insert("redo", Mcp("redo"));
     m.insert("doctor", Mcp("doctor"));
+    // `daemons` inspects THIS MACHINE's running MCP processes (/proc), not a
+    // project. Exposing it over MCP would ask a model to decide about process
+    // termination from inside the process being inspected — and intervention is
+    // deliberately a human decision (owner directive 2026-11-27). The script
+    // `daemon-hygiene.sh` consumes the CLI's verdict; that is the intended seam.
+    m.insert(
+        "daemons",
+        Exempt("machine-scoped process observation; intervention is a human decision"),
+    );
     // `status` and `doctor` answer the same question ("is GTW alive and sane?")
     // from two angles; MCP exposes the one that diagnoses rather than reports.
     m.insert(

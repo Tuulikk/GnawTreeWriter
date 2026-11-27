@@ -165,11 +165,59 @@ for p in $pids; do
 done
 
 echo
+# THE CONTRACT IS THE SOURCE OF TRUTH (owner directive 2026-11-27 point 3).
+#
+# The table above is a human view. The DECISION comes from
+# `gnawtreewriter daemons --json`, which owns the identity contract
+# (pid+start-ticks+boot, live-channel evidence, may_intervene with a stated
+# reason) — the same separation Motor2 and gnawdriver use. Re-implementing the
+# rule in bash would let the two drift, which is exactly the "two identities for
+# one session" class their handover warns about.
+#
+# `--force-stale` deliberately bypasses the contract: that is a human override
+# with the table in front of them.
+if command -v gnawtreewriter >/dev/null 2>&1; then
+    verdict_json=$(gnawtreewriter daemons --idle-min "$MIN_IDLE" --json 2>/dev/null || echo "")
+else
+    verdict_json=""
+fi
+
+if [ -n "$verdict_json" ]; then
+    # Read the contract's decision instead of recomputing it.
+    contract_reapable=$(printf '%s' "$verdict_json" | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    print(''); raise SystemExit
+pids=[str(x['pid']) for x in d.get('daemons',[]) if x.get('may_intervene')]
+print(' '.join(pids))
+" 2>/dev/null)
+    if [ -n "$contract_reapable" ]; then
+        for p in $contract_reapable; do
+            if [ "$MIN_AGE" -gt 0 ]; then
+                # The operator's age filter is an ADDITIONAL restriction.
+                age=$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')
+                [ -n "$age" ] && [ "$((age / 60))" -lt "$MIN_AGE" ] && continue
+            fi
+            stale="$stale $p"
+            count=$((count + 1))
+        done
+    elif [ "$FORCE_STALE" -eq 0 ]; then
+        # The contract says nothing is inert. Trust it over the local heuristic.
+        count=0
+        stale=""
+    fi
+fi
+
 if [ "$count" -eq 0 ]; then
-    echo "Nothing to reap. A daemon is reaped only when it is (deleted binary)"
-    echo "AND idle >= ${MIN_IDLE}m AND NOT connected. CONN=1 means a live parent and"
-    echo "an open stdio channel — an active session's only MCP connection, which is"
-    echo "never killed automatically. Use --force-stale to override deliberately."
+    echo "Nothing to reap."
+    echo "A daemon is reaped only when the shared identity contract"
+    echo "(gnawtreewriter daemons --idle-min ${MIN_IDLE}) says it is provably inert:"
+    echo "  no live client channel AND binary gone from disk AND no CPU used AND idle."
+    echo "A daemon on a deleted binary that is still connected is REPORTED above and"
+    echo "left alone — it may be a live session's only MCP connection."
+    echo "Use --force-stale to override deliberately."
     exit 0
 fi
 

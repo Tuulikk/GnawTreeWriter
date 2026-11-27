@@ -249,6 +249,7 @@ pub mod alf;
 pub mod anchor;
 pub mod attribution;
 pub mod composite;
+pub mod daemon_identity;
 
 pub mod backup;
 pub mod batch;

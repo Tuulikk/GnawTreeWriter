@@ -180,24 +180,46 @@ pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>
         kind: &str,
         name: &str,
         chain: &mut Vec<&'a TreeNode>,
-    ) -> Option<Vec<&'a TreeNode>> {
+        best: &mut Option<Vec<&'a TreeNode>>,
+    ) {
         chain.push(n);
         let kind_matches = kind.is_empty() || n.node_type.to_ascii_lowercase().contains(kind);
         let name_matches = n.get_name().as_deref() == Some(name);
         if kind_matches && name_matches && !n.path.is_empty() {
-            return Some(chain.clone());
-        }
-        for c in &n.children {
-            if let Some(found) = walk(c, kind, name, chain) {
-                return Some(found);
+            // A DECLARATION always wins over a leaf/reference.
+            //
+            // Two traps measured 2026-11-27:
+            //   1. depth-first first-hit returned an [identifier] call site instead
+            //      of the function -- so `locate {name: "handle_daemons"}` pointed
+            //      into another function's body;
+            //   2. `get_name()` on a CONTAINER returns its first child's name, so a
+            //      `block` holding a call to `beta` also "is named" beta.
+            // So a declaration must be a declaration TYPE and must not be leafish;
+            // a container that merely inherits a name is not a declaration.
+            let is_decl = is_named_item(&n.node_type);
+            let take = match best {
+                None => true,
+                Some(prev) => {
+                    let prev_is_decl = prev
+                        .last()
+                        .map(|p| is_named_item(&p.node_type))
+                        .unwrap_or(false);
+                    is_decl && !prev_is_decl
+                }
+            };
+            if take {
+                *best = Some(chain.clone());
             }
         }
+        for c in &n.children {
+            walk(c, kind, name, chain, best);
+        }
         chain.pop();
-        None
     }
 
-    let mut chain = Vec::new();
-    let chain = walk(root, &kind.to_ascii_lowercase(), name, &mut chain)?;
+    let mut best: Option<Vec<&TreeNode>> = None;
+    walk(root, &kind.to_ascii_lowercase(), name, &mut Vec::new(), &mut best);
+    let chain = best?;
     let containers: Vec<NodeRef> = chain.iter().rev().map(|n| NodeRef::of(n)).collect();
     let node = containers.first()?.clone();
     Some(ResolvedAddress {
@@ -205,6 +227,31 @@ pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>
         containers,
         via: "name",
     })
+}
+/// Is this node type an ITEM that owns its name (as opposed to a container that
+/// merely inherits the name of its first child)?
+///
+/// Measured 2026-11-27: `get_name()` on a `block` returns its first child's name,
+/// so a name lookup for `beta` matched the block CONTAINING a call to `beta` before
+/// it matched `fn beta`. Requiring an item type is what makes "where is X declared?"
+/// answerable -- `block`, `statement` and `body` are containers, never answers.
+fn is_named_item(t: &str) -> bool {
+    let t = t.to_ascii_lowercase();
+    if is_leafish(&t) || t.contains("block") || t.contains("statement") || t.contains("body") {
+        return false;
+    }
+    t.contains("function")
+        || t.contains("method")
+        || t.contains("class")
+        || t.contains("struct")
+        || t.contains("enum")
+        || t.contains("trait")
+        || t.contains("interface")
+        || t.contains("impl")
+        || t.contains("mod")
+        || t.contains("const")
+        || t.contains("static")
+        || t.contains("type")
 }
 
 /// The nearest enclosing DECLARATION of a resolved node — the "edit this function"
@@ -362,6 +409,26 @@ mod tests {
         let addr = named(&t, "function", "beta").expect("beta must resolve by name");
         assert_eq!(addr.node.name.as_deref(), Some("beta"));
         assert_eq!(addr.via, "name");
+    }
+
+    /// A name lookup must return the DECLARATION, not a reference to it.
+    ///
+    /// Measured 2026-11-27: `locate {name: "handle_daemons"}` without a `kind`
+    /// returned `[identifier]` at a call site inside another function, because the
+    /// search was depth-first first-hit and a call can precede the definition. Every
+    /// caller asking "where is X?" got a use, not the thing they wanted to edit.
+    #[test]
+    fn a_name_lookup_prefers_the_declaration_over_a_reference() {
+        let src = "pub fn alpha() -> u8 { beta() }\n\npub fn beta() -> u8 { 1 }\n";
+        let t = tree(src, "rs");
+        // `beta` is CALLED inside alpha and DECLARED at top level.
+        let addr = named(&t, "", "beta").expect("beta must resolve");
+        assert_eq!(
+            addr.node.node_type, "function_item",
+            "the declaration must win over the call site, got {:?}",
+            addr.node
+        );
+        assert_eq!(addr.node.name.as_deref(), Some("beta"));
     }
 
     #[test]

@@ -821,6 +821,21 @@ enum Commands {
         #[arg(short, long)]
         format: Option<String>,
     },
+    /// Observe this machine's GTW MCP daemons with the shared identity contract
+    ///
+    /// Reports pid+start-ticks+boot (a PID alone is reused), whether a live client
+    /// channel exists, and a per-process VERDICT with its reason. It terminates
+    /// nothing: intervention stays a human decision, performed by
+    /// `scripts/daemon-hygiene.sh`. Owner directive 2026-11-27: no automatic
+    /// destructive action may rest on age, CPU time or a missing observation alone.
+    Daemons {
+        /// Idle minutes below which a daemon is never called inert
+        #[arg(long, default_value_t = 30)]
+        idle_min: u64,
+        /// Machine-readable output
+        #[arg(long)]
+        json: bool,
+    },
     /// Show which features need a model and which work without one
     ///
     /// A static, model-free table: where the model-free floor ends, which model
@@ -2001,6 +2016,9 @@ impl Cli {
             }
             Commands::Doctor { format } => {
                 Self::handle_doctor(format.as_deref())?;
+            }
+            Commands::Daemons { idle_min, json } => {
+                Self::handle_daemons(idle_min, json)?;
             }
             Commands::Capabilities { json } => {
                 Self::handle_capabilities(json)?;
@@ -6760,6 +6778,106 @@ Use without --preview to apply the clone"
         Self::err_mamba_disabled()
     }
 
+    /// Observe GTW's MCP daemons with the shared identity contract.
+    ///
+    /// WHY A SUBCOMMAND (owner directive 2026-11-27 point 3): the hygiene script
+    /// decided from CPU/age/deleted, and the owner ruled that no automatic
+    /// destructive action may rest on those alone. The contract (pid+ticks+boot,
+    /// live-channel evidence, `may_intervene` with a stated reason) lives in
+    /// `core::daemon_identity`; this exposes it so the SCRIPT acts on facts instead
+    /// of re-implementing the heuristic in bash.
+    ///
+    /// It does not terminate anything. Termination stays in the script, after an
+    /// operator sees a verdict — the same separation Motor2 and gnawdriver use.
+    fn handle_daemons(min_idle: u64, json: bool) -> Result<()> {
+        let mut observed = Vec::new();
+        if let Ok(entries) = std::fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(pid) = name.to_str().and_then(|s| s.parse::<u32>().ok()) else {
+                    continue;
+                };
+                let Ok(cmdline) = std::fs::read(format!("/proc/{pid}/cmdline")) else {
+                    continue;
+                };
+                let cmd = String::from_utf8_lossy(&cmdline).replace('\0', " ");
+                // Only OUR daemons: the MCP stdio server, not editors or one-shot runs.
+                if !(cmd.contains("gnawtreewriter") && cmd.contains("mcp")) {
+                    continue;
+                }
+                if let Some(obs) = crate::core::daemon_identity::observe(pid) {
+                    observed.push(obs);
+                }
+            }
+        }
+
+        observed.sort_by_key(|o| std::cmp::Reverse(o.age_minutes));
+        let reapable = observed
+            .iter()
+            .filter(|o| o.may_intervene(min_idle))
+            .count();
+
+        if json {
+            let rows: Vec<serde_json::Value> = observed
+                .iter()
+                .map(|o| {
+                    serde_json::json!({
+                        "pid": o.identity.pid,
+                        "start_ticks": o.identity.start_ticks,
+                        "boot_id": o.identity.boot_id,
+                        "cwd": o.cwd,
+                        "age_minutes": o.age_minutes,
+                        "cpu_seconds": o.cpu_seconds,
+                        "rss_bytes": o.rss_bytes,
+                        "binary_on_disk": o.exe_on_disk.is_some(),
+                        "live_channel": o.has_live_channel(),
+                        "may_intervene": o.may_intervene(min_idle),
+                        "verdict": o.verdict(min_idle),
+                    })
+                })
+                .collect();
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "min_idle_minutes": min_idle,
+                    "daemons": rows,
+                    "reapable": reapable,
+                }))?
+            );
+            return Ok(());
+        }
+
+        if observed.is_empty() {
+            println!("No gnawtreewriter MCP daemons running.");
+            return Ok(());
+        }
+        println!(
+            "{:<9} {:<6} {:<22} {:<7} {:<6} {:<8} VERDICT",
+            "PID", "AGE", "CWD", "CPU", "RSS", "CHANNEL"
+        );
+        for o in &observed {
+            println!(
+                "{:<9} {:<6} {:<22} {:<7} {:<6} {:<8} {}",
+                o.identity.pid,
+                format!("{}m", o.age_minutes),
+                std::path::Path::new(&o.cwd)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| o.cwd.clone()),
+                format!("{}s", o.cpu_seconds),
+                format!("{}M", o.rss_bytes / 1_048_576),
+                if o.has_live_channel() { "live" } else { "none" },
+                o.verdict(min_idle),
+            );
+        }
+        println!();
+        println!(
+            "{reapable} of {} daemon(s) are provably inert. Nothing is terminated here — \
+                 that is the operator's decision, and `scripts/daemon-hygiene.sh` performs it.",
+            observed.len()
+        );
+        Ok(())
+    }
     /// Parse the model's JSON array of proposed rules, leniently.
     /// Endast kompilerad med "mamba" — anropas bara från mamba-gated
     /// handle_lint_discover (cfg-paritet, annars dead code-varning).
