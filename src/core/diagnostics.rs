@@ -692,8 +692,7 @@ impl DoctorReport {
                 last_after.insert(tx.file_path.clone(), after.clone());
             }
         }
-        let mut interrupted: Vec<String> = Vec::new();
-        // Reported separately: an indication is not an established chain.
+        // Reported as one list: the observations, each labelled with its inference.
         let mut linked_only: Vec<String> = Vec::new();
         for (path, expected_after) in &last_after {
             if !path.exists() {
@@ -768,37 +767,42 @@ impl DoctorReport {
                 Err(_) => {}
             }
         }
-        if interrupted.is_empty() && !linked_only.is_empty() {
-            // An INDICATION is a warning, never a failure: the owner point is that
-            // before-hash equality does not establish the event chain.
+        if linked_only.is_empty() {
+            self.pass(
+                "interrupted_operations",
+                "none",
+                "Inga avvikelser mellan journal och filer",
+            );
+        } else {
+            // A WARNING, never a failure. Nothing in this measurement establishes a
+            // past event chain: an interrupted write and a later restoration produce
+            // the same picture, a preserved timestamp looks like an untouched file, and
+            // "matches neither before nor after" names no writer. What IS established
+            // is the disagreement itself, and that is worth a warning.
             self.warn(
                 "interrupted_operations",
                 "indication_only",
                 &format!(
                     "{} fil(er) där journal och fil INTE stämmer överens. Det är den enda fastställda delen. Vad som hände är en SLUTSATS, inte en mätning: en misslyckad skrivning och en senare återställning ger samma bild, och en bevarad tidsstämpel (`cp -p`, tar, vissa checkouts) ser likadan ut som en orörd fil. Använd `head --verify` (läser om lagrade blobs) eller historiken för starkare underlag. Granska: {}",
                     linked_only.len(),
-                    linked_only.join("; ")
-                ),
-            );
-        } else if interrupted.is_empty() {
-            self.pass(
-                "interrupted_operations",
-                "none",
-                "Inga avbrutna operationer hittade (journal och filer stämmer)",
-            );
-        } else {
-            // PROVEN, so the wording states the fact rather than hedging: this
-            // branch is only reached when the file is OLDER than the transaction,
-            // which excludes a later external revert.
-            self.fail(
-                "interrupted_operations",
-                "proven_write_missing",
-                &format!(
-                    "{} fil(er): skrivningen kan inte ha landat — filen är äldre än \
-                     transaktionen, så ingenting har rört den sedan dess. Detta är \
-                     fastställt, inte en möjlighet. Granska: {}",
-                    interrupted.len(),
-                    interrupted.join("; ")
+                    // CAP the list and say how many were omitted: a 50-file dump is not
+                    // an answer, and truncating silently would look complete. The count
+                    // is the signal; the first few are for orientation.
+                    {
+                        let shown: Vec<&String> = linked_only.iter().take(5).collect();
+                        let mut s = shown
+                            .iter()
+                            .map(|x| x.as_str())
+                            .collect::<Vec<_>>()
+                            .join("; ");
+                        if linked_only.len() > shown.len() {
+                            s.push_str(&format!(
+                                "; ... och {} fler (kör `head --verify` för hela listan)",
+                                linked_only.len() - shown.len()
+                            ));
+                        }
+                        s
+                    }
                 ),
             );
         }
