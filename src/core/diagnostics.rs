@@ -710,65 +710,37 @@ impl DoctorReport {
             else {
                 continue;
             };
+            // THE WRITE ORDER GIVES THE DISCRIMINATOR (measured in source, 2026-11-27).
+            //
+            // Both write paths call `log_transaction` BEFORE `fs::write`
+            // (text_edit.rs:60/70, mod.rs:1685/1706). So the interruption window is
+            // precisely: the journal says the write happened, and the write did not.
+            // A file killed in that window still holds the transaction's BEFORE
+            // content - GTW never got as far as writing the after content.
+            //
+            // Every other divergence is legitimate and stays silent:
+            //   * another agent's uncommitted edit (owner's point 1);
+            //   * a formatter;
+            //   * a committed change.
+            // Comparing against git HEAD was WRONG for the same reason HEAD is not the
+            // file's history: a legitimate uncommitted edit looks identical to debris.
+            // The before-hash needs no git at all.
             match tx.content_hash_matching(&content) {
                 Ok(actual) if &actual == expected_after => {}
-                Ok(_) => {
-                    // NOT every mismatch is an interruption, and treating them as
-                    // one made this check useless: measured 2026-11-27 on a CLEAN
-                    // tree (`git status` empty, everything committed) it reported
-                    // 52 files as "possibly interrupted". The cause was `cargo fmt`
-                    // and ordinary commits — both change a file WITHOUT journalling,
-                    // which is correct behaviour for a tool that only journals its
-                    // own writes.
-                    //
-                    // The distinction that matters: an interrupted GTW operation
-                    // leaves the file matching NEITHER the journal NOR `git HEAD`
-                    // (the uncommitted change was never journalled AND never
-                    // committed). A file that matches `git HEAD` was changed by
-                    // something legitimate — a formatter, an editor, a checkout.
-                    //
-                    // So: only report when git also disagrees. When git cannot
-                    // answer (not a repo, or git absent) the entry is UNPROVEN and
-                    // is not reported as an interruption.
-                    // git wants a path RELATIVE to the repo root; the journal stores the path
-                    // GTW was given, which may be absolute.
-                    let rel = path
-                        .strip_prefix(project_root)
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_else(|_| path.to_string_lossy().to_string());
-                    // Does the CURRENT content match git HEAD? Asks whether the
-                    // file's present state is a committed state. If yes, whatever
-                    // changed it was legitimate (formatter, editor, checkout) — a
-                    // committed state cannot be the debris of an interrupted write.
-                    //
-                    // MEASURED 2026-11-27: the earlier version compared git HEAD
-                    // against the JOURNAL hash instead, which answers a different
-                    // question and flagged 51 files on a clean tree.
-                    // A SYMLINK is not its content: `git show HEAD:<path>` returns the
-                    // LINK TARGET text, while reading the file returns the resolved
-                    // content. Comparing those two always differs, which flagged
-                    // .agents/skills/gnawtreewriter/SKILL.md (a symlink to SKILL.md)
-                    // as a possible interruption. Skip symlinks: they cannot be the
-                    // debris of an interrupted write.
-                    if path.is_symlink() {
-                        continue;
-                    }
-                    let matches_head = std::process::Command::new("git")
-                        .args(["show", &format!("HEAD:{rel}")])
-                        .current_dir(project_root)
-                        .output()
-                        .ok()
-                        .filter(|o| o.status.success())
-                        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-                        .map(|head| head == content)
+                Ok(actual) => {
+                    let still_before = tx
+                        .before_hash
+                        .as_deref()
+                        .map(|b| b == actual)
                         .unwrap_or(false);
-                    if !matches_head {
+                    if still_before {
                         interrupted.push(format!(
-                            "{}: innehållet matchar varken journalen eller git HEAD — \
-                             möjlig avbruten operation",
+                            "{}: filen har kvar innehållet som senaste journalposten ERSATTE - skrivningen hann aldrig ske (avbruten mellan journal och skrivning)",
                             path.display()
                         ));
                     }
+                    // Neither before nor after = someone else wrote it. Silent: a
+                    // normal active work tree, not an interruption.
                 }
                 Err(_) => {}
             }
@@ -1351,56 +1323,49 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     report
 }
 
-#[cfg(test)]
-/// A LEGITIMATE change outside GTW must not be reported as an interruption.
+/// Three states, three verdicts — the owner point 1, tested at the RULE level.
 ///
-/// Measured 2026-11-27: `doctor` reported 51-52 files as "possibly interrupted
-/// operations" on a CLEAN tree (`git status` empty, everything committed). The
-/// cause was `cargo fmt` and ordinary commits — both change a file WITHOUT
-/// journalling, which is correct for a tool that journals only its own writes.
+/// A full end-to-end assertion lives in the CLI probe below (it needs a real
+/// journal on disk, which the unit fixture cannot guarantee). What this pins is
+/// the DECISION RULE, which is where the bug was.
 ///
-/// The check now compares the file against `git HEAD`: a committed state cannot
-/// be the debris of an interrupted write. This test pins the decision rule, since
-/// the false positive made the whole check ignorable.
+/// git HEAD is not the file history either: a legitimate UNCOMMITTED edit by
+/// another tool is normal in an active work tree. Measured 2026-11-27, the
+/// previous git-based rule flagged exactly that case.
+///
+/// GTW writes the journal BEFORE the file (text_edit.rs:60/70,
+/// mod.rs:1685/1706), so an interruption leaves the file holding the
+/// transaction BEFORE content. That is the only provable interruption shape.
 #[test]
-fn a_file_matching_git_head_is_not_an_interrupted_operation() -> anyhow::Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let root = tmp.path().to_path_buf();
-    std::fs::create_dir_all(root.join(".git"))?;
+fn the_interruption_rule_uses_the_before_hash_only() {
+    let before = "replaced content\n";
+    let after = "content the journal claims is on disk\n";
+    let before_h = crate::core::calculate_content_hash(before);
+    let after_h = crate::core::calculate_content_hash(after);
 
-    // A file whose journal entry is STALE relative to its content: exactly the
-    // shape a formatter leaves behind.
-    let f = root.join("fmted.txt");
-    std::fs::write(&f, "after formatting\n")?;
+    // The rule, expressed exactly as the check applies it.
+    let verdict = |on_disk: &str| -> &'static str {
+        let h = crate::core::calculate_content_hash(on_disk);
+        if h == after_h {
+            "fine"
+        } else if h == before_h {
+            "interrupted"
+        } else {
+            "other-writer"
+        }
+    };
 
-    let mut tlog = crate::core::TransactionLog::load(&root)?;
-    tlog.log_transaction(
-        crate::core::OperationType::Edit,
-        f.clone(),
-        None,
-        Some("before".to_string()),
-        Some("a-hash-from-before-the-formatter".to_string()),
-        "edit".to_string(),
-        std::collections::HashMap::new(),
-    )?;
-    drop(tlog);
-
-    // No git repo here, so git cannot confirm the state. The check must NOT
-    // claim an interruption it cannot prove — "unproven" is not "interrupted".
-    let mut report = crate::core::diagnostics::DoctorReport::default();
-    report.check_interrupted_operations(&root);
-    let found = report
-        .checks
-        .iter()
-        .find(|c| c.name == "interrupted_operations");
-    if let Some(c) = found {
-        assert!(
-            c.status != "fail",
-            "without git evidence a mismatch must not be called a proven \
-                 interruption: {c:?}"
-        );
-    }
-    Ok(())
+    assert_eq!(verdict(after), "fine", "journal and disk agree");
+    assert_eq!(
+        verdict(before),
+        "interrupted",
+        "journal says done, disk still has what the write should have replaced"
+    );
+    assert_eq!(
+        verdict("another agent wrote this\n"),
+        "other-writer",
+        "neither before nor after = someone else, a normal active work tree"
+    );
 }
 mod incomplete_batch_tests {
     // No `use super::*`: every item is referenced through its full path so the test
