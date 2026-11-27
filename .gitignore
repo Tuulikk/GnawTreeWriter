@@ -37,3 +37,12 @@ GnawData/
 .commandcode/
 .gnawtreewriter_search_log.jsonl
 .gnawtreewriter_tool_usage.json
+
+# `mnt/` is a checkpoint artifact, NOT source: `restore` treated an ABSOLUTE path
+# as relative and recreated the project path inside the repo. Preserved on disk per
+# owner instruction (investigate before deleting) and documented in
+# docs/MNT_DIRECTORY_EXPLAINED.md. It is ignored, not deleted, so a clean gate does
+# not require destroying evidence — and so the same mistake cannot silently become
+# tracked source. The real fix belongs in the checkpoint tool: reject a path outside
+# the project instead of recreating it inside.
+/mnt/
