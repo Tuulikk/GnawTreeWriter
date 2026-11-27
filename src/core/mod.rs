@@ -2485,12 +2485,38 @@ impl GnawTreeWriter {
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
                 .collect();
+            // The node REPLACEABLE REGION also includes the attribute/doc block
+            // directly above it: F2 already swallows that block when the new content
+            // carries its own attributes, and replacing `#[derive(...)]` with a new
+            // derive is a legitimate edit (measured: the attached-attribute tests do
+            // exactly that). Leaving it out made the contract fire on correct work.
+            let attribute_region: std::collections::HashSet<&str> = {
+                let mut set = std::collections::HashSet::new();
+                let mut idx = node.start_line.saturating_sub(1);
+                while idx > 0 {
+                    let line = self
+                        .source_code
+                        .lines()
+                        .nth(idx - 1)
+                        .map(str::trim)
+                        .unwrap_or("");
+                    if line.starts_with("#[") || line.starts_with("///") || line.starts_with("//!")
+                    {
+                        set.insert(line);
+                        idx -= 1;
+                    } else {
+                        break;
+                    }
+                }
+                set
+            };
             let outside: Vec<&str> = self
                 .source_code
                 .lines()
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
                 .filter(|l| !replaced.contains(l))
+                .filter(|l| !attribute_region.contains(l))
                 .filter(|l| !stated.contains(l))
                 .filter(|l| !surviving.contains(l))
                 .collect();
