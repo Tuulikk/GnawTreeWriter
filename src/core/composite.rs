@@ -6,7 +6,9 @@
 //! tree-sitter. That is necessary and insufficient: tree-sitter is error-tolerant
 //! by design (it is what makes the lenient read path possible), so a fragment like
 //!
-//!     const o = { f(a) { return a; }, g() { return 1; }, },;
+//! ```js
+//! const o = { f(a) { return a; }, g() { return 1; }, },;
+//! ```
 //!
 //! parses into a tree with a recovery node and GTW says "ok" — while `node
 //! --check` rejects it. Measured 2026-11-27: four such fragments all passed GTW's
