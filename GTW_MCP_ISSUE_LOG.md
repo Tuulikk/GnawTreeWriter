@@ -59,6 +59,45 @@ funktionsdiff mot HEAD: inget borttaget, bara avsedda tillägg).
   och (b) att rädda användarens fil. (b) borde alltid få ske.
 - Reproducerbart: `semantic_insert` följt av `move_node` på samma fil.
 
+### ROTORSAK (verifierad i källkoden 2026-11-27)
+
+`handle_move_node` (`src/mcp/mod.rs:6153`) läser **hela filens källkod**, inte
+nodens innehåll:
+
+```rust
+let old_source = src_w.get_source().to_string();   // ← HELA FILEN
+// ...
+let insert_op = EditOperation::Insert {
+    content: old_source.clone(),                    // ← infogas som nod
+};
+```
+
+`GnawTreeWriter::get_source()` (`src/core/mod.rs:2042`) returnerar hela
+filens källa. Vid move inom samma fil blir resultatet därför: noden raderas,
+och **hela filens innehåll** infogas på målplatsen — dvs. filen dupliceras.
+Det förklarar exakt de 994 raderna (314 + mina tillägg ≈ 497 × 2).
+
+**Konsekvens:** `move_node` har ALDRIG fungerat korrekt för within-file-moves
+sedan `get_source`-anropet infördes. Varje move duplicerar filen och lämnar
+den okompilerbar (dubbla definitioner).
+
+**Föreslagen fix (konkret):**
+
+1. Ersätt `src_w.get_source()` med en extraktion av nodens FAKTISKA källtext
+   (nodens span ur `tree`/`lines` — samma mekanism som `read_node` använder;
+   `src/core/index_entities.rs:335 get_node_source` visar mönstret).
+2. Före skrivning: verifiera att antalet toppnivå-noder i målfilen är
+   oförändrat ±1 och att fil-längden ändrats med ≈ nodens storlek. Avvikelse
+   ⇒ `E_MOVE_WOULD_DUPLICATE` med de faktiska talen (inte tyst skrivning).
+3. Vid move inom SAMMA fil: gör radera+infoga i EN EditOperation-transaktion,
+   inte två separata `edit()`-anrop (varje anrop validerar mot ett tillstånd
+   som det andra redan ändrat).
+
+**Verifiering efter fix:** `move_node` på en känd fil följt av `wc -l`
+(oförändrad storlek ±nod) + `validate` (parsar) + `diff` (endast noden
+flyttad). Ett test med `source_file == target_file` är obligatoriskt — det
+är det fallet som är trasigt.
+
 **Kontext:** Motor2 CXLIV steg 4b (sighting-modulen), aktiv MCP-session med
 GTW-binär build 21628b3 (äldre än repots källa).
 
