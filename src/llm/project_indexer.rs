@@ -186,21 +186,35 @@ impl ProjectIndexer {
     /// batched call per file (see ModernBertModel::get_embeddings). No
     /// model in this phase, so the walk is trivially cheap.
     fn extract_module_doc(content: &str) -> String {
-        let mut doc = String::new();
-        for line in content.lines() {
-            let trimmed = line.trim_start();
-            if let Some(rest) = trimmed.strip_prefix("//!") {
-                doc.push_str(rest.trim());
-                doc.push(' ');
-                if doc.chars().count() >= 200 {
-                    break;
-                }
-            } else if !trimmed.is_empty() {
+        extract_module_doc_pub(content)
+    }
+}
+
+/// The file's own `//!` description, taking the first ~200 characters.
+///
+/// Public because the store VERIFICATION must apply the same transformation the
+/// indexer applied when it embedded — otherwise it compares against text the
+/// embedder never saw and reports a model mismatch that is really a
+/// preprocessing difference (measured 2026-11-27: 2 of 6 rows failed at norm
+/// 1.0 for exactly this reason).
+pub(crate) fn extract_module_doc_pub(content: &str) -> String {
+    let mut doc = String::new();
+    for line in content.lines() {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("//!") {
+            doc.push_str(rest.trim());
+            doc.push(' ');
+            if doc.chars().count() >= 200 {
                 break;
             }
+        } else if !trimmed.is_empty() {
+            break;
         }
-        doc.trim().to_string()
     }
+    doc.trim().to_string()
+}
+
+impl ProjectIndexer {
     /// A single file may not own the run. `src/cli.rs` (7 027 lines) produced
     /// 485 chunks — ~248k tokens, about six minutes at the ~700 tok/s this CPU
     /// manages — which is what turned a full rebuild into a 40-minute job.

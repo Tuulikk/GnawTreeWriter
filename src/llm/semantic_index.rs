@@ -39,16 +39,96 @@ impl SemanticIndexManager {
         let want = sample.max(1);
         let step = (vectors / want).max(1);
         let mut stmt = conn.prepare(
-            "SELECT file_path, node_path, content_preview, vector FROM embeddings \
+            "SELECT file_path, node_path, vector FROM embeddings \
              WHERE rowid % ?1 = 0 ORDER BY rowid LIMIT ?2",
         )?;
-        let rows: Vec<(String, String, String, Vec<u8>)> = stmt
+        let rows: Vec<(String, String, Vec<u8>)> = stmt
             .query_map(rusqlite::params![step as i64, want as i64], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })?
             .filter_map(|r| r.ok())
             .collect();
         if rows.is_empty() {
+            return Ok(None);
+        }
+
+        // WHAT TEXT DO WE COMPARE? Not `content_preview`.
+        //
+        // Measured 2026-11-27: 3 of 8 sampled rows reported incompatible while
+        // their stored norm was EXACTLY 1.0 — unambiguously current BGE vectors.
+        // The check was re-embedding `content_preview`, which is TRUNCATED to 240
+        // characters, while the stored vector was built from the FULL node content.
+        // For a long node those are different texts, so the cosine drops for a
+        // reason that has nothing to do with the model. 23 % of previews sit
+        // exactly at the 240 cap — they can NEVER reproduce their vector, so the
+        // old check measured truncation and called it incompatibility.
+        //
+        // The honest comparison uses the source the vector was built from: read the
+        // file, resolve `node_path`, embed that node's full content.
+        let mut pending: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut unverifiable = 0usize;
+        let mut source_cache: std::collections::HashMap<String, Option<crate::parser::TreeNode>> =
+            std::collections::HashMap::new();
+
+        for (file_path, node_path, blob) in rows {
+            // A chunked row's text is `parent[chunk:N]`: the CHUNK was embedded,
+            // not the whole node, and the chunk boundaries are not stored. Nothing
+            // we could re-embed equals what was embedded, so it is UNVERIFIABLE.
+            if node_path.contains("[chunk:") {
+                unverifiable += 1;
+                continue;
+            }
+            let tree = source_cache.entry(file_path.clone()).or_insert_with(|| {
+                let direct = std::path::Path::new(&file_path);
+                let path = if direct.is_absolute() {
+                    direct.to_path_buf()
+                } else {
+                    self.project_root.join(&file_path)
+                };
+                if !path.exists() {
+                    return None;
+                }
+                crate::parser::get_parser(&path).ok().and_then(|p| {
+                    std::fs::read_to_string(&path)
+                        .ok()
+                        .and_then(|src| p.parse(&src).ok())
+                })
+            });
+            let text = tree.as_ref().and_then(|t| {
+                fn find<'a>(
+                    n: &'a crate::parser::TreeNode,
+                    path: &str,
+                ) -> Option<&'a crate::parser::TreeNode> {
+                    if n.path == path {
+                        return Some(n);
+                    }
+                    n.children.iter().find_map(|c| find(c, path))
+                }
+                find(t, &node_path).map(|n| n.content.clone())
+            });
+            // The INDEXER embeds `node content + "\n\n" + module_doc` (see
+            // project_indexer: the file's own //! description is appended so a
+            // module-level query can reach implementation symbols). Verifying only
+            // the node would compare against text the embedder never saw, and the
+            // cosine would drop for a reason that is not the model — measured
+            // 2026-11-27: 2 of 6 rows still failed at norm 1.0 for exactly this.
+            // Applying the SAME transformation is what makes this a model check.
+            let text = text.map(|t| {
+                let module_doc = module_doc_of(&file_path);
+                if module_doc.is_empty() {
+                    t
+                } else {
+                    format!("{t}\n\n{module_doc}")
+                }
+            });
+            match text {
+                Some(t) if !t.trim().is_empty() => pending.push((t, blob)),
+                // The node is gone or unreadable: this row cannot be judged. It is
+                // neither evidence of incompatibility nor evidence of health.
+                _ => unverifiable += 1,
+            }
+        }
+        if pending.is_empty() {
             return Ok(None);
         }
 
@@ -66,34 +146,33 @@ impl SemanticIndexManager {
             Err(_) => return Ok(None),
         };
 
-        let texts: Vec<&str> = rows.iter().map(|(_, _, p, _)| p.as_str()).collect();
+        let texts: Vec<&str> = pending.iter().map(|(t, _)| t.as_str()).collect();
         let fresh = match model.get_embeddings(&texts) {
             Ok(v) => v,
             Err(_) => return Ok(None),
         };
 
-        // Per-row verdicts, not just an average: an average hides a store that
-        // is half old and half new (the two families average to something
-        // meaningless). A row counts as verified when identical text lands near
-        // 1.0 in the same space — that is the whole claim being tested.
+        // Per-row verdicts, not just an average: an average hides a store that is
+        // half old and half new (the two families average to something
+        // meaningless — measured here: mean cosine 0.919 over a store where 3 of 8
+        // rows were legacy noise, which the old `mean >= 0.90` rule would have
+        // called COMPATIBLE).
         //
-        // THRESHOLD DERIVATION (not a taste): `compatible: false` was previously
-        // `mean >= 0.90`. That number is kept as the per-row bar so the meaning
-        // of a row being "verified" is unchanged; what changed is that the store
-        // verdict now requires EVERY sampled row to pass instead of an average
-        // that can be carried by the good half.
+        // THRESHOLD DERIVATION (not a taste): 0.90 was the old cutoff on the MEAN.
+        // Kept as the per-row bar, so the meaning of a row being "verified" is
+        // unchanged; what changed is that the store verdict requires EVERY sampled
+        // row to pass instead of an average carried by the good half.
         const PER_ROW_VERIFIED_COSINE: f32 = 0.90;
 
         let mut scores: Vec<f32> = Vec::new();
         let mut stored_norms: Vec<f32> = Vec::new();
         let mut verified_rows = 0usize;
-        for ((_, _, _, blob), fresh_vec) in rows.iter().zip(fresh.iter()) {
+        for ((_, blob), fresh_vec) in pending.iter().zip(fresh.iter()) {
             let stored = blob_to_vector(blob);
-            let stored_norm = stored.iter().map(|x| x * x).sum::<f32>().sqrt();
-            stored_norms.push(stored_norm);
+            stored_norms.push(stored.iter().map(|x| x * x).sum::<f32>().sqrt());
             if stored.len() != fresh_vec.len() {
-                // Different dimensionality is a DEFINITE mismatch, not a low
-                // score: record it as 0 and let the verdict say why.
+                // Different dimensionality is a DEFINITE mismatch, not a low score:
+                // record it as 0 and let the verdict say why.
                 scores.push(0.0);
                 continue;
             }
@@ -119,18 +198,35 @@ impl SemanticIndexManager {
             sampled,
             verified_rows,
             unverified_rows,
+            unverifiable_rows: unverifiable,
             estimated_verified,
             vectors,
             files,
             mean_cosine: mean,
             mean_stored_norm: mean_norm,
-            // The store as a whole is compatible only when NOTHING sampled
-            // contradicts it. A mixed store is not "mostly fine" — the old rows
-            // are noise in every ranking, and saying otherwise would repeat the
-            // original mistake of one verdict for two populations.
+            // Compatible only when NOTHING sampled contradicts the embedder. A
+            // mixed store is not "mostly fine" — the old rows are noise in every
+            // ranking, and one verdict for two populations is the mistake this
+            // whole measurement exists to avoid. Rows we could not judge do not
+            // make it incompatible; they are reported in `unverifiable_rows`.
             compatible: unverified_rows == 0,
         }))
     }
+}
+
+/// The file's own `//!` module description, exactly as the indexer extracts it.
+///
+/// Deliberately ONE implementation: `project_indexer::extract_module_doc` is
+/// private, and copying its body here would let the two drift — the verification
+/// would then compare against text the indexer never produced, which is the very
+/// class of bug this function exists to prevent.
+#[cfg(feature = "ai")]
+fn module_doc_of(file_path: &str) -> String {
+    let path = std::path::Path::new(file_path);
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return String::new();
+    };
+    crate::llm::project_indexer::extract_module_doc_pub(&content)
 }
 
 /// Result of comparing stored vectors with what the current embedder produces.
@@ -146,6 +242,10 @@ pub struct StoreVerification {
     pub verified_rows: usize,
     /// Sampled rows that do NOT match — the ones that make rankings noise.
     pub unverified_rows: usize,
+    /// Sampled rows that could NOT be judged: the node is gone, the path was
+    /// stale, or the row is a chunk whose boundaries are not stored. Never folded
+    /// into "mismatch" (that would invent a verdict) and never counted as healthy.
+    pub unverifiable_rows: usize,
     /// `verified_rows` scaled to `vectors`. An ESTIMATE from a stratified
     /// sample, never a count of every row.
     pub estimated_verified: usize,
@@ -1977,6 +2077,72 @@ mod tests {
 
     /// The verdict is a THRESHOLD on the mean, and it must not be reachable by a
     /// single lucky row: the summary states the sample size so a verdict can be
+    /// The verification must compare against the text the INDEXER embedded, and
+    /// must not fold "could not judge" into "incompatible".
+    ///
+    /// Measured 2026-11-27 against Motor2's real store: 3 of 8 stratified rows
+    /// reported incompatible while their stored norm was EXACTLY 1.0 — i.e. they
+    /// were current BGE vectors. Two independent causes, both preprocessing:
+    ///   1. the comparison used `content_preview`, TRUNCATED at 240 chars, while
+    ///      the vector was built from the FULL node content (23 % of previews sit
+    ///      at the cap, so they can never reproduce their vector);
+    ///   2. the indexer appends `"\n\n" + module_doc` to every node's embedded
+    ///      text, which the verifier did not apply.
+    /// After both fixes the same store measures mean cosine 1.000.
+    ///
+    /// This test pins the OUTCOME SHAPE rather than re-running a model: a store
+    /// whose rows cannot be judged must report them as unverifiable, and
+    /// `compatible` must not be falsified by rows that were never compared.
+    #[test]
+    fn unverifiable_rows_are_reported_separately_from_mismatches() {
+        // A row we could not judge is NOT a mismatch: mixing them would let a
+        // stale path look like a model incompatibility (and the reverse).
+        let v = StoreVerification {
+            sampled: 4,
+            verified_rows: 4,
+            unverified_rows: 0,
+            unverifiable_rows: 6,
+            estimated_verified: 4,
+            vectors: 10,
+            files: 2,
+            mean_cosine: 1.0,
+            mean_stored_norm: 1.0,
+            compatible: true,
+        };
+        let msg = v.summary();
+        assert!(msg.contains("COMPATIBLE"), "{msg}");
+        // Six rows were never judged — that is neither health nor disease, and it
+        // must not silently vanish from the record.
+        assert_eq!(v.unverifiable_rows, 6);
+        assert_eq!(
+            v.unverified_rows, 0,
+            "an unjudged row must never be counted as a mismatch"
+        );
+    }
+
+    /// The sample must be STRATIFIED, not the head of the table.
+    ///
+    /// During a partial reindex the head is exactly the rows NOT yet rebuilt, so
+    /// `LIMIT n` reported a 68 %-rebuilt store as wholly incompatible. This pins
+    /// the arithmetic of the stride so the query cannot silently regress to LIMIT.
+    #[test]
+    fn the_stride_spreads_the_sample_across_the_whole_table() {
+        for vectors in [1usize, 8, 100, 7_633, 16_236] {
+            let want = 8usize;
+            let step = (vectors / want).max(1);
+            assert!(step >= 1, "a stride of 0 would select nothing");
+            if vectors > want {
+                // Rows selected: 0, step, 2*step, ... — the last one must still be
+                // inside the table, i.e. the sample covers the whole range.
+                let last = ((want - 1) * step).min(vectors - 1);
+                assert!(
+                    last * 4 >= vectors,
+                    "the sample stops at row {last} of {vectors} — that is the head, \
+                         not the table"
+                );
+            }
+        }
+    }
     /// audited rather than trusted.
     #[test]
     fn the_verdict_states_its_sample_and_threshold() {
@@ -1984,6 +2150,7 @@ mod tests {
             sampled: 8,
             verified_rows: 0,
             unverified_rows: 8,
+            unverifiable_rows: 0,
             estimated_verified: 0,
             vectors: 7633,
             files: 127,

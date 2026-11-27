@@ -62,8 +62,24 @@ den indexerade texten, t.ex. *"when should an unused model be evicted from memor
 queries: 6   queries_with_hits: 0   total_hits: 0
 ```
 
-**Efter:** körs när omindexeringen är klar med exakt samma frågeset, så siffrorna är
-jämförbara. (Pågår — fylls i när `ai index` är klar.)
+**Efter (samma 6 frågor, mot den omindexerade storen — 16 236 BGE-vektorer, 484 filer,
+0 legacy kvar):**
+
+```
+queries: 6   queries_with_hits: 6   total_hits: 60
+```
+
+Träffarna är semantiskt relevanta, inte bara närvarande:
+
+| Fråga (parafras) | Toppträffar |
+|---|---|
+| "when should an unused model be evicted from memory" | `models_dev.rs`, `guardian/src/context.rs` |
+| "decide what to free when GPU memory is running out" | `core/src/hw.rs`, `server/src/shadow_gpu.rs`, `shadow/src/resource.rs` |
+| "how do we know a running server process belongs to us" | `server/src/llm_monitor.rs`, `server/src/sighting.rs`, `llama/src/model_runtime.rs` |
+| "deliver a message to an agent session while it is idle" | `chat/src/bridge/post.rs`, `server/src/sessions.rs`, `server/src/streaming.rs` |
+| "how much of the context window has been used so far" | `chat/src/context.rs` (×3), `chat/src/bridge/lifecycle.rs` |
+
+Detta är mätt med samma frågeset som gav 0 träffar före, så siffrorna är jämförbara.
 
 ## 5. Varför metadata saknades — och hur det förhindras
 

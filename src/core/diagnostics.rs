@@ -607,9 +607,13 @@ impl DoctorReport {
                 status: if v.compatible { "pass" } else { "warn" }.to_string(),
                 message: v.summary(),
                 detail: Some(format!(
-                    "sampled={} vectors={} files={} mean_cosine={:.4} \
-                         mean_stored_norm={:.2} compatible={} — store_state: {}",
+                    "sampled={} verified={} unverified={} estimated_verified={} vectors={} \
+                         files={} mean_cosine={:.4} mean_stored_norm={:.2} compatible={} \
+                         — store_state: {}",
                     v.sampled,
+                    v.verified_rows,
+                    v.unverified_rows,
+                    v.estimated_verified,
                     v.vectors,
                     v.files,
                     v.mean_cosine,
