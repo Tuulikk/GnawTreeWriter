@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 1351916e645bf766cc7db7bff24c5890
+> Body-hash: cd12fc88753e1e5c66613c842b87b1a3
 
 ## Träd
 
@@ -111,7 +111,7 @@ src/core/
   curator.rs (709 rader)
   daemon_identity.rs (331 rader)
   describe_queue.rs (496 rader)
-  diagnostics.rs (1664 rader)
+  diagnostics.rs (1707 rader)
   diff_parser.rs (586 rader)
   edit_delta.rs (749 rader)
   experiment.rs (556 rader)
@@ -130,7 +130,7 @@ src/core/
   island_scan.rs (668 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (4235 rader)
+  mod.rs (4275 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -183,7 +183,7 @@ src/parser/
   kotlin.rs (80 rader)
   make.rs (33 rader)
   markdown.rs (33 rader)
-  mod.rs (514 rader)
+  mod.rs (543 rader)
   php.rs (82 rader)
   powershell.rs (33 rader)
   python.rs (117 rader)
@@ -1078,7 +1078,7 @@ _(inga toppnivå-items)_
 - `fn path_looks_like_test(path: &str) -> bool` :109
 - `pub fn describe_queue(` :120
 
-### diagnostics.rs (1664 rader)
+### diagnostics.rs (1707 rader)
 - `pub struct DiagnosticReport` :7
 - `pub struct DiagnosticError` :22
 - `pub struct VerboseTrace` :36
@@ -1120,23 +1120,23 @@ _(inga toppnivå-items)_
   - `pub fn check_transaction_log(&mut self, project_root: &std::path::Path)` :537
   - `pub fn check_incomplete_batches(&mut self, project_root: &std::path::Path)` :584
   - `pub fn check_interrupted_operations(&mut self, project_root: &std::path::Path)` :677
-  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :783
-  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :862
-  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :882
-  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :957
-  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :995
-  - `pub fn check_binary_freshness_with(` :1008
-- `fn extract_line_number(msg: &str) -> Option<usize>` :1080
-- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1102
-- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1135
-- `fn count_nodes(node: &TreeNode) -> usize` :1147
-- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1151
-- `fn is_important_node_type(ntype: String) -> bool` :1163
-- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1182
-- `fn cargo_toml_version(text: &str) -> Option<String>` :1193
-- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1220
-- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1249
-- `fn the_interruption_rule_uses_the_before_hash_only()` :1340
+  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :814
+  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :893
+  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :913
+  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :988
+  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :1026
+  - `pub fn check_binary_freshness_with(` :1039
+- `fn extract_line_number(msg: &str) -> Option<usize>` :1111
+- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1133
+- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1166
+- `fn count_nodes(node: &TreeNode) -> usize` :1178
+- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1182
+- `fn is_important_node_type(ntype: String) -> bool` :1194
+- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1213
+- `fn cargo_toml_version(text: &str) -> Option<String>` :1224
+- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1251
+- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1280
+- `fn the_interruption_rule_separates_chain_from_indication()` :1370
 
 ### diff_parser.rs (586 rader)
 - `pub struct DiffHunk` :20
@@ -1451,7 +1451,7 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (4235 rader)
+### mod.rs (4275 rader)
 - `pub(crate) enum RepetitionKind` :19
 - `impl RepetitionKind` :28
   - `pub(crate) fn as_str(self) -> &'static str` :29
@@ -1504,14 +1504,14 @@ _(inga toppnivå-items)_
   - `fn json_render(v: &serde_json::Value) -> String` :2147
   - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2162
   - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2181
-  - `fn insert_node_at_path(` :2421
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2633
-  - `pub fn get_source(&self) -> &str` :2677
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2684
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2697
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2735
-- `pub(crate) fn verdict_json(` :2747
-- `pub(crate) fn signature_impact_for(` :2766
+  - `fn insert_node_at_path(` :2446
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2658
+  - `pub fn get_source(&self) -> &str` :2702
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2709
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2722
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2760
+- `pub(crate) fn verdict_json(` :2772
+- `pub(crate) fn signature_impact_for(` :2791
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
@@ -2341,7 +2341,7 @@ _(inga toppnivå-items)_
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :26
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :30
 
-### mod.rs (514 rader)
+### mod.rs (543 rader)
 - `pub struct TreeNode` :41
 - `pub fn char_col_pair(source: &str, start_byte: usize, end_byte: usize) -> (usize, usize)` :59
 - `pub fn tree_from_ts_node(node: &tree_sitter::Node, source: &str, path: String) -> TreeNode` :75
@@ -2349,25 +2349,25 @@ _(inga toppnivå-items)_
 - `impl TreeNode` :124
   - `pub fn find_path(&self, target_path: &str) -> Option<&TreeNode>` :126
   - `pub fn get_name(&self) -> Option<String>` :140
-  - `pub fn find_node_at_line(&self, line: usize) -> Option<&TreeNode>` :178
-  - `pub fn find_parent_at_line(&self, line: usize) -> &TreeNode` :198
-- `pub trait ParserEngine` :249
-- `pub fn to_parse_result<T>(res: anyhow::Result<T>) -> ParseResult<T>` :262
-- `pub fn validate_file_detailed(path: &std::path::Path) -> Result<ValidationReport, SyntaxError>` :288
-- `pub struct ValidationReport` :339
-- `impl ValidationReport` :345
-  - `pub fn is_clean(&self) -> bool` :347
-- `pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError>` :352
-- `pub struct LegacyParserWrapper<P: ParserEngineLegacy>` :357
-- `impl<P: ParserEngineLegacy> LegacyParserWrapper<P>` :361
-  - `pub fn new(inner: P) -> Self` :362
-- `impl<P: ParserEngineLegacy> ParserEngine for LegacyParserWrapper<P>` :367
-  - `fn parse(&self, code: &str) -> ParseResult<TreeNode>` :368
-  - `fn get_supported_extensions(&self) -> Vec<&'static str>` :371
-- `pub trait ParserEngineLegacy` :376
-- `pub fn get_parser(file_path: &Path) -> anyhow::Result<Box<dyn ParserEngine>>` :380
-- `fn parser_for_special_filename(file_path: &Path) -> Option<Box<dyn ParserEngine>>` :463
-- `pub fn get_parser_for_language(language: &str) -> anyhow::Result<Box<dyn ParserEngine>>` :482
+  - `pub fn find_node_at_line(&self, line: usize) -> Option<&TreeNode>` :207
+  - `pub fn find_parent_at_line(&self, line: usize) -> &TreeNode` :227
+- `pub trait ParserEngine` :278
+- `pub fn to_parse_result<T>(res: anyhow::Result<T>) -> ParseResult<T>` :291
+- `pub fn validate_file_detailed(path: &std::path::Path) -> Result<ValidationReport, SyntaxError>` :317
+- `pub struct ValidationReport` :368
+- `impl ValidationReport` :374
+  - `pub fn is_clean(&self) -> bool` :376
+- `pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError>` :381
+- `pub struct LegacyParserWrapper<P: ParserEngineLegacy>` :386
+- `impl<P: ParserEngineLegacy> LegacyParserWrapper<P>` :390
+  - `pub fn new(inner: P) -> Self` :391
+- `impl<P: ParserEngineLegacy> ParserEngine for LegacyParserWrapper<P>` :396
+  - `fn parse(&self, code: &str) -> ParseResult<TreeNode>` :397
+  - `fn get_supported_extensions(&self) -> Vec<&'static str>` :400
+- `pub trait ParserEngineLegacy` :405
+- `pub fn get_parser(file_path: &Path) -> anyhow::Result<Box<dyn ParserEngine>>` :409
+- `fn parser_for_special_filename(file_path: &Path) -> Option<Box<dyn ParserEngine>>` :492
+- `pub fn get_parser_for_language(language: &str) -> anyhow::Result<Box<dyn ParserEngine>>` :511
 
 ### php.rs (82 rader)
 - `pub struct PhpParser` :5
