@@ -98,6 +98,36 @@ den okompilerbar (dubbla definitioner).
 flyttad). Ett test med `source_file == target_file` är obligatoriskt — det
 är det fallet som är trasigt.
 
+### FIXAD (samma dag, commit `76afc00`)
+
+1. Nodens faktiska källtext hämtas med `show_node` (samma API som
+   `read_node`) i stället för `get_source`.
+2. Skyddsvakt FÖRE: nekar (`E_MOVE_WOULD_DUPLICATE`) när "noden" bär hela
+   filen — det är precis det tillstånd som duplicerar.
+3. Skyddsvakt EFTER (inom samma fil): nekar om filen växt mer än halva
+   nodens storlek, så en dubblering aldrig kan passera tyst.
+
+Test: `tests/move_node_regression.rs` (2) — det första med **premiss-kontroll**
+(§41.3): noden måste vara mindre än filen, annars mäter testet inget; sedan
+move + storleksassertion som fångar dupliceringen. `E_MOVE_WOULD_DUPLICATE`
+dokumenterad i `docs/ERROR_CODES.md` — GTW:s egen kontraktsvakt
+`integration_error_codes_documented` fångade att den saknades, precis som
+den ska.
+
+**LIVE-FACIT (aktiv verktygsmiljö, CLI mot riktig fil):**
+
+```
+5-radig fil → move m.rs 1 m.rs 0 → 5 rader (var 994 i buggen)
+filen parsar, båda funktionerna finns kvar
+```
+
+Hela sviten: **567 tester, 0 missfall, 0 clippy-varningar**.
+
+**Kvar att överväga:** `undo` som nekar vid stale binary lämnar fortfarande
+användaren utan återställning. Den bör skilja "skriva felaktig
+transaktionsjournal" (nekas med rätta) från "rädda användarens fil"
+(borde alltid få ske). Se separat post.
+
 **Kontext:** Motor2 CXLIV steg 4b (sighting-modulen), aktiv MCP-session med
 GTW-binär build 21628b3 (äldre än repots källa).
 
