@@ -11,6 +11,59 @@
 
 ---
 
+## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade
+
+**Klass: (b) bugg — datadestruktiv.** Detta är den allvarligaste GTW-buggen
+som påträffats under Motor2-arbetet: `move_node` skrev en dubblerad kopia av
+hela filen i stället för att flytta noden, och `undo` vägrade därefter
+återställa.
+
+| # | Anrop | Parametrar | Resultat |
+|---|---|---|---|
+| 1 | `semantic_insert` | `file_path=sighting.rs`, `anchor_query="the Sighting struct definition"`, `intent=after` | OK — infogade korrekt (conf 0.69) |
+| 2 | `get_skeleton` | `file_path=sighting.rs`, `max_depth=2` | Visade `impl Sighting` \[67\] FÖRE `struct Sighting` \[84\] (lagligt men oönskat) |
+| 3 | `move_node` | `source_file=sighting.rs`, `source_path="67"`, `target_path="85"` | **Svarade "Moved … [67] → [85]" med en diff som visade HELA filen duplicerad** |
+| 4 | `gnawtreewriter undo` | (inget) | `refusing to write … build 21628b3, source is newer … allow_stale_binary=true deliberately` |
+
+**Förväntat:** `move_node` flyttar nod \[67\] till positionen efter \[85\] —
+filen behåller sin storlek (314 + mina tillägg ≈ 700 rader), en `impl`-nod
+på en ny plats.
+
+**Faktiskt:** filen blev **994 rader** med `pub struct Sighting` 2×,
+`mod tests` 2×, `enrich_field` 2× — det vill säga hela filinnehållet
+duplicerades. `wc -l` 994 mot förväntat ~700; `grep -c "pub struct Sighting"`
+gav 2.
+
+**Konsekvens om det inte upptäckts:** filen hade inte kompilerat (dubbla
+definitioner), men en agent som litar på "Moved …" och committar hade fått
+en trasig commit. Värre: `undo`-vägen — den dokumenterade återställningen —
+NEKADE, så GTW:s egen säkerhetsmekanism var otillgänglig exakt när den
+behövdes.
+
+**Omväg som användes:** filen var ren i `HEAD` (314 rader, mitt arbete fanns
+i samtalskontexten). `git checkout -- sighting.rs` återställde, och arbetet
+lades in igen med edit-verktyget (punktedits, verifierade med
+funktionsdiff mot HEAD: inget borttaget, bara avsedda tillägg).
+
+**Korruptionskopia bevarad:** `/tmp/opencode/gtw-move-node-skada-20261127/sighting-KORRUPT-994rader.rs`
+
+**Bedömning (preliminär):**
+- `move_node` är **datadestruktiv** i denna form — den får inte returnera
+  "Moved" med en diff som visar duplicering. Minst: verifiera att
+  fil-längden är oförändrad (bortsett från nodens storlek) och att antalet
+  toppnivå-noder stämmer FÖRE skrivning, annars `E_MOVE_WOULD_DUPLICATE`.
+- `undo` som nekar pga stale binary lämnar användaren utan återställning.
+  `undo` bör kunna återställa MEKANISKT (skriva tillbaka föregående
+  innehåll) utan att göra anspråk på "historisk korrekthet" — nekandet
+  blandar ihop två saker: (a) att skriva en felaktig transaktionsjournal
+  och (b) att rädda användarens fil. (b) borde alltid få ske.
+- Reproducerbart: `semantic_insert` följt av `move_node` på samma fil.
+
+**Kontext:** Motor2 CXLIV steg 4b (sighting-modulen), aktiv MCP-session med
+GTW-binär build 21628b3 (äldre än repots källa).
+
+---
+
 ## 2026-11-27 — rapport: djupt nästlad kod-rekonstruktion (Motor2-incidenten LFM3/:8091)
 
 **Sammanfattning:** under en kontrollerad fil-rekonstruktion i Motor2
