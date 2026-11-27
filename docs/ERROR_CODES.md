@@ -21,6 +21,10 @@ sync: every `tool_error_code(..., "CODE")` must appear here).
 | `E_PATH_STALE` | B1: expect_name/expect_kind mismatched the node at the addressed path — nothing written | re-run `search_nodes` for a fresh path, retry with corrected `expect_*` |
 | `E_VALIDATION` | Proposed code failed syntax validation (model proposal) | adjust request and retry (`edit --ask` style flows) |
 | `E_SEMANTIC_NO_MATCH` | semantic_edit/insert found nothing above the relevance floor | different anchor phrase, or `insert_node` with a `parent_path` from `list_nodes` |
+| `E_SCOPE_NOT_FOUND` | `semantic_edit`'s `scope` does not resolve to a node path or declaration name in the file — nothing searched, nothing written | get a real path from `locate`/`list_nodes`, or drop `scope` deliberately (the answer refuses to fall back to a whole-file search, since that is the ambiguity `scope` exists to remove) |
+| `E_SEMANTIC_NO_MATCH_IN_SCOPE` | The scope resolved, but no node INSIDE it scored; candidates matched elsewhere in the file | widen/remove the scope, or rephrase — the count of out-of-scope candidates is in the message |
+| `E_NOT_FOUND` | `locate` could not resolve the given line/position/name (named absence, never a fallback to the file root) | `line` past EOF is reported with the real line count; an unknown `name` needs `get_skeleton`/`list_nodes` to see the names that exist |
+| `E_DECLARED_ARGUMENTS` | The request was internally contradictory or incomplete (e.g. `locate` given BOTH `line` and `name`, or neither) — nothing attempted | pick one shape; the message names the two valid forms |
 | `E_MODEL_UNAVAILABLE` | Local model missing/disabled (feature gate or `ai setup` needed) | `gnawtreewriter ai setup`, rebuild with `modernbert` feature |
 | `E_RULE_REJECTED` | Rule/fix template failed validation (nothing written) | fix pattern/`$NAME` bindings; `rules list` for ids |
 | `E_BATCH_ROLLED_BACK` | Batch transaction failed and was fully reverted | fix operations in the spec; `preview: true` first |
