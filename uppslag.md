@@ -13,6 +13,59 @@
 
 ---
 
+## 2026-11-28 — attributförlusten: belagd, förklarad, och STÄNGD i koden men inte i den körande daemonen  ✅ kod / ⚠️ drift
+
+**Påstående:** de upprepade `#[test]`-förlusterna var en verklig brist, inte bara
+stale binär — och den nuvarande koden har den inte.
+
+**Bevis (mätt):** den exakta formen var `innehåll = dokumentkommentar + #[test] + NY
+fn + gammal NAKEN kropp`, skickat för den GAMLA funktionens path.
+`E_DUPLICATE_ATTRIBUTE`-vakten tittar bara på första icke-blanka raden — här en
+dokumentkommentar — så den passerade, `#[test]` fästes vid den NYA funktionen, och den
+GAMLA kroppen blev en oannoterad fn. Antalsbaserade kontroller ser ingenting (1 före,
+1 efter).
+
+| Binär | Utfall |
+|---|---|
+| installerad 20:10 (före rollvakten) | **rc 0**, `alpha` tappar `#[test]`, `added` får det |
+| nuvarande träd | **NEKAS** — "STRUCTURAL NODE IDENTITY CHANGED" |
+
+Rollvakten stänger alltså en förlust den inte byggdes för.
+
+**Status:** `åtgärdat` i koden. **Kvar:** den körande MCP-daemonen (pid 805625, 74 min,
+`(deleted)`) kör binären från före fixen — verifierat genom att `insert_node {position:
+99}` går till syntaxgrinden istället för att nekas med `E_POSITION_UNREACHABLE`.
+
+**Om det är fel:** en användare på en färsk binär får andra svar än en på en gammal,
+och felet ser ut som en regression.
+
+---
+
+## 2026-11-28 — distribution: `--skip-commit` kräver rent träd, vilket blockerar när en annan agent arbetar  ✅ LÖST via isolerad worktree
+
+**Påstående:** kravet på ren arbetskatalog är motiverat (en blandning av committat och
+ocommittat ger en binär vars proveniens ljuger), men det blockerar distribution av MIN
+committade revision när en medarbetande agent har ocommitterade filer.
+
+**Bevis (mätt):** `commit-build.sh --skip-commit` gav `RESULT fail:dirty` i timmar
+medan mitt arbete var färdigt och pushat. En `git worktree add --detach <sha>` innehöll
+**enbart** committat innehåll (verifierat: medagentens `tests/span_contract.rs` syntes
+inte där) medan arbetsträdet var orört.
+
+**Lösning:** `scripts/dist-rev.sh <rev>` bygger en NAMNGIVEN committad revision i en
+isolerad worktree med egen `CARGO_TARGET_DIR`, installerar artefakten och tar bort
+worktreen. Skyddet är oförsvagat: en binär från ett smutsigt träd nekas fortfarande av
+`commit-build.sh`; detta skript bygger **bara** committad state.
+
+**Verifierat:** `RESULT ok (5445fc6)`, `doctor` svarar `binary matches source (build
+5445fc6)`.
+
+**Om det är fel:** om worktree-bygget inte är ekvivalent med ett rent-träd-bygge (t.ex.
+annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
+`git rev-parse HEAD` i worktreen med den installerade binärens inbäddade sha.
+
+---
+
 ## 2026-11-21 — auto-capture av styrdokument var död: rotorsaken satt i ADDONS, inte i memory-server  ✅ ROTORSAK FUNNEN (annan än jag först skrev)
 
 **Mätt, inte antaget.** `memory-server` påstår i sin systemprompt att `spec.md`,
