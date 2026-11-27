@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 1460ee0193d8204c71beff38544ecc80
+> Body-hash: d6bdde5d5e611bd017467f55d5b6ce36
 
 ## Träd
 
@@ -89,7 +89,7 @@ src/
   network.rs (14 rader)
   version.rs (236 rader)
 src/core/
-  address.rs (554 rader)
+  address.rs (560 rader)
   age.rs (231 rader)
   alf.rs (122 rader)
   anchor.rs (166 rader)
@@ -130,7 +130,7 @@ src/core/
   island_scan.rs (668 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (4054 rader)
+  mod.rs (4172 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -703,7 +703,7 @@ _(inga toppnivå-items)_
 
 ## src/core/
 
-### address.rs (554 rader)
+### address.rs (560 rader)
 - `pub struct NodeRef` :35
 - `impl NodeRef` :43
   - `fn of(n: &TreeNode) -> Self` :44
@@ -714,11 +714,11 @@ _(inga toppnivå-items)_
 - `pub fn at_line(root: &TreeNode, line: usize) -> Option<ResolvedAddress>` :140
 - `pub fn at_position(root: &TreeNode, line: usize, col: usize) -> Option<ResolvedAddress>` :154
 - `pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>` :177
-- `fn is_named_item(t: &str) -> bool` :238
-- `pub fn enclosing_declaration(addr: &ResolvedAddress) -> Option<&NodeRef>` :265
-- `fn is_attached_trivia(t: &str) -> bool` :285
-- `pub fn declaration_for(root: &TreeNode, addr: &ResolvedAddress) -> Option<NodeRef>` :297
-- `fn find_by_path<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :359
+- `fn is_named_item(t: &str) -> bool` :244
+- `pub fn enclosing_declaration(addr: &ResolvedAddress) -> Option<&NodeRef>` :271
+- `fn is_attached_trivia(t: &str) -> bool` :291
+- `pub fn declaration_for(root: &TreeNode, addr: &ResolvedAddress) -> Option<NodeRef>` :303
+- `fn find_by_path<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :365
 
 ### age.rs (231 rader)
 - `pub struct LineAge` :31
@@ -1450,64 +1450,67 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (4054 rader)
+### mod.rs (4172 rader)
 - `pub(crate) enum RepetitionKind` :19
 - `impl RepetitionKind` :28
   - `pub(crate) fn as_str(self) -> &'static str` :29
-- `fn is_distinguishing_attribute(text: &str) -> bool` :45
-- `pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec<String>` :62
-- `pub(crate) fn skeleton_subtree(` :136
-- `pub struct GnawTreeWriter` :319
-- `pub enum EditOperation` :346
-- `pub struct EditReceipt` :370
-- `pub(crate) fn skeleton_outline(` :393
-- `pub(crate) fn detect_replacement_remnant(` :473
-- `pub(crate) fn check_duplicate_definitions(` :549
-- `pub(crate) fn check_duplicate_attribute_above(` :874
-- `fn flatten_comment_children(node: &mut TreeNode)` :926
-- `impl GnawTreeWriter` :936
-  - `pub fn new(file_path: &str) -> Result<Self>` :937
-  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :947
-  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :981
-  - `pub fn new_lenient_with_boundary(` :988
-  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :1023
-  - `pub fn last_transaction_id(&self) -> Option<String>` :1029
-  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :1036
-  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :1044
-  - `fn set_verdict(` :1048
-  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :1066
-  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :1080
-  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :1088
-  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :1092
-  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :1096
-  - `pub fn analyze(&self) -> &TreeNode` :1149
-  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :1153
-  - `pub fn node_count(&self) -> usize` :1166
-  - `pub fn node_exists(&self, node_path: &str) -> bool` :1175
-  - `pub fn expect_node(` :1186
-  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :1228
-  - `fn is_json_document(&self) -> bool` :1687
-  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :1695
-  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :1739
-  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :1755
-  - `fn find_node_by_name<'a>(` :1784
-  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :1836
-  - `fn attached_block_start_line(&self, node: &TreeNode) -> usize` :1866
-  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :1919
-  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :1940
-  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :2043
-  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :2053
-  - `fn json_render(v: &serde_json::Value) -> String` :2065
-  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2080
-  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2099
-  - `fn insert_node_at_path(` :2313
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2525
-  - `pub fn get_source(&self) -> &str` :2569
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2576
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2589
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2627
-- `pub(crate) fn verdict_json(` :2639
-- `pub(crate) fn signature_impact_for(` :2658
+- `enum CfgCondition` :61
+- `fn cfg_conditions(attrs: &[String]) -> Vec<CfgCondition>` :73
+- `fn normalise_cfg(s: &str) -> String` :95
+- `fn can_coexist(a: &CfgCondition, b: &CfgCondition) -> Option<bool>` :104
+- `pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec<String>` :138
+- `pub(crate) fn skeleton_subtree(` :212
+- `pub struct GnawTreeWriter` :395
+- `pub enum EditOperation` :422
+- `pub struct EditReceipt` :446
+- `pub(crate) fn skeleton_outline(` :469
+- `pub(crate) fn detect_replacement_remnant(` :549
+- `pub(crate) fn check_duplicate_definitions(` :625
+- `pub(crate) fn check_duplicate_attribute_above(` :956
+- `fn flatten_comment_children(node: &mut TreeNode)` :1008
+- `impl GnawTreeWriter` :1018
+  - `pub fn new(file_path: &str) -> Result<Self>` :1019
+  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :1029
+  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :1063
+  - `pub fn new_lenient_with_boundary(` :1070
+  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :1105
+  - `pub fn last_transaction_id(&self) -> Option<String>` :1111
+  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :1118
+  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :1126
+  - `fn set_verdict(` :1130
+  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :1148
+  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :1162
+  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :1170
+  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :1174
+  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :1178
+  - `pub fn analyze(&self) -> &TreeNode` :1231
+  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :1235
+  - `pub fn node_count(&self) -> usize` :1248
+  - `pub fn node_exists(&self, node_path: &str) -> bool` :1257
+  - `pub fn expect_node(` :1268
+  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :1310
+  - `fn is_json_document(&self) -> bool` :1769
+  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :1777
+  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :1821
+  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :1837
+  - `fn find_node_by_name<'a>(` :1866
+  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :1918
+  - `fn attached_block_start_line(&self, node: &TreeNode) -> usize` :1948
+  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :2001
+  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :2022
+  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :2125
+  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :2135
+  - `fn json_render(v: &serde_json::Value) -> String` :2147
+  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2162
+  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2181
+  - `fn insert_node_at_path(` :2395
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2607
+  - `pub fn get_source(&self) -> &str` :2651
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2658
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2671
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2709
+- `pub(crate) fn verdict_json(` :2721
+- `pub(crate) fn signature_impact_for(` :2740
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
