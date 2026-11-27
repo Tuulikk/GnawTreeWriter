@@ -6334,7 +6334,15 @@ Use without --preview to apply the clone"
                 target_file_path, target_node_path
             );
         } else {
-            // Step 1: Delete source node and save
+            // ATOMARITET (2026-11-27, GTW_MCP_ISSUE_LOG fynd 2): delete sker
+            // före insert-validering. Nekas insert (t.ex. syntaxfel på
+            // målplatsen) var källnoden redan borta och filen lämnades trasig.
+            // Behåll källans innehåll och ÅTERSTÄLL vid fel — en move ska vara
+            // antingen flyttad eller orörd, aldrig halvgjord.
+            let src_snapshot = std::fs::read_to_string(source_file)
+                .with_context(|| format!("Failed to read source file: {source_file}"))?;
+
+            // Steg 1: radera källnoden.
             let mut source_writer = GnawTreeWriter::new(source_file)?;
             source_writer.edit(
                 EditOperation::Delete {
@@ -6343,16 +6351,28 @@ Use without --preview to apply the clone"
                 false,
             )?;
 
-            // Step 2: Re-read (if same file) and insert at target
+            // Steg 2: läs om (samma fil) och infoga på målplatsen.
             let mut target_writer = GnawTreeWriter::new(target_file_path)?;
-            target_writer.edit(
+            let insert_result = target_writer.edit(
                 EditOperation::Insert {
                     parent_path: target_node_path.to_string(),
                     position: 1,
                     content: source_node.content.clone(),
                 },
                 false,
-            )?;
+            );
+            if let Err(e) = insert_result {
+                // ROLLBACK — källfilen ska vara exakt som före.
+                let restored = std::fs::write(source_file, &src_snapshot).is_ok();
+                return Err(anyhow::anyhow!(
+                    "Target insert rejected: {e} — {}",
+                    if restored {
+                        "source file RESTORED (no half-move)"
+                    } else {
+                        "WARNING: source file could not be restored — check it"
+                    }
+                ));
+            }
 
             println!(
                 "  Moved from {} [{}] to {} [{}]",

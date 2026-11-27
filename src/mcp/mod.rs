@@ -6289,7 +6289,16 @@ or list_nodes for a flat index of this file.",
                         "E_MOVE_WOULD_DUPLICATE",
                     );
                 }
-                let old_source_len = src_w.get_source().len();
+                // ATOMARITETS-FIX (2026-11-27, GTW_MCP_ISSUE_LOG fynd 2):
+                // raderingen skedde FÖRE insert-validering. När insert nekades
+                // (t.ex. syntaxfel på målplatsen) var källnoden redan borta —
+                // filen lämnades trasig (`/// Doc` utan funktion). En move som
+                // halvlyckas är värre än en som nekas.
+                //
+                // Nu: behåll källans fulla innehåll och ÅTERSTÄLL det om
+                // insert misslyckas. Det gör operationen atomär ur användarens
+                // synvinkel: antingen flyttad, eller orörd.
+                let src_snapshot = src_w.get_source().to_string();
                 let delete_op = EditOperation::Delete {
                     node_path: source_path.to_string(),
                 };
@@ -6308,7 +6317,25 @@ or list_nodes for a flat index of this file.",
                         let same_file = source_file == target_file;
                         let target_len_before = old_target.len();
                         if let Err(e) = tgt_w.edit(insert_op, false) {
-                            return tool_error_code(format!("Target edit rejected: {} — target_path must exist as a parent (list_nodes shows valid paths); retry with a fresh path", e), "E_NODE_NOT_FOUND");
+                            // ROLLBACK: insert nekades ⇒ källnoden är redan
+                            // raderad. Lägg tillbaka källfilens exakta
+                            // innehåll så operationen blir atomär ("antingen
+                            // flyttad eller orörd"). Ett halvlyckat move som
+                            // lämnar en trasig källfil är värre än ett nekat.
+                            let restored = std::fs::write(source_file, &src_snapshot).is_ok();
+                            let extra = if restored {
+                                " Källfilen ÅTERSTÄLLD (ingen halvflytt)."
+                            } else {
+                                " VARNING: källfilen kunde inte återställas — kontrollera den."
+                            };
+                            return tool_error_code(
+                                format!(
+                                    "Target edit rejected: {e} — target_path must exist as a \
+                                     parent (list_nodes shows valid paths); retry with a \
+                                     fresh path.{extra}"
+                                ),
+                                "E_NODE_NOT_FOUND",
+                            );
                         }
                         let new_target = std::fs::read_to_string(target_file).unwrap_or_default();
                         // SKYDDSVAKT EFTER SKRIVNING (inom samma fil): storleken
@@ -6328,7 +6355,6 @@ or list_nodes for a flat index of this file.",
                                 );
                             }
                         }
-                        let _ = old_source_len;
                         let diff = generate_diff_string(&old_target, &new_target);
                         let pulse = generate_pulse(state, target_file, target_path);
                         tool_success_with_pulse(
