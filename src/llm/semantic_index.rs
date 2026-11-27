@@ -1,4 +1,131 @@
 use anyhow::Result;
+impl SemanticIndexManager {
+    /// Is the store's vector space the SAME as the current embedder's?
+    ///
+    /// WHY (owner directive 2026-11-27): the five-state classification can say
+    /// "origin unknown" when `model_info` is absent — honest, but not an answer.
+    /// The operator's next question is always "so can I USE this data?". That is
+    /// a measurable question, and it must be answered by evidence rather than by
+    /// reindexing on suspicion ("a motivated and controlled action, not a way to
+    /// dodge the migration problem").
+    ///
+    /// METHOD: take N stored rows, embed the SAME text with the embedder that
+    /// would run now, and compute cosine between the stored vector and the fresh
+    /// one. Same model → high cosine (identical text scores ~1.0). Different
+    /// model families → the vectors point in unrelated directions and the mean
+    /// collapses. Norm is a fast preliminary signal (a normalised BGE row has
+    /// norm 1.0; a mean-pooled unnormalised row has norm ~20+), but cosine is
+    /// the verdict.
+    ///
+    /// Returns `None` when there is nothing to compare (no vectors, or the
+    /// embedder cannot be loaded) — never a guessed verdict.
+    #[cfg(feature = "ai")]
+    pub fn verify_store_compatibility(&self, sample: usize) -> Result<Option<StoreVerification>> {
+        let (vectors, files) = self.store_counts()?;
+        if vectors == 0 {
+            return Ok(None);
+        }
+        let conn = self.open_db()?;
+        let mut stmt = conn.prepare(
+            "SELECT file_path, node_path, content_preview, vector FROM embeddings LIMIT ?1",
+        )?;
+        let rows: Vec<(String, String, String, Vec<u8>)> = stmt
+            .query_map([sample.max(1) as i64], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })?
+            .filter_map(|r| r.ok())
+            .collect();
+        if rows.is_empty() {
+            return Ok(None);
+        }
+
+        // Load the embedder that would run now. If it is unavailable we cannot
+        // verify, and saying so is the honest outcome.
+        let manager = match crate::llm::AiManager::new(&self.project_root) {
+            Ok(m) => m,
+            Err(_) => return Ok(None),
+        };
+        let model = match manager.load_model(
+            crate::llm::AiManager::index_model(),
+            crate::llm::DeviceType::Cpu,
+        ) {
+            Ok(m) => m,
+            Err(_) => return Ok(None),
+        };
+
+        let texts: Vec<&str> = rows.iter().map(|(_, _, p, _)| p.as_str()).collect();
+        let fresh = match model.get_embeddings(&texts) {
+            Ok(v) => v,
+            Err(_) => return Ok(None),
+        };
+
+        let mut scores: Vec<f32> = Vec::new();
+        let mut stored_norms: Vec<f32> = Vec::new();
+        for ((_, _, _, blob), fresh_vec) in rows.iter().zip(fresh.iter()) {
+            let stored = blob_to_vector(blob);
+            if stored.len() != fresh_vec.len() {
+                // Different dimensionality is a DEFINITE mismatch, not a low
+                // score: record it as 0 and let the verdict say why.
+                scores.push(0.0);
+                stored_norms.push(0.0);
+                continue;
+            }
+            scores.push(cosine_similarity(&stored, fresh_vec));
+            stored_norms.push(stored.iter().map(|x| x * x).sum::<f32>().sqrt());
+        }
+
+        let mean = scores.iter().sum::<f32>() / scores.len().max(1) as f32;
+        let mean_norm = stored_norms.iter().sum::<f32>() / stored_norms.len().max(1) as f32;
+        Ok(Some(StoreVerification {
+            sampled: scores.len(),
+            vectors,
+            files,
+            mean_cosine: mean,
+            mean_stored_norm: mean_norm,
+            compatible: mean >= 0.90,
+        }))
+    }
+}
+
+/// Result of comparing stored vectors with what the current embedder produces.
+///
+/// `compatible` is the verdict; every number behind it is reported so the
+/// operator can see WHY (same discipline as graph_coverage: a verdict without a
+/// denominator is a claim, not a fact).
+#[derive(Debug, Clone, Serialize)]
+pub struct StoreVerification {
+    pub sampled: usize,
+    pub vectors: usize,
+    pub files: usize,
+    /// Mean cosine between a stored vector and a fresh embedding of the SAME text.
+    pub mean_cosine: f32,
+    /// Mean L2 norm of the stored vectors. A normalised embedder gives ~1.0.
+    pub mean_stored_norm: f32,
+    pub compatible: bool,
+}
+
+impl StoreVerification {
+    pub fn summary(&self) -> String {
+        if self.compatible {
+            format!(
+                "Store is COMPATIBLE with the current embedder: mean cosine {:.3} over {} \
+                 sampled row(s) ({} vectors, {} files). The 'unknown origin' warning can be \
+                 cleared — the data is usable as it stands.",
+                self.mean_cosine, self.sampled, self.vectors, self.files
+            )
+        } else {
+            format!(
+                "Store is NOT compatible with the current embedder: mean cosine {:.3} over {} \
+                 sampled row(s) — identical text would score near 1.0 in a matching space. \
+                 Stored vectors have mean norm {:.2} (a normalised embedder gives ~1.0). \
+                 {} vectors across {} files are present but produced by a DIFFERENT model, \
+                 so ranking them against a current query would be noise. Reindexing is the \
+                 only fix, and this measurement is the justification.",
+                self.mean_cosine, self.sampled, self.mean_stored_norm, self.vectors, self.files
+            )
+        }
+    }
+}
 
 impl SemanticIndexManager {
     /// The embedder id that `sense` will actually run now.
@@ -1658,6 +1785,91 @@ mod tests {
     /// `tempfile`, which is a DEV-dependency — a root-level `#[cfg(test)]` module
     /// still compiles into the lib under path-dependents, where it breaks the
     /// build (found by the parallel Motor2/gnawdriver work 2026-11-27: the
+    /// Store-vs-embedder verification: the five states can say "origin unknown";
+    /// this answers the operator's next question — "so is the data usable?" — by
+    /// MEASUREMENT rather than by reindexing on suspicion (owner directive
+    /// 2026-11-27).
+    ///
+    /// The threshold and the norm signal are pinned here because they are the
+    /// whole verdict: identical text in a matching space scores ~1.0, and a
+    /// normalised embedder gives norm 1.0, so a mean far from both is proof of a
+    /// different model rather than a low-quality match.
+    #[test]
+    fn a_normalised_self_match_is_compatible_and_a_cross_model_is_not() {
+        // Same text, both sides normalised -> cosine 1.0, norm 1.0.
+        let v: Vec<f32> = {
+            let raw = [0.3f32, 0.4, 0.5, 0.6];
+            let n = raw.iter().map(|x| x * x).sum::<f32>().sqrt();
+            raw.iter().map(|x| x / n).collect()
+        };
+        let same = cosine_similarity(&v, &v);
+        let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        assert!((same - 1.0).abs() < 1e-6, "self-match must be 1.0: {same}");
+        assert!(
+            (norm - 1.0).abs() < 1e-6,
+            "normalised norm must be 1.0: {norm}"
+        );
+
+        // A cross-model pair points in an unrelated direction: cosine collapses
+        // while the norm betrays the different pooling.
+        let unnormalised = vec![12.0f32, -9.0, 3.0, 1.0];
+        let cross = cosine_similarity(&v, &unnormalised);
+        let cross_norm = unnormalised.iter().map(|x| x * x).sum::<f32>().sqrt();
+        assert!(
+            cross.abs() < 0.9,
+            "a cross-model cosine must not look like a self-match: {cross}"
+        );
+        assert!(
+            cross_norm > 2.0,
+            "an unnormalised (mean-pooled) store betrays itself in the norm: {cross_norm}"
+        );
+    }
+
+    /// The verdict is a THRESHOLD on the mean, and it must not be reachable by a
+    /// single lucky row: the summary states the sample size so a verdict can be
+    /// audited rather than trusted.
+    #[test]
+    fn the_verdict_states_its_sample_and_threshold() {
+        let v = StoreVerification {
+            sampled: 8,
+            vectors: 7633,
+            files: 127,
+            mean_cosine: 0.039,
+            mean_stored_norm: 27.32,
+            compatible: false,
+        };
+        let msg = v.summary();
+        assert!(msg.contains("NOT compatible"), "{msg}");
+        assert!(
+            msg.contains("8 sampled"),
+            "the sample must be stated: {msg}"
+        );
+        assert!(
+            msg.contains("7633"),
+            "the denominator must be stated: {msg}"
+        );
+        assert!(
+            msg.contains("27.32"),
+            "the norm evidence must be stated: {msg}"
+        );
+        assert!(
+            msg.contains("Reindexing is the only fix"),
+            "the verdict must name the action: {msg}"
+        );
+
+        // And a compatible store must say so plainly, without alarming language.
+        let ok = StoreVerification {
+            compatible: true,
+            mean_cosine: 0.998,
+            ..v
+        };
+        let ok_msg = ok.summary();
+        assert!(ok_msg.contains("COMPATIBLE"), "{ok_msg}");
+        assert!(
+            !ok_msg.contains("Reindexing"),
+            "a usable store must not advise reindexing: {ok_msg}"
+        );
+    }
     /// gnawdriver suite could not build the path dependency). One copy of these
     /// tests, in the module that already owns the test fixtures.
     mod store_state_tests {

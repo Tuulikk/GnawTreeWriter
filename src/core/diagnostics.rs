@@ -565,6 +565,68 @@ impl DoctorReport {
     /// T5 (issue log 2026-10-23): the semantic channels degrade silently
     /// away without the bge-base model files; one doctor run should
     /// reveal that state instead of a sense call discovering it. Mirrors
+    /// Is the semantic STORE usable with the embedder that will run now?
+    ///
+    /// WHY (owner directive 2026-11-27): `doctor` already said the model is
+    /// present, and separately said nothing at all about whether 7 633 stored
+    /// vectors were produced by it. Motor2 measured: zoom (fresh) scores 0.85
+    /// for the same text while satellite (stored) returned zero hits — the model
+    /// was fine and the STORE was from another model. Two separate facts that
+    /// must be reported together, or "ai status is green" reads as "semantic
+    /// search works".
+    ///
+    /// Read-only and cheap: a handful of rows are re-embedded, nothing is
+    /// written. A store that cannot be verified says so rather than guessing.
+    pub fn check_semantic_store(&mut self, project_root: &std::path::Path) {
+        let mgr = crate::llm::SemanticIndexManager::new(project_root);
+        let state = mgr.classify_store(crate::llm::SemanticIndexManager::expected_model_id());
+        // A missing store is not a warning: plenty of projects never index, and
+        // `sense --file` still works. Reported as a pass with the state named.
+        if matches!(state, crate::llm::semantic_index::StoreState::Missing) {
+            self.record_check(DoctorCheck {
+                category: "ai_runtime".to_string(),
+                name: "semantic_store".to_string(),
+                status: "pass".to_string(),
+                message: state.summary(),
+                detail: None,
+            });
+            return;
+        }
+
+        match mgr.verify_store_compatibility(8) {
+            Ok(Some(v)) => self.record_check(DoctorCheck {
+                category: "ai_runtime".to_string(),
+                name: "semantic_store".to_string(),
+                status: if v.compatible { "pass" } else { "warn" }.to_string(),
+                message: v.summary(),
+                detail: Some(format!(
+                    "sampled={} vectors={} files={} mean_cosine={:.4} \
+                         mean_stored_norm={:.2} compatible={} — store_state: {}",
+                    v.sampled,
+                    v.vectors,
+                    v.files,
+                    v.mean_cosine,
+                    v.mean_stored_norm,
+                    v.compatible,
+                    state.summary()
+                )),
+            }),
+            // Nothing to compare (no vectors, or the embedder cannot load here):
+            // state the classification and refuse to invent a verdict.
+            Ok(None) | Err(_) => self.record_check(DoctorCheck {
+                category: "ai_runtime".to_string(),
+                name: "semantic_store".to_string(),
+                status: "warn".to_string(),
+                message: format!(
+                    "{} Compatibility could not be verified in this run (embedder unavailable \
+                         or no comparable rows).",
+                    state.summary()
+                ),
+                detail: None,
+            }),
+        }
+    }
+
     /// AiManager's cache resolution: project-local first, then $HOME.
     #[cfg(feature = "ai")]
     pub fn check_semantic_model(&mut self, project_root: &std::path::Path) {
@@ -1014,6 +1076,11 @@ pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport {
     // there is nothing to degrade or report there.
     #[cfg(feature = "ai")]
     report.check_semantic_model(project_root);
+    // Two separate facts: the model is present, AND the store was built by it.
+    // Motor2 measured a green model with a store from another model — 0.85 zoom
+    // score for the same text vs 0 satellite hits. Reporting only the first is
+    // how "ai status is green" came to read as "semantic search works".
+    report.check_semantic_store(project_root);
     report.check_binary_freshness(project_root);
     report
 }
