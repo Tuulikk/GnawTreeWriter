@@ -2678,6 +2678,19 @@ impl GnawTreeWriter {
                 );
             }
 
+            // `force` SCOPE — what it may and may not override (owner point, 2026-11-28).
+            //
+            // Measured: `force` reaches EXACTLY two guards in this function — this one
+            // and the oversized-replacement check — and NEITHER of the unrelated safety
+            // guarantees:
+            //   DUPLICATE ATTRIBUTE          refused with and without force
+            //   GENUINE duplicate (B2)       refused with and without force
+            //   syntax error                 refused with and without force
+            // So `force` does not weaken the file-integrity gates; it only expresses
+            // "I know this looks wrong, do it anyway" for the two judgements that are
+            // about INTENT (this node changes role; this replacement is deliberately
+            // large than the node).
+            //
             // STRUCTURAL ROLE PRESERVATION (replaces the delimiter table).
             //
             // The previous version listed "([{" and ")]}" and demanded the replacement
