@@ -427,6 +427,14 @@ pub struct GnawTreeWriter {
     /// `core::attribution`). Empty by default = unknown, never invented, and it
     /// lives in `metadata` so old journals and library callers keep working.
     attribution: crate::core::attribution::Attribution,
+    /// Set by `edit()` from its own `force` argument, so a guard INSIDE this
+    /// module can honour a deliberate override without re-plumbing every call.
+    ///
+    /// WHY (owner point, 2026-11-28): the structural-role guard must refuse an
+    /// ACCIDENTAL role change and allow a deliberate one. Threading `force` through
+    /// every internal call would change many signatures for one flag; a field is
+    /// set at the single entry point and read where the guard needs it.
+    role_change_allowed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1113,6 +1121,7 @@ impl GnawTreeWriter {
             last_impact: None,
             last_insert_note: None,
             attribution: crate::core::attribution::process_attribution(),
+            role_change_allowed: false,
         })
     }
 
@@ -1158,6 +1167,7 @@ impl GnawTreeWriter {
                 last_impact: None,
                 last_insert_note: None,
                 attribution: crate::core::attribution::Attribution::default(),
+                role_change_allowed: false,
             },
             warning,
         ))
@@ -1431,6 +1441,10 @@ impl GnawTreeWriter {
         self.last_verdict = None;
         self.last_impact = None;
         self.last_insert_note = None;
+        // A guard INSIDE the module reads this instead of taking `force` as a
+        // parameter: the structural-role check must refuse an accidental role change
+        // and allow a deliberate one (owner point, 2026-11-28).
+        self.role_change_allowed = force;
 
         // J1 (2026-11-08, rapport 2026-11-05): JSON redigeras SEMANTISKT —
         // den legacy-JSON-parsern är positionsblind (alla noder rad 1..1,
@@ -2664,46 +2678,53 @@ impl GnawTreeWriter {
                 );
             }
 
-            // SAME-LINE BOUNDARIES (owner point, 2026-11-27). The whole-line check above
-            // is blind to a node that starts or ends MID-LINE, and that is where the text
-            // either side of it lives.
+            // STRUCTURAL ROLE PRESERVATION (replaces the delimiter table).
             //
-            // Measured: replacing the `arguments` node of `call(alpha, beta);` with `gamma`
-            // produced `callgamma;`. The splice KEPT the line prefix `call` and suffix
-            // `;` (so the whole-line invariant held), but the node's own DELIMITERS went
-            // with the replacement, and the call stopped being a call. `node --check`
-            // accepts the result, so no downstream gate could see it.
+            // The previous version listed "([{" and ")]}" and demanded the replacement
+            // keep them. It caught `call(alpha, beta)` -> `callgamma`, but a table of
+            // punctuation is not a general guarantee: it would grow one special case per
+            // language and still miss a node whose role is carried by something other
+            // than a bracket.
             //
-            // The check is deliberately about the NODE'S OWN LEADING/TRAILING CHARACTER,
-            // not about the line prefix/suffix: the splice already preserves those, and
-            // demanding them in the replacement wrongly refused `(gamma)` for
-            // `(alpha, beta)` (measured: 2 batch tests and one legitimate edit broke).
-            // What must not silently vanish is a delimiter the node opened or closed with.
+            // GTW already knows the node ROLE: its node TYPE. If the replacement destroys
+            // it, the reparsed tree at the SAME path no longer has that type. That is
+            // language-independent, needs no punctuation list, and is measured to catch a
+            // loss the delimiter table MISSED:
+            //     md section replaced by plain paragraph text: parses, exit 0, and the
+            //     path that was `section` is now `paragraph`.
+            //
+            // A DELIBERATE structural change must stay possible, so this is a refusal
+            // WITH A REASON plus a force override. The message names both types.
             {
-                let node_text = node.content.trim();
-                let new_text = new_content.trim();
-                let opens = node_text.chars().next().filter(|c| "([{".contains(*c));
-                let closes = node_text.chars().last().filter(|c| ")]}".contains(*c));
-                let mut missing: Vec<String> = Vec::new();
-                if let Some(o) = opens {
-                    if !new_text.starts_with(o) {
-                        missing.push(format!("opening {o:?}"));
+                let before_type = node.node_type.clone();
+                if let Some(tree) = get_parser(Path::new(&self.file_path))
+                    .ok()
+                    .and_then(|p| p.parse(&modified).ok())
+                {
+                    fn type_at(n: &TreeNode, path: &str) -> Option<String> {
+                        if n.path == path {
+                            return Some(n.node_type.clone());
+                        }
+                        n.children.iter().find_map(|c| type_at(c, path))
                     }
-                }
-                if let Some(c) = closes {
-                    if !new_text.ends_with(c) {
-                        missing.push(format!("closing {c:?}"));
+                    // A path that no longer RESOLVES is a role loss too: the node is
+                    // gone entirely. Measured: `call(alpha, beta)` -> `callgamma` left no
+                    // node at 0.0.1 at all, and treating a missing path as "no opinion"
+                    // let the exact case this guard exists for through (rc 0).
+                    let after_type = type_at(&tree, node_path);
+                    if after_type.as_deref() != Some(before_type.as_str())
+                        && !self.role_change_allowed
+                    {
+                        {
+                            let after_label = after_type
+                                .as_deref()
+                                .map(|t| format!("`{t}`"))
+                                .unwrap_or_else(|| "NO NODE AT ALL".to_string());
+                            anyhow::bail!(
+                                "STRUCTURAL ROLE CHANGED: this edit turns a `{before_type}` node into {after_label}. Nothing written. The result may still parse, but the node no longer plays its structural role (a call that is no longer a call, a section that is now a paragraph). If the change is INTENTIONAL: to REMOVE this node use `delete_node` (the correct operation - it removes the whole node cleanly); to REPLACE it with a different kind of node resend with force and say why. Otherwise keep the node syntax, or address the ENCLOSING node."
+                            );
+                        }
                     }
-                }
-                if !missing.is_empty() {
-                    anyhow::bail!(
-                        "STRUCTURAL CONTRACT VIOLATED (node delimiters): this node begins/ends \
-                         with a delimiter that the replacement drops ({}). Nothing written. \
-                         A node's own brackets are part of its text: replacing `(alpha, beta)` \
-                         with `gamma` turns `call(...)` into `callgamma`, which still parses. \
-                         Keep the delimiters, or address the ENCLOSING node instead.",
-                        missing.join(", ")
-                    );
                 }
             }
             // The block is a statement, so it must not be the returned value.
@@ -4041,6 +4062,53 @@ mod tests {
         );
     }
 
+    /// A replacement that DESTROYS the node role is refused, and `force` allows it.
+    ///
+    /// The owner rejected a growing table of per-language punctuation: a node role is
+    /// its TYPE, which GTW already knows. Measured, the type rule catches a loss the
+    /// delimiter table missed: a Markdown `section` replaced by plain paragraph text
+    /// parses, exits 0, and the path that was `section` is now `paragraph`.
+    ///
+    /// A deliberate structural change must remain possible, so the guard refuses with
+    /// a stated reason and `force` overrides it.
+    #[test]
+    fn a_destroyed_node_role_is_refused_unless_forced() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("c.js");
+        std::fs::write(&path, "call(alpha, beta);\n").expect("write");
+
+        let mut w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+        let err = w
+            .edit(
+                crate::core::EditOperation::Edit {
+                    node_path: "0.0.1".to_string(),
+                    content: "gamma".to_string(),
+                },
+                false,
+            )
+            .expect_err("dropping the parentheses destroys the `arguments` role");
+        assert!(
+            format!("{err:#}").contains("STRUCTURAL ROLE CHANGED"),
+            "the refusal must name the role change: {err:#}"
+        );
+
+        let mut w2 = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("reopen");
+        w2.edit(
+            crate::core::EditOperation::Edit {
+                node_path: "0.0.1".to_string(),
+                content: "gamma".to_string(),
+            },
+            true,
+        )
+        .expect("force must allow an intentional role change");
+        assert!(
+            std::fs::read_to_string(&path)
+                .expect("read")
+                .contains("gamma"),
+            "the forced edit must land"
+        );
+    }
+
     #[test]
     fn unrelated_content_survives_a_structural_edit() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -4095,6 +4163,20 @@ mod tests {
         );
     }
 
+    /// A span ending at the NEXT line start must not swallow that line.
+    ///
+    /// A doc-comment block has the span `L1-2, C1-1` — it ends where line 2 BEGINS.
+    /// Measured: replacing node 0 with `fn x() {}` turned
+    ///     /// Doc line one.
+    ///     /// Doc line two.
+    ///     pub fn real() -> u8 {
+    /// into `fn x() {}pub fn real() -> u8 {` — the second doc line and the function
+    /// opening were lost and glued on, and the result was still valid Rust.
+    ///
+    /// The replacement here KEEPS the node role (a line comment), because the point
+    /// is the LINE BOUNDARY, not the role: the newer role check correctly refuses a
+    /// comment turned into a function, and testing two properties in one case made
+    /// the failure ambiguous.
     #[test]
     fn a_span_ending_at_the_next_line_start_does_not_swallow_it() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -4106,21 +4188,18 @@ mod tests {
         .expect("write");
         let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
 
+        // A COMMENT replaced by a COMMENT: same role, so only the boundary is under test.
         let computed = w
-            .edit_node_at_path("0", "fn x() {}")
+            .edit_node_at_path("0", "/// Doc line ZERO.")
             .expect("comment edit must work");
 
         assert!(
             computed.contains("/// Doc line two."),
-            "the SECOND doc line must survive as a line of its own: {computed:?}"
+            "the SECOND doc line must survive as its own line: {computed:?}"
         );
         assert!(
             computed.contains("\npub fn real()"),
             "the next statement must start on its own line, not be glued on: {computed:?}"
-        );
-        assert!(
-            !computed.contains("{}pub fn"),
-            "the replacement must not be glued to the following statement: {computed:?}"
         );
     }
 
