@@ -99,6 +99,43 @@ komma förbi — kodkvaliteten försämrades av en falsk positiv.
 **Förslag:** B2 ska bara jämföra DEFINITIONER (item/fn/struct/enum/let-binding på
 scope-nivå), aldrig pattern-submönster; alternativt `confirm_duplicate`-flagga.
 
+### Fynd 8b — UTÖKAT (2026-11-27): befintlig kod i ANNAN nod blockerar legitim ändring
+
+**Ny reproduktion, samma session:** `edit_node` på `motor2-llama/src/lib.rs`
+nod 289 (`pid_file_contract_pids`) med ett tillägg av två NYA funktioner
+(`process_alive_secs`, `remove_birth_cert_for_reap`) — ingen av dem innehåller
+något `Ok`-mönster. Reject:
+
+```
+Edit rejected: DUPLICATE DEFINITION detected after edit: this replacement
+created a second definition of the same item —
+460.2.3.3.10.0.4.6.1 tuple_struct_pattern Ok ×3 (var 0).
+Nothing written — B2-hardening class
+```
+
+Noden som rapporteras (460.x) är **inte** den nod som redigeras (289). Det
+befintliga `Ok`×3 finns redan i filen sedan tidigare och har inget med ändringen
+att göra. **Effekt: hela filen blir oredigerbar** med `edit_node` — varje försök
+avvisas på grund av befintlig kod någon annanstans i trädet.
+
+**Varför detta är allvarligare än 8:** det blockerar inte en specifik konstruktion
+— det blockerar ALL redigering av filen. Arbetsvägen blev Edit-verktyget
+(dokumenterad omväg, §35.2), vilket kringgår GTW:s AST-validering helt.
+
+**Begärt av operatören (2026-11-27):** GTW-agenten ska undersöka skillnaden
+mellan (a) problem som REDAN FINNS i filen och (b) problem som INTRODUCERAS av
+den aktuella ändringen. En rimlig semantik:
+
+1. Beräkna duplicate-setet FÖRE ändringen (baslinje).
+2. Beräkna det EFTER.
+3. Avvisa ENDAST om ändringen tillför nya duplikat (efter − före ≠ ∅).
+4. Om baslinjen redan är smutsig: skriv igenom men rapportera baslinjen ärligt
+   ("filen hade N befintliga duplikat innan; ändringen tillförde 0").
+
+Utan (1)-(4) kan en enda befintlig `Ok`-arm låsa hela filen för alla agenter.
+
+**Prioritet:** Kritisk (blockerar all kodredigering i drabbade filer).
+
 ---
 
 ## Fynd 5 — semantic_edit matchade fel nod; ingen scope-begränsning; tyst top-1
@@ -156,7 +193,8 @@ GTW-operation (utredning → patch → validering) i stället för shell-patch.
 | 4. list_nodes textdump utan spans | lever under förmåga | Medel |
 | 5. semantic_edit fel nod, inget scope, tyst top-1 | förbättring | Hög |
 | 6. B2-detektorn (positivt) | — | behåll |
-| 8. B2 fäller falskt på tuple-pattern | bugg (falsk positiv) | **Hög** — blockerade legitim edit |
+| 8. B2 fäller falskt på tuple-pattern | bugg (falsk positiv) | **Hög** |
+| 8b. B2: befintlig kod i annan nod låser HELA filen | bugg (**kritisk** — all redigering blockeras) | **Kritisk** |
 | 7. apply_diff-förslag | saknad funktion | Medel-Hög |
 
 **Reproduktionsunderlag:** filen `resurs_heart.rs` i Motor2 (rev c1c20629-era),
