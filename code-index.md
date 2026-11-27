@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 909f061fb6fcff7608dcffc27086c8d1
+> Body-hash: 63c37bde593f3f36cf5a0cfe2744f6a9
 
 ## Träd
 
@@ -161,7 +161,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2023 rader)
 src/mcp/
-  mod.rs (7062 rader)
+  mod.rs (7112 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -228,6 +228,7 @@ tests/
   legacy_parser_surgical_edit.rs (194 rader)
   mcp_integration.rs (2521 rader)
   mcp_parity.rs (327 rader)
+  move_node_regression.rs (123 rader)
   phase3_graph.rs (106 rader)
   phase4_runners.rs (161 rader)
   relational_integration.rs (55 rader)
@@ -2086,9 +2087,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (7062 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7038
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7053
+### mod.rs (7112 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7088
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7103
 
 ## src/parser/
 
@@ -2702,6 +2703,12 @@ _(inga toppnivå-items)_
 - `fn every_covered_command_resolves_to_a_real_mcp_tool()` :269
 - `fn schema_and_dispatch_agree_in_both_directions()` :290
 - `fn the_parity_table_never_maps_two_commands_onto_a_tool_the_wrong_way()` :310
+
+### move_node_regression.rs (123 rader)
+- `const SOURCE: &str =` :19
+- `fn setup(dir: &tempfile::TempDir) -> (std::path::PathBuf, GnawTreeWriter)` :22
+- `fn within_file_move_preserves_file_size_and_never_duplicates()` :33
+- `fn child_node_source_is_a_strict_subset_of_the_file()` :102
 
 ### phase3_graph.rs (106 rader)
 - `fn opts() -> CodeIndexOptions` :8
