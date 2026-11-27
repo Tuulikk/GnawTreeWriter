@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: d6bdde5d5e611bd017467f55d5b6ce36
+> Body-hash: 9d7c2d60f02c6cbeb9fc183228afda14
 
 ## Träd
 
@@ -111,7 +111,7 @@ src/core/
   curator.rs (709 rader)
   daemon_identity.rs (331 rader)
   describe_queue.rs (496 rader)
-  diagnostics.rs (1595 rader)
+  diagnostics.rs (1699 rader)
   diff_parser.rs (586 rader)
   edit_delta.rs (749 rader)
   experiment.rs (556 rader)
@@ -1078,7 +1078,7 @@ _(inga toppnivå-items)_
 - `fn path_looks_like_test(path: &str) -> bool` :109
 - `pub fn describe_queue(` :120
 
-### diagnostics.rs (1595 rader)
+### diagnostics.rs (1699 rader)
 - `pub struct DiagnosticReport` :7
 - `pub struct DiagnosticError` :22
 - `pub struct VerboseTrace` :36
@@ -1120,22 +1120,23 @@ _(inga toppnivå-items)_
   - `pub fn check_transaction_log(&mut self, project_root: &std::path::Path)` :537
   - `pub fn check_incomplete_batches(&mut self, project_root: &std::path::Path)` :584
   - `pub fn check_interrupted_operations(&mut self, project_root: &std::path::Path)` :677
-  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :757
-  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :836
-  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :856
-  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :931
-  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :969
-  - `pub fn check_binary_freshness_with(` :982
-- `fn extract_line_number(msg: &str) -> Option<usize>` :1054
-- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1076
-- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1109
-- `fn count_nodes(node: &TreeNode) -> usize` :1121
-- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1125
-- `fn is_important_node_type(ntype: String) -> bool` :1137
-- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1156
-- `fn cargo_toml_version(text: &str) -> Option<String>` :1167
-- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1194
-- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1223
+  - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :811
+  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :890
+  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :910
+  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :985
+  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :1023
+  - `pub fn check_binary_freshness_with(` :1036
+- `fn extract_line_number(msg: &str) -> Option<usize>` :1108
+- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1130
+- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1163
+- `fn count_nodes(node: &TreeNode) -> usize` :1175
+- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1179
+- `fn is_important_node_type(ntype: String) -> bool` :1191
+- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1210
+- `fn cargo_toml_version(text: &str) -> Option<String>` :1221
+- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1248
+- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1277
+- `fn a_file_matching_git_head_is_not_an_interrupted_operation() -> anyhow::Result<()>` :1366
 
 ### diff_parser.rs (586 rader)
 - `pub struct DiffHunk` :20
