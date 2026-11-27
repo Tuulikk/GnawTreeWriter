@@ -57,6 +57,9 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
     m.insert("batch", Mcp("batch"));
     m.insert("undo", Mcp("undo"));
     m.insert("quick-replace", Mcp("quick_replace"));
+    m.insert("quick-insert", Mcp("quick_insert"));
+    m.insert("delete", Mcp("delete_node"));
+    m.insert("redo", Mcp("redo"));
     m.insert("doctor", Mcp("doctor"));
     // `status` and `doctor` answer the same question ("is GTW alive and sane?")
     // from two angles; MCP exposes the one that diagnoses rather than reports.
@@ -171,16 +174,8 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
         Exempt("structure clone; no MCP tool yet — tracked in the inventory"),
     );
     m.insert(
-        "delete",
-        Exempt("node delete; `edit_node` + explicit empty content is unsafe — tracked"),
-    );
-    m.insert(
         "rename",
         Exempt("stub pointing at gnaw-refactor; must not be exposed as-is"),
-    );
-    m.insert(
-        "redo",
-        Exempt("undo exists in MCP; redo is the missing half — tracked"),
     );
     m.insert(
         "restore",
@@ -201,10 +196,6 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
     m.insert(
         "diff-to-batch",
         Exempt("diff → batch conversion; batch itself is exposed"),
-    );
-    m.insert(
-        "quick-insert",
-        Exempt("text-anchored insert; next after quick_replace — tracked"),
     );
     m.insert(
         "gnaw-refactor",

@@ -217,10 +217,10 @@ pub mod mcp_server {
     /// Every answer now carries `delivery`:
     ///   * `complete`  — the payload is the tool's full result for this call
     ///   * `truncated` — the payload was reduced to fit one frame; the answer
-    ///                   names the size and the narrower call
+    ///     names the size and the narrower call
     ///   * `capped`    — the tool itself reports a result cap (its own
-    ///                   `truncated`/`result_cap`); the tool's numbers stay the
-    ///                   source of truth, this only names the state
+    ///     `truncated`/`result_cap`); the tool's numbers stay the source of
+    ///     truth, this only names the state
     ///
     /// `delivery.complete` is the ONE boolean an agent should branch on.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -957,6 +957,48 @@ pub mod mcp_server {
                             .unwrap_or(false);
                         Ok(handle_batch_mcp(file, preview))
                     }
+                    "delete_node" => {
+                        let fp = validate_arg("file_path")?;
+                        let np = validate_arg("node_path")?;
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Ok(handle_delete_node_mcp(
+                            fp,
+                            np,
+                            expect_name,
+                            expect_kind,
+                            preview,
+                        ))
+                    }
+                    "redo" => {
+                        let steps =
+                            arguments.get("steps").and_then(Value::as_u64).unwrap_or(1) as usize;
+                        Ok(handle_redo_mcp(state, steps))
+                    }
+                    "quick_insert" => {
+                        let fp = validate_arg("file_path")?;
+                        let after = validate_arg("after")?;
+                        let content = validate_arg("content")?;
+                        let unique = arguments
+                            .get("unique")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let before = arguments
+                            .get("before")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Ok(handle_quick_insert_mcp(
+                            fp, after, content, unique, before, preview,
+                        ))
+                    }
                     "quick_replace" => {
                         let file_path = validate_arg("file_path")?;
                         let old_string = validate_arg("old_string")?;
@@ -1089,6 +1131,9 @@ pub mod mcp_server {
             "semantic_edit",
             "batch",
             "quick_replace",
+            "quick_insert",
+            "delete_node",
+            "redo",
             "undo",
             "guide",
             "diff",
@@ -1510,6 +1555,51 @@ pub mod mcp_server {
                         "force": { "type": "boolean", "description": "Bypass a guardian critical-block ONLY after confirming the flagged reduction is intentional via read_node (default false — exists because the statement-diff can flag legit restructures)" }
                     },
                     "required": ["file_path", "node_path", "content"]
+                }
+            }),
+            json!({
+                "name": "delete_node",
+                "title": "Delete one node",
+                "description": "Delete ONE AST node (by dot-path) — syntax-validated before writing, logged as a transaction so undo restores it. WHEN: removing a function, method, field, statement or an obsolete block. This is the counterpart to insert_node that edit_node cannot express: replacing a node with empty content is NOT a deletion (it leaves the container), so a real delete op is required. RETURNS: a deletion report and transaction id (revert via undo). B1: pass expect_name (and/or expect_kind) when replaying a stored path — a stale path rejects with E_PATH_STALE instead of deleting the wrong node. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"expect_name\": \"obsolete_helper\"}.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": { "type": "string", "description": "Path to the file" },
+                        "node_path": { "type": "string", "description": "Dot-path of the node to delete" },
+                        "expect_name": { "type": "string", "description": "B1: expected identifier at node_path — a mismatch (stale path) rejects instead of deleting the wrong node" },
+                        "expect_kind": { "type": "string", "description": "B1: expected tree-sitter kind at node_path (e.g. function_item)" },
+                        "preview": { "type": "boolean", "description": "true = show what WOULD be deleted and write nothing (default false)" }
+                    },
+                    "required": ["file_path", "node_path"]
+                }
+            }),
+            json!({
+                "name": "redo",
+                "title": "Redo the last undone operations",
+                "description": "Re-apply operations that `undo` reverted (default 1 step) — the other half of the undo pair. WHEN: an undo was premature and you want the change back without re-editing. RETURNS: each redone operation with its transaction id; 'nothing to redo' is stated plainly, never silently empty. Reads and writes the same journal as undo. Example: {\"steps\": 1}.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "steps": { "type": "integer", "description": "Number of operations to redo (default 1)" }
+                    },
+                    "required": []
+                }
+            }),
+            json!({
+                "name": "quick_insert",
+                "title": "Insert text after a matched line",
+                "description": "Insert content immediately AFTER (or before) the lines matching an anchor, without hunting for a node path — the insertion counterpart to quick_replace. WHAT: literal (not regex) line matching; `unique:true` requires the anchor to match exactly one line and refuses otherwise, so a bulk insert cannot silently land in the wrong place; the file is parsed BEFORE writing. WHEN: adding an import to a block, inserting a statement after a known line, or stamping the same line into several spots. For a structurally positioned insert, insert_node is safer. RETURNS: {inserted, diff, transaction_id}. Refuses when the anchor matches nothing (or, with unique, more than once) or when the result would not parse. Example: {\"file_path\": \"a.rs\", \"after\": \"use std::fmt;\", \"content\": \"use std::io;\", \"unique\": true}.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": { "type": "string", "description": "Path to the file" },
+                        "after": { "type": "string", "description": "Literal line/lines to match (every match gets the insertion, unless unique is set)" },
+                        "content": { "type": "string", "description": "Text to insert" },
+                        "unique": { "type": "boolean", "description": "Require exactly one matching line; more than one is an error instead of a bulk insert (default false)" },
+                        "before": { "type": "boolean", "description": "Insert BEFORE the matched line instead of after (default false)" },
+                        "preview": { "type": "boolean", "description": "true = compute and validate, write nothing (default false)" }
+                    },
+                    "required": ["file_path", "after", "content"]
                 }
             }),
             json!({
@@ -3923,6 +4013,158 @@ or list_nodes for a flat index of this file.",
     /// MCP surface for text-anchored replacement — a thin shell over
     /// `core::text_edit::apply_text_replacement`, the SAME core the CLI's
     /// `quick-replace` calls. Refusals come back as isError with the shared
+    /// MCP surface for node deletion — the same core (`EditOperation::Delete`)
+    /// the CLI's `delete` uses, with the B1 stale-path guard added.
+    ///
+    /// WHY A DEDICATED TOOL (owner directive 2026-11-27): `edit_node` with empty
+    /// content is NOT a deletion — it leaves the container behind. Without a real
+    /// delete op an agent had no way to remove a function except a text edit,
+    /// which skips the AST gate entirely.
+    fn handle_delete_node_mcp(
+        file_path: &str,
+        node_path: &str,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        preview: bool,
+    ) -> Value {
+        let mut w = match GnawTreeWriter::new(file_path) {
+            Ok(w) => w,
+            Err(e) => {
+                return tool_error_code(
+                    format!("delete_node could not open {file_path}: {e}"),
+                    "E_FILE_NOT_FOUND",
+                )
+            }
+        };
+        // B1: verify identity BEFORE any write, so a stale positional path
+        // rejects instead of deleting the wrong node.
+        if expect_name.is_some() || expect_kind.is_some() {
+            if let Err(e) = w.expect_node(node_path, expect_name, expect_kind) {
+                return tool_error_code(format!("{e} — nothing was deleted."), "E_PATH_STALE");
+            }
+        }
+        let op = EditOperation::Delete {
+            node_path: node_path.to_string(),
+        };
+        if preview {
+            return match w.preview_edit(op) {
+                Ok(modified) => {
+                    let diff = generate_diff_string(w.get_source(), &modified);
+                    tool_success(
+                        format!("delete_node preview (nothing written):\n{diff}"),
+                        Some(json!({"preview": true, "node_path": node_path, "diff": diff})),
+                    )
+                }
+                Err(e) => tool_error_code(
+                    format!("delete_node preview failed: {e}"),
+                    "E_EDIT_REJECTED",
+                ),
+            };
+        }
+        match w.edit(op, false) {
+            Ok(_) => {
+                let txid = w.last_edit_receipt().map(|r| r.transaction_id.clone());
+                tool_success(
+                    format!("Node {node_path} deleted from {file_path} (revert with undo)."),
+                    Some(json!({
+                        "deleted": true,
+                        "file_path": file_path,
+                        "node_path": node_path,
+                        "transaction_id": txid,
+                    })),
+                )
+            }
+            Err(e) => tool_error_code(
+                format!("delete_node rejected: {e} — nothing was written."),
+                "E_EDIT_REJECTED",
+            ),
+        }
+    }
+
+    /// MCP surface for redo — the missing half of the undo pair.
+    fn handle_redo_mcp(state: Arc<AppState>, steps: usize) -> Value {
+        let mut manager = match crate::core::UndoRedoManager::new(&state.project_root) {
+            Ok(m) => m,
+            Err(e) => {
+                return tool_error_code(
+                    format!("redo could not open the journal: {e}"),
+                    "E_FILE_NOT_FOUND",
+                )
+            }
+        };
+        match manager.redo(steps) {
+            Ok(results) => {
+                if results.is_empty() {
+                    // Never a silent empty answer: "nothing to redo" is a fact.
+                    return tool_success(
+                        "Nothing to redo — there are no undone operations to re-apply.".to_string(),
+                        Some(json!({"redone": 0, "operations": []})),
+                    );
+                }
+                let ops: Vec<Value> = results
+                    .iter()
+                    .map(|r| {
+                        json!({
+                            "file": r.file_path.display().to_string(),
+                            "operation": r.operation,
+                            "success": r.success,
+                            "message": r.message,
+                            "transaction_id": r.transaction_id,
+                        })
+                    })
+                    .collect();
+                tool_success(
+                    format!("Redid {} operation(s).", results.len()),
+                    Some(json!({"redone": results.len(), "operations": ops})),
+                )
+            }
+            Err(e) => tool_error_code(format!("redo failed: {e}"), "E_EDIT_REJECTED"),
+        }
+    }
+
+    /// MCP surface for line-anchored insertion — the insertion counterpart to
+    /// quick_replace, over the SAME shared core (`core::text_edit`), so undo
+    /// covers it exactly like every other write.
+    fn handle_quick_insert_mcp(
+        file_path: &str,
+        anchor: &str,
+        content: &str,
+        unique: bool,
+        before: bool,
+        preview: bool,
+    ) -> Value {
+        match crate::core::text_edit::apply_line_insert(
+            file_path, anchor, content, unique, before, preview,
+            // `filter` is a CLI-only refinement; the MCP schema stays small
+            // and an absent filter means "every matching line".
+            None,
+        ) {
+            Ok(rep) => {
+                let diff = crate::core::text_edit::render_replacement_diff(&rep);
+                let verb = if preview { "would insert" } else { "inserted" };
+                let text = format!(
+                    "quick_insert: {verb} {} occurrence(s) in {file_path}{}.\n\n{diff}",
+                    rep.occurrences,
+                    match &rep.transaction_id {
+                        Some(id) => format!(" (txn {id})"),
+                        None => String::new(),
+                    }
+                );
+                tool_success(
+                    text,
+                    Some(json!({
+                        "inserted": rep.occurrences,
+                        "changed": rep.changed(),
+                        "transaction_id": rep.transaction_id,
+                        "preview": preview,
+                        "diff": diff,
+                    })),
+                )
+            }
+            Err(e) => tool_error_code(e.to_string(), "E_TEXT_INSERT_REFUSED"),
+        }
+    }
+
     /// reason, so an agent learns why nothing was written instead of getting a
     /// silent no-op.
     fn handle_quick_replace_mcp(

@@ -22,6 +22,41 @@
 //!   * the write goes through the same backup + transaction-log path as
 //!     `edit_node`, so `undo`/`history` cover it.
 
+/// Write one computed text change through the standard path: backup, journal,
+/// blob, then the file itself.
+///
+/// WHY EXTRACTED (owner directive 2026-11-27): `apply_text_replacement` had this
+/// inline, and `apply_line_insert` needs exactly the same guarantees. Copying it
+/// would be the "separate implementation of the same function" the mandate
+/// forbids — and the copy is where `undo` coverage silently stops working.
+fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String> {
+    let path = Path::new(file_path);
+    let project_root = crate::core::find_project_root(path);
+    let mut writer = crate::core::GnawTreeWriter::new(file_path)?;
+    writer.create_backup()?;
+
+    let before_hash = crate::core::calculate_content_hash(&rep.before);
+    let after_hash = crate::core::calculate_content_hash(&rep.after);
+
+    let mut tlog = TransactionLog::load(&project_root)?;
+    let mut txn_meta = std::collections::HashMap::new();
+    crate::core::attribution::for_path("cli").apply_to(&mut txn_meta);
+    if let Ok(blob) = writer.store_content_blob(&rep.after) {
+        txn_meta.insert("after_blob".to_string(), blob);
+    }
+    let txid = tlog.log_transaction(
+        OperationType::Edit,
+        std::path::PathBuf::from(file_path),
+        None,
+        Some(before_hash),
+        Some(after_hash),
+        format!("{description} ({} occurrence(s))", rep.occurrences),
+        txn_meta,
+    )?;
+
+    std::fs::write(path, &rep.after)?;
+    Ok(txid)
+}
 use anyhow::Result;
 use std::path::Path;
 
@@ -166,33 +201,15 @@ pub fn apply_text_replacement(
     }
 
     // Write path: same backup + journal as edit_node, so undo/history see it.
-    let project_root = crate::core::find_project_root(path);
-    let mut writer = crate::core::GnawTreeWriter::new(file_path).map_err(TextEditError::from)?;
-    writer.create_backup().map_err(TextEditError::from)?;
-
-    let before_hash = crate::core::calculate_content_hash(&out.before);
-    let after_hash = crate::core::calculate_content_hash(&out.after);
-
-    let mut tlog = TransactionLog::load(&project_root).map_err(TextEditError::from)?;
-    let mut txn_meta = std::collections::HashMap::new();
-    crate::core::attribution::for_path("cli").apply_to(&mut txn_meta);
-    if let Ok(blob) = writer.store_content_blob(&out.after) {
-        txn_meta.insert("after_blob".to_string(), blob);
-    }
-    let txid = tlog
-        .log_transaction(
-            OperationType::Edit,
-            std::path::PathBuf::from(file_path),
-            None,
-            Some(before_hash),
-            Some(after_hash),
-            format!("Quick replace '{search}' -> '{replacement}' ({occurrences} occurrence(s))"),
-            txn_meta,
-        )
-        .map_err(TextEditError::from)?;
-
-    std::fs::write(path, &out.after)
-        .map_err(|e| TextEditError::Other(format!("failed to write {file_path}: {e}")))?;
+    // The mechanics live in `commit_text_change` so `apply_line_insert` shares
+    // them instead of growing a second copy (the copy is where undo coverage
+    // silently stops working).
+    let txid = commit_text_change(
+        file_path,
+        &out,
+        &format!("Quick replace '{search}' -> '{replacement}'"),
+    )
+    .map_err(TextEditError::from)?;
 
     out.transaction_id = Some(txid);
     Ok(out)
@@ -226,6 +243,135 @@ pub fn render_replacement_diff(rep: &TextReplacement) -> String {
         }
     }
     out
+}
+
+/// Insert `content` after (or before) every LINE matching `anchor_regex`.
+///
+/// WHY THIS LIVES HERE (owner directive 2026-11-27): the CLI's `quick-insert`
+/// used to be a private CLI function that wrote the file directly — no journal,
+/// no backup, so `undo` could not cover it. Putting the operation in the shared
+/// text-edit core means the CLI and the MCP `quick_insert` tool run the SAME
+/// code, and both go through the same backup + transaction path as every other
+/// write. Two surfaces, one behaviour.
+///
+/// Gates (same philosophy as `apply_text_replacement`):
+///   * zero matching lines is an error — never a silent no-op;
+///   * `unique` requires exactly ONE match and refuses otherwise, so a bulk
+///     insert cannot silently land in the wrong place;
+///   * the result must parse before anything is written.
+pub fn apply_line_insert(
+    file_path: &str,
+    anchor_regex: &str,
+    content: &str,
+    unique: bool,
+    before: bool,
+    preview: bool,
+    filter: Option<&str>,
+) -> Result<TextReplacement, TextEditError> {
+    use regex::Regex;
+
+    if anchor_regex.is_empty() {
+        return Err(TextEditError::Other(
+            "the anchor pattern must not be empty — it would match every line".to_string(),
+        ));
+    }
+    let insert_text = content.trim_end();
+    if insert_text.is_empty() {
+        return Err(TextEditError::Other(
+            "the content to insert must not be empty — a silent no-op is rejected".to_string(),
+        ));
+    }
+
+    let re = Regex::new(anchor_regex)
+        .map_err(|e| TextEditError::Other(format!("invalid anchor pattern: {e}")))?;
+
+    let path = Path::new(file_path);
+    let before_src = std::fs::read_to_string(path)
+        .map_err(|e| TextEditError::Other(format!("failed to read {file_path}: {e}")))?;
+
+    let lines: Vec<&str> = before_src.lines().collect();
+    let matching: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(i, line)| {
+            if !re.is_match(line) {
+                return false;
+            }
+            // `filter` is CLI parity: only insert where the following context
+            // contains this text. It narrows a repeated anchor (e.g. two
+            // `## [Unreleased]` sections) without needing a fancier regex.
+            if let Some(want) = filter {
+                let end = (i + 10).min(lines.len());
+                let context: String = lines[*i..end].join("\n");
+                if !context.contains(want) {
+                    return false;
+                }
+            }
+            true
+        })
+        .map(|(i, _)| i)
+        .collect();
+
+    if matching.is_empty() {
+        return Err(TextEditError::NotFound { occurrences: 0 });
+    }
+    if unique && matching.len() > 1 {
+        return Err(TextEditError::MatchCountMismatch {
+            expected: 1,
+            actual: matching.len(),
+        });
+    }
+
+    let mut new_lines: Vec<String> = Vec::with_capacity(lines.len() + matching.len());
+    for (i, line) in lines.iter().enumerate() {
+        let hit = matching.contains(&i);
+        if hit && before {
+            new_lines.push(insert_text.to_string());
+            new_lines.push(line.to_string());
+        } else {
+            new_lines.push(line.to_string());
+            if hit {
+                new_lines.push(insert_text.to_string());
+            }
+        }
+    }
+
+    let mut after_src = new_lines.join("\n");
+    if before_src.ends_with('\n') && !after_src.ends_with('\n') {
+        after_src.push('\n');
+    }
+
+    if after_src == before_src {
+        return Err(TextEditError::Identical);
+    }
+
+    // Syntax gate BEFORE any write — identical rule to every other edit path.
+    if let Ok(parser) = get_parser(path) {
+        if let Err(e) = parser.parse(&after_src) {
+            return Err(TextEditError::WouldBreakSyntax {
+                detail: e.to_string(),
+            });
+        }
+    }
+
+    let mut out = TextReplacement {
+        before: before_src,
+        after: after_src,
+        occurrences: matching.len(),
+        transaction_id: None,
+    };
+    if preview {
+        return Ok(out);
+    }
+
+    let txid = commit_text_change(
+        file_path,
+        &out,
+        &format!("Quick insert at '{anchor_regex}'"),
+    )
+    .map_err(TextEditError::from)?;
+    out.transaction_id = Some(txid);
+    Ok(out)
 }
 
 #[cfg(test)]

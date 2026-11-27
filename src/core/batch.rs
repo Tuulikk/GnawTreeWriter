@@ -941,8 +941,6 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-
     /// Batch replace_text reuses the quick_replace core (owner directive
     /// 2026-11-27): a mechanical multi-site change must be atomic across files,
     /// with the SAME refusals as the single-file tool.
@@ -1043,6 +1041,8 @@ mod tests {
         assert!(batch.apply().is_err(), "0 occurrences must be an error");
         Ok(())
     }
+
+    #[test]
     fn insert_text_multibyte_anchor_is_safe() -> Result<()> {
         let tmp = tempdir()?;
         let p = tmp.path().join("t.txt");

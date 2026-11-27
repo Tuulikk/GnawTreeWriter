@@ -4,8 +4,8 @@
 
 use crate::core::{
     blast, find_project_root, gnaw_diff, gnaw_find, gnaw_graph, gnaw_refactor, inspect,
-    visualizer::TreeVisualizer, EditOperation, GnawTreeWriter, OperationType, RestorationEngine,
-    TagManager, TransactionLog, UndoRedoManager,
+    visualizer::TreeVisualizer, EditOperation, GnawTreeWriter, RestorationEngine, TagManager,
+    TransactionLog, UndoRedoManager,
 };
 #[cfg(any(feature = "ai", test))]
 use crate::llm::harmony::{Harmony, HarmonyVerdict};
@@ -6008,11 +6008,9 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         preview: bool,
         unique: bool,
     ) -> Result<()> {
-        use regex::Regex;
-        use std::path::Path;
-        let path = Path::new(file);
-        let original = std::fs::read_to_string(path)
-            .map_err(|e| anyhow::anyhow!("Failed to read {}: {}", file, e))?;
+        // ONE shared core with the MCP `quick_insert` tool (core::text_edit) so
+        // the two surfaces cannot diverge in no-op refusal, syntax gating, or
+        // undo coverage (this handler used to write the file directly).
         let insert_content = if content == "-" {
             use std::io::Read;
             let mut buf = String::new();
@@ -6021,99 +6019,62 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         } else {
             content.to_string()
         };
-        let after_re =
-            Regex::new(after).with_context(|| format!("Invalid --after regex: {}", after))?;
-        let lines: Vec<&str> = original.lines().collect();
-        let mut new_lines: Vec<String> = Vec::new();
-        let mut insertions = 0usize;
-        let insert_text = insert_content.trim_end();
-        for (i, line) in lines.iter().enumerate() {
-            new_lines.push(line.to_string());
-            if after_re.is_match(line) {
-                if let Some(filter_text) = filter {
-                    let context_end = (i + 10).min(lines.len());
-                    let context: String = lines[i..context_end].join("\n");
-                    if !context.contains(filter_text) {
-                        continue;
-                    }
-                }
-                if unique {
-                    let check_end = (i + 5).min(lines.len());
-                    let nearby: String = lines[i..check_end].join("\n");
-                    if nearby.contains(insert_text) {
-                        continue;
-                    }
-                }
-                new_lines.push(insert_text.to_string());
-                insertions += 1;
-            }
-        }
-        let modified = new_lines.join("\n");
-        let modified = if original.ends_with('\n') && !modified.ends_with('\n') {
-            modified + "\n"
-        } else {
-            modified
-        };
-        if preview {
-            println!("--- QuickInsert preview for: {}", file);
-            println!("Pattern: /{}/", after);
-            if let Some(f) = filter {
-                println!("Filter: contains '{}'", f);
-            }
-            if unique {
-                println!("Unique: enabled (skip if already present)");
-            }
-            println!("Insertions: {} match(es)", insertions);
-            println!();
-            print_diff(&original, &modified);
-            println!("\nUse without --preview to apply");
-            return Ok(());
-        }
-        if insertions == 0 {
-            anyhow::bail!(
-                "QuickInsert: --after /{}/ produced 0 insertions in {} — NOTHING was written (no line matched, or every match was skipped by --unique/--filter). Tip: --after is a REGULAR EXPRESSION — escape metacharacters, e.g. --after '^## \\[Unreleased\\]$'.",
-                after,
-                file
-            );
-        }
-        if let Err(e) = crate::parser::get_parser(path).and_then(|p| Ok(p.parse(&modified)?)) {
-            println!("Validation failed: The proposed insert would result in invalid syntax.\nError: {}\n\nChange was NOT applied.", e);
-            return Ok(());
-        }
-        let mut writer = GnawTreeWriter::new(file)?;
-        writer.set_attribution(crate::core::attribution::for_path("cli"));
-        writer.create_backup()?;
-        let current_dir = std::env::current_dir()?;
-        let project_root = find_project_root(&current_dir);
-        let before_hash = crate::core::calculate_content_hash(&original);
-        let after_hash = crate::core::calculate_content_hash(&modified);
-        let mut tlog = TransactionLog::load(&project_root)?;
-        // The newest state needs a stored content source (owner's rule #3);
-        // failure must not block the write, but the head will then say
-        // `journal:no-blob` instead of implying recoverability.
-        let mut txn_meta = std::collections::HashMap::new();
-        crate::core::attribution::for_path("cli").apply_to(&mut txn_meta);
-        if let Ok(blob) = writer.store_content_blob(&modified) {
-            txn_meta.insert("after_blob".to_string(), blob);
-        }
-        let txid = tlog.log_transaction(
-            OperationType::Insert,
-            PathBuf::from(file),
-            None,
-            Some(before_hash),
-            Some(after_hash),
-            format!("QuickInsert: {} insertion(s) after /{}/", insertions, after),
-            txn_meta,
-        )?;
-        std::fs::write(path, &modified)
-            .map_err(|e| anyhow::anyhow!("Failed to write {}: {}", file, e))?;
-        println!(
-            "✓ QuickInsert applied: {} insertion(s) (txn {})",
-            insertions, txid
+
+        let result = crate::core::text_edit::apply_line_insert(
+            file,
+            after,
+            &insert_content,
+            unique,
+            false, // CLI's flag is --after; before-insert is the MCP-side option
+            preview,
+            filter,
         );
-        Ok(())
+
+        match result {
+            Ok(rep) => {
+                if preview {
+                    println!("--- QuickInsert preview for: {}", file);
+                    println!("Pattern: /{}/", after);
+                    if let Some(f) = filter {
+                        println!("Filter: contains '{}'", f);
+                    }
+                    if unique {
+                        println!("Unique: enabled (skip if already present)");
+                    }
+                    println!("Insertions: {} match(es)", rep.occurrences);
+                    println!();
+                    print!("{}", crate::core::text_edit::render_replacement_diff(&rep));
+                    println!("\nUse without --preview to apply");
+                } else {
+                    println!(
+                        "✓ QuickInsert applied (txn {}) — {} insertion(s)",
+                        rep.transaction_id.as_deref().unwrap_or("?"),
+                        rep.occurrences
+                    );
+                }
+                Ok(())
+            }
+            // A refusal is an error on the CLI surface (exit 1) exactly as before
+            // the core was extracted — scripts depend on it. The wording stays
+            // INSERT-specific ("0 insertions", "NOTHING was written") because
+            // that is what callers and the existing tests have always seen.
+            Err(e) => {
+                use crate::core::text_edit::TextEditError;
+                let hint = " Tip: --after is a REGULAR EXPRESSION — escape metacharacters, e.g. --after '^## \\[Unreleased\\]$'.";
+                match &e {
+                    TextEditError::NotFound { .. } => anyhow::bail!(
+                        "QuickInsert: --after /{after}/ produced 0 insertions in {file} — NOTHING was written (no line matched, or every match was skipped by --unique/--filter).{hint}"
+                    ),
+                    TextEditError::MatchCountMismatch { expected, actual } => anyhow::bail!(
+                        "QuickInsert: --unique needs exactly {expected} matching line but {actual} matched in {file} — NOTHING was written.{hint}"
+                    ),
+                    other => anyhow::bail!("QuickInsert: {other} — NOTHING was written."),
+                }
+            }
+        }
     }
 
+    #[allow(dead_code)]
     fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>> {
         let mut files = Vec::new();
         let supported_extensions = vec![
