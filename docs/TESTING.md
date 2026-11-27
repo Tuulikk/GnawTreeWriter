@@ -376,11 +376,18 @@ gnawtreewriter show <file> <path>
 # Replace node content
 gnawtreewriter edit <file> <path> <new_content>
 
-# Insert before (position 0)
+# Insert at the parent's START (position 0) — for the file root that is line 1,
+# NOT "before the node"; after the opening `{` for a braced parent.
 gnawtreewriter insert <file> <path> 0 <content>
 
-# Insert after (position 1)
+# Append to the parent's END (position 1) — end of file for the root, before
+# the closing `}` for a braced parent. NOT "after the node".
 gnawtreewriter insert <file> <path> 1 <content>
+
+# Insert BEFORE child number N-3 (N >= 3). Children are in source order and
+# INCLUDE attribute (`#[…]`) and comment nodes, so position 4 on a file whose
+# children are [attr, struct, …] lands before the struct's attached block.
+gnawtreewriter insert <file> <path> 4 <content>
 
 # Delete node
 gnawtreewriter delete <file> <path>

@@ -266,7 +266,26 @@ pub fn to_parse_result<T>(res: anyhow::Result<T>) -> ParseResult<T> {
 /// Strict-parse `path` and report how many nodes it produced — the core
 /// of `validate` (CLI + MCP): Ok = safe to edit, Err carries the error
 /// position (read paths still answer partially via parse_lenient).
-pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError> {
+///
+/// HONESTY CONTRACT (measured 2026-11-27): "parses" is NOT "compiles". The
+/// tree-sitter grammars are error-tolerant by design — that is what lets the read
+/// paths return a partial tree — so a construct the grammar can absorb as an
+/// EXPRESSION is accepted even when the language would reject it at that
+/// position. Calibrated on six cases:
+///
+/// | input                                   | tree-sitter | rustc |
+/// |-----------------------------------------|-------------|-------|
+/// | unbalanced brace                        | refuse      | refuse|
+/// | stray `@@@` token                       | refuse      | refuse|
+/// | `pub fn a() -> u8` (missing body)        | refuse      | refuse|
+/// | valid function                          | accept      | accept|
+/// | top-level `acc.push(1);`                 | **accept**  | refuse|
+/// | top-level `let x = 1;`                   | **accept**  | refuse|
+///
+/// So the caller gets a `parse_verdict` that says which of the two claims was
+/// actually proven. A reminder that the edit gates are structural, not
+/// type-checking: `cargo check` remains the only authority on "does this build".
+pub fn validate_file_detailed(path: &std::path::Path) -> Result<ValidationReport, SyntaxError> {
     let code = std::fs::read_to_string(path)
         .map_err(|e| anyhow::anyhow!("Failed to read {}: {}", path.display(), e))?;
     let parser = get_parser(path)?;
@@ -274,7 +293,64 @@ pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError> {
     fn count(n: &TreeNode) -> usize {
         1 + n.children.iter().map(count).sum::<usize>()
     }
-    Ok(count(&tree))
+    let nodes = count(&tree);
+
+    // A node type of `ERROR`/`MISSING` is the grammar saying it recovered. `parse`
+    // refuses those trees already, but the explicit sweep keeps this honest if a
+    // grammar ever exposes recovery nodes it does not set `has_error()` for.
+    fn recovered(n: &TreeNode) -> Vec<String> {
+        let mut out = Vec::new();
+        if n.node_type == "ERROR" || n.node_type.contains("MISSING") {
+            out.push(format!("{} at line {}", n.node_type, n.start_line));
+        }
+        for c in &n.children {
+            out.extend(recovered(c));
+        }
+        out
+    }
+    let recovered_nodes = recovered(&tree);
+
+    // Statement-like nodes directly under the file root are the class rustc
+    // rejects at top level but tree-sitter absorbs (see the table above). Naming
+    // them is not a verdict — a language may legitimately allow them — so they
+    // are reported as an observation the caller can weigh.
+    let mut loose_top_level = Vec::new();
+    for c in &tree.children {
+        let t = c.node_type.as_str();
+        if t == "expression_statement" || t == "let_declaration" || t == "block" {
+            loose_top_level.push(format!("{t} at line {}", c.start_line));
+        }
+    }
+
+    Ok(ValidationReport {
+        nodes,
+        recovered_nodes,
+        loose_top_level,
+    })
+}
+
+/// What `validate` can honestly say about a file.
+///
+/// `nodes` is the tree size; `recovered_nodes` are grammar recovery points;
+/// `loose_top_level` are statements at file scope that the grammar absorbs but a
+/// compiler for that language may reject. Empty vectors mean "nothing of this
+/// class was seen", never "the file compiles".
+#[derive(Debug, Clone, Serialize)]
+pub struct ValidationReport {
+    pub nodes: usize,
+    pub recovered_nodes: Vec<String>,
+    pub loose_top_level: Vec<String>,
+}
+
+impl ValidationReport {
+    /// No structural doubt was seen. Deliberately NOT a claim of compilability.
+    pub fn is_clean(&self) -> bool {
+        self.recovered_nodes.is_empty() && self.loose_top_level.is_empty()
+    }
+}
+
+pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError> {
+    validate_file_detailed(path).map(|r| r.nodes)
 }
 
 /// A wrapper to let older parsers that return anyhow::Result work with the new ParseResult.

@@ -613,6 +613,39 @@ pub(crate) fn check_duplicate_definitions(
     collect(original_tree, &mut Vec::new(), &mut original);
     collect(modified_tree, &mut Vec::new(), &mut modified);
 
+    // IS THE BASELINE USABLE AT ALL? (measured 2026-11-27)
+    //
+    // The rule below compares counts: a key that grew past 1 and grew at all is
+    // "a NEW duplicate". That is sound when the original file HAD definitions —
+    // then `o_count` is a real measurement of what was already there.
+    //
+    // It is NOT sound when the baseline is degenerate. A truncated file (here:
+    // 15 surviving lines, zero definitions) makes `o_count = 0` for EVERY key,
+    // so every legitimate pre-existing pair reads as newly created. Measured on
+    // a real recovery: restoring `src/mcp/mod.rs` from its committed content was
+    // refused with `handle_describe ×2 (var 0)`, `handle_explain ×2 (var 0)`,
+    // `handle_summarize ×2 (var 0)` — three legal `#[cfg]` pairs that had been
+    // in the file for weeks. The proposed result parsed cleanly and contained no
+    // duplicated definition whatsoever (verified: 3 `handle_describe`, exactly
+    // as committed).
+    //
+    // So: when the original contains NO definitions, it cannot testify about
+    // whether a duplicate is new. Say that instead of inventing a verdict. The
+    // check still fires for every file that can answer the question — a real
+    // duplicate introduced into a file that HAD definitions is still refused,
+    // which is the case the guard exists for.
+    let original_definition_count: usize = original.values().sum();
+    if original_definition_count == 0 && !modified.is_empty() {
+        eprintln!(
+            "gnawtreewriter: duplicate check SKIPPED — the original file contains no \
+             definitions, so it cannot show whether a repeated name is new or restored \
+             (a truncated file is indistinguishable from an empty one). {} definition(s) \
+             in the result are unverified; run `validate` after writing.",
+            modified.len()
+        );
+        return Ok(());
+    }
+
     let mut offenders: Vec<String> = Vec::new();
     for (key, m_count) in &modified {
         let o_count = original.get(key).copied().unwrap_or(0);
@@ -1526,6 +1559,20 @@ impl GnawTreeWriter {
 
     #[allow(clippy::only_used_in_recursion)]
     fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode> {
+        // THE ROOT IS ADDRESSABLE, WITHOUT STEALING "0" (measured 2026-11-27).
+        //
+        // The root's `path` is `""`, so there was no way to address the FILE at
+        // all — `"0"` is the first CHILD and must stay that way (it is established
+        // usage: `insert <file> 0 <pos>` inserts into the first child). A caller
+        // that tried to replace the whole file with `edit <file> 0` therefore
+        // replaced a different node while the answer said "node 0 edited".
+        //
+        // `"."` is the conventional "this node" and cannot collide with a numeric
+        // child path, so it names the root explicitly. The empty string works too
+        // (it IS the root's own path).
+        if (path.is_empty() || path == ".") && tree.path.is_empty() {
+            return Some(tree);
+        }
         if tree.path == path {
             return Some(tree);
         }
@@ -1604,6 +1651,67 @@ impl GnawTreeWriter {
             } else {
                 break;
             }
+        }
+        first
+    }
+
+    /// F2-utökning (2026-11-27): HELA det bifogade blocket — doc OCH attribute.
+    ///
+    /// Varför (mätt två gånger i Torsk-Parser): derive-, cfg-attribut och
+    /// doc-kommentarer är SYSKON till item-noden, så en enum_item/struct_item
+    /// spann börjar vid "pub" — inte vid sina attribut (list visar
+    /// 0=attribute_item, 1=line_comment, 2=enum_item). Att ersätta enbart
+    /// item-spannet lämnade därför den GAMLA deriven kvar och lade den NYA
+    /// under den: derive två gånger på samma typ ⇒
+    /// "error[E0119]: conflicting implementations".
+    ///
+    /// Returnerar 1-baserad första rad i det sammanhängande blocket, eller
+    /// nodens egen start om inget bifogat block finns. En blankrad avbryter:
+    /// ett attribut som skiljs av en blankrad tillhör ingen item och får
+    /// aldrig slukas (då äter vi grannens derive).
+    fn attached_block_start_line(&self, node: &TreeNode) -> usize {
+        let lines: Vec<&str> = self.source_code.lines().collect();
+        let parent_path = match node.path.rfind('.') {
+            Some(i) => &node.path[..i],
+            None => "",
+        };
+        let parent = if parent_path.is_empty() {
+            &self.tree
+        } else {
+            match self.find_node_by_path(&self.tree, parent_path) {
+                Some(p) => p,
+                None => return node.start_line,
+            }
+        };
+        let Some(idx) = parent.children.iter().position(|c| c.path == node.path) else {
+            return node.start_line;
+        };
+        let mut first = node.start_line;
+        let mut i = idx;
+        while i > 0 {
+            let sib = &parent.children[i - 1];
+            let attachable =
+                sib.node_type.contains("attribute") || sib.node_type.contains("comment");
+            // end_line är "raden med sista byten", inte sista synliga rad: för
+            // en kommentar som slutar med newline pekar den på raden EFTER.
+            // Samma kompensation som delete_node_at_path redan gör — annars ser
+            // ett bifogat ///-block ut att ha en lucka och sväljs aldrig.
+            let sib_end = if sib.content.ends_with('\n') {
+                sib.end_line.saturating_sub(1).max(sib.start_line)
+            } else {
+                sib.end_line
+            };
+            if !attachable || sib_end >= first {
+                break;
+            }
+            // En verklig blankrad mellan syskonet och blocket = inte bifogat.
+            if (sib_end..first - 1)
+                .any(|l| lines.get(l).map(|s| s.trim().is_empty()).unwrap_or(false))
+            {
+                break;
+            }
+            first = sib.start_line;
+            i -= 1;
         }
         first
     }
@@ -1799,17 +1907,73 @@ impl GnawTreeWriter {
             .find_node_by_path(&self.tree, node_path)
             .context(format!("Node not found at path: {}", node_path))?;
 
+        // THE ROOT NODE IS THE FILE (measured 2026-11-27).
+        //
+        // tree-sitter's `source_file` starts at the first TOKEN, not at byte 0, and
+        // ends at its last token. Verified: a 911-byte file produced an 887-byte
+        // root content with span `L1-L16, C25-C29` — the leading 24 spaces and
+        // whatever follows the last token live OUTSIDE every node.
+        //
+        // Splicing a root replacement through the normal prefix/suffix path
+        // therefore keeps that stray prefix AND whatever trailed the node. Measured
+        // on a real recovery: restoring a truncated file by editing node 0 produced
+        // 7 443 lines instead of 7 429 — line 1 gained 24 leading spaces and the 15
+        // junk lines the file still contained were appended after the restored
+        // content. The edit "succeeded" and left a file that is not what was asked
+        // for, which is exactly the class a validation gate should prevent.
+        //
+        // Replacing the whole file with the supplied content is what editing the
+        // root MEANS, so it is handled explicitly rather than through an arithmetic
+        // path that cannot express it.
+        if node.node_type == "source_file" && node.path.is_empty() {
+            // `lines()` drops the terminator, so joining must restore the one the
+            // SOURCE used — and when the replacement itself carries a trailing
+            // newline that is the caller's stated intent (measured 2026-11-27: a
+            // whole-file restore lost the final newline and differed from the
+            // committed file by exactly that byte).
+            let terminator = if self.source_code.ends_with("\r\n") {
+                "\r\n"
+            } else {
+                "\n"
+            };
+            let mut out = new_content.lines().collect::<Vec<_>>().join(terminator);
+            if (new_content.ends_with('\n') || self.source_code.ends_with('\n'))
+                && !out.is_empty()
+                && !out.ends_with(terminator)
+            {
+                out.push_str(terminator);
+            }
+            return Ok(out);
+        }
         let lines: Vec<&str> = self.source_code.lines().collect();
 
         // F2: när nytt innehåll bär egen doc ska gamla ///-blocket swallas.
-        let region_start = if new_content.trim_start().starts_with("///") {
-            self.doc_block_start_line(node)
-        } else {
-            node.start_line
+        let region_start = {
+            // F2-utökning (2026-11-27): ett item och dess bifogade block är
+            // EN enhet. När det nya innehållet bär egen doc/attribut är
+            // avsikten att ERSÄTTA blocket — inte att lägga ett andra under
+            // det gamla (som gav "#[derive] två gånger" ⇒ E0119).
+            let wants_own_block = {
+                let first = new_content.lines().map(str::trim).find(|l| !l.is_empty());
+                matches!(first, Some(l) if l.starts_with("///") || l.starts_with("#["))
+            };
+            if wants_own_block {
+                self.attached_block_start_line(node)
+            } else if new_content.trim_start().starts_with("///") {
+                self.doc_block_start_line(node)
+            } else {
+                node.start_line
+            }
         };
 
         // E_DUPLICATE_ATTRIBUTE funnel hook — see check_duplicate_attribute_above.
-        check_duplicate_attribute_above(&lines, node.start_line, new_content)?;
+        // E_DUPLICATE_ATTRIBUTE funnel hook — see check_duplicate_attribute_above.
+        // Mätt mot REGIONENS start, inte nodens: när regionen redan svalde det
+        // bifogade blocket (new content bär egen doc/attribut) ersätts det, och
+        // då finns ingen dubblett att skydda mot. Att mäta mot node.start_line
+        // gjorde att den korrekta ersättningen nekades medan den felaktiga
+        // (som lämnade gamla deriven kvar) släpptes igenom — exakt bakvänt.
+        check_duplicate_attribute_above(&lines, region_start, new_content)?;
 
         // If we have column information, use it for surgical precision
         let modified = if node.start_col > 0 && node.end_col > 0 {
@@ -1842,16 +2006,31 @@ impl GnawTreeWriter {
             combined.push_str(new_content);
             combined.push_str(&suffix);
 
+            // NOT ONE EXTRA BLANK LINE (measured 2026-11-27): when the replacement
+            // content ends with a newline, `split('\n')` yields a trailing empty
+            // string IN ADDITION to the lines that follow the node — so one blank
+            // line became two after every such edit. Verified on a minimal file:
+            // `new_content = "...\n}\n"` produced
+            //     '}' '' '' 'pub fn beta...'
+            // instead of
+            //     '}' '' 'pub fn beta...'
+            // Cosmetic per edit, but it accumulates and shows up in an agent's diff
+            // as noise it did not author. Drop exactly one trailing empty element,
+            // and only when the suffix is empty (a suffix means the node ended
+            // mid-line, where the empty element is part of the reconstructed text).
+            let mut parts: Vec<&str> = combined.split('\n').collect();
+            if new_content.ends_with('\n')
+                && suffix.is_empty()
+                && parts.len() > 1
+                && parts.last() == Some(&"")
+            {
+                parts.pop();
+            }
+
             // Since combined might be multi-line if new_content is, we push its lines
             // We use a custom splitting to preserve empty lines at the end if needed
-            let mut first = true;
-            for line in combined.split('\n') {
-                if first {
-                    new_lines.push(line.to_string());
-                    first = false;
-                } else {
-                    new_lines.push(line.to_string());
-                }
+            for line in parts {
+                new_lines.push(line.to_string());
             }
 
             // Lines after the node's end line
@@ -2051,7 +2230,18 @@ impl GnawTreeWriter {
                         } else {
                             // start_line is 1-based, so start_line - 1 is the
                             // 0-based insert index of the line BEFORE the sibling.
-                            parent.children[idx - 3].start_line.saturating_sub(1)
+                            //
+                            // 2026-11-27: siblingens BIFOGADE block räknas med.
+                            // Children är källordning INKLUSIVE attribute_item/
+                            // line_comment, så children[idx-3] är ofta en
+                            // struct_item vars `#[derive]` ligger som barnet
+                            // före. Att sätta in på itemets start_line lade då
+                            // koden MELLAN deriven och structen: Trail tappade
+                            // sin derive och den nya structen fick två
+                            // (error[E0119]). Ett item är en enhet med sitt
+                            // block — därför startar sloten vid blockets början.
+                            let anchor = &parent.children[idx - 3];
+                            self.attached_block_start_line(anchor).saturating_sub(1)
                         }
                     }
                 }
@@ -3077,6 +3267,103 @@ mod tests {
         );
         check_duplicate_definitions(&before, &after)
             .expect("the same method name on two different types is legal Rust");
+    }
+    /// The ROOT node is addressable as `.`, and `"0"` remains the FIRST CHILD.
+    ///
+    /// Measured 2026-11-27 during a real recovery: `edit <file> 0 <content>` was
+    /// reported as "node 0 edited" while a different node was replaced, because
+    /// the root's path is `""` and `0` names its first child. There was no way to
+    /// address the FILE at all — so a whole-file restore silently edited a
+    /// comment.
+    #[test]
+    fn the_root_is_addressable_and_zero_stays_the_first_child() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("root.rs");
+        std::fs::write(&path, "// lead\n\npub fn a() -> u8 { 1 }\n").expect("write");
+        let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+
+        // `0` = the first child (established usage, unchanged).
+        let first = w.describe_node("0").expect("path 0 must resolve");
+        assert_eq!(first.0, "0", "0 must stay the first child, got {first:?}");
+
+        // `.` = the root/file.
+        let root = w.describe_node(".").expect("`.` must address the root");
+        assert_eq!(
+            root.1, "source_file",
+            "`.` must resolve to source_file, got {root:?}"
+        );
+    }
+
+    /// Editing the root replaces the WHOLE file — no stray prefix, no leftover tail.
+    ///
+    /// Measured 2026-11-27: restoring a truncated file by editing node 0 produced
+    /// 7 443 lines instead of 7 429. Line 1 gained 24 leading spaces (the root's
+    /// span starts at the first TOKEN, not at byte 0) and the 15 junk lines still
+    /// in the file were appended after the restored content. The edit "succeeded".
+    #[test]
+    fn editing_the_root_replaces_the_whole_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("whole.rs");
+        // Deliberately: leading indentation (outside the root's span) and junk
+        // after the content (also outside it).
+        std::fs::write(&path, "        // junk head\n        stale();\n").expect("write");
+        let w = crate::core::GnawTreeWriter::new(&path.to_string_lossy()).expect("open");
+
+        let new_source = "pub fn real() -> u8 {\n    7\n}\n";
+        // `edit_node_at_path` COMPUTES the new source; the write happens in the
+        // caller. Assert on the computed result, which is what reaches disk.
+        let resolved = w.describe_node(".").expect("`.` must resolve");
+        let computed = w
+            .edit_node_at_path(&resolved.0, new_source)
+            .expect("root edit must produce new source");
+        assert_eq!(
+            computed, new_source,
+            "editing the root must produce EXACTLY the supplied file — no preserved \
+                 indentation prefix, no leftover tail"
+        );
+        // And the same through the public preview path (what CLI/MCP call).
+        let via_preview = w
+            .preview_edit(crate::core::EditOperation::Edit {
+                node_path: ".".to_string(),
+                content: new_source.to_string(),
+            })
+            .expect("preview_edit must work on the root");
+        assert_eq!(via_preview, new_source);
+    }
+
+    /// A duplicate check must not fire when the baseline cannot testify.
+    ///
+    /// Measured 2026-11-27: restoring a truncated file (zero definitions left) was
+    /// refused with `handle_describe ×2 (var 0)` — three legal `#[cfg]` pairs that
+    /// had been in the file for weeks. `var 0` is not evidence of a new duplicate
+    /// when the original contained no definitions at all.
+    #[test]
+    fn a_truncated_baseline_does_not_manufacture_duplicate_verdicts() {
+        // The original is empty of definitions — it cannot say what was there.
+        let empty = parse_tree("// only a comment survives\n");
+        // The result contains a legal cfg pair.
+        let restored = parse_tree(
+            "#[cfg(feature = \"a\")]\npub fn pick() -> u32 { 1 }\n\
+                 #[cfg(not(feature = \"a\"))]\npub fn pick() -> u32 { 2 }\n",
+        );
+        check_duplicate_definitions(&empty, &restored).expect(
+            "a baseline with no definitions cannot prove a duplicate is NEW — refusing \
+                 here blocks a legitimate restore",
+        );
+    }
+
+    /// …but a real duplicate in a file that HAD definitions is still refused.
+    /// The skip above must not become a loophole.
+    #[test]
+    fn a_usable_baseline_still_refuses_a_new_duplicate() {
+        let before = parse_tree("pub fn keep() -> u32 { 1 }\npub fn other() -> u32 { 2 }\n");
+        let after = parse_tree(
+            "pub fn keep() -> u32 { 1 }\npub fn other() -> u32 { 2 }\n\
+                 pub fn fresh() -> u32 { 3 }\npub fn fresh() -> u32 { 4 }\n",
+        );
+        let err = check_duplicate_definitions(&before, &after)
+            .expect_err("a NEW duplicate must still be refused");
+        assert!(format!("{err:#}").contains("fresh"), "{err:#}");
     }
     /// refused even when the file already had a different one.
     #[test]

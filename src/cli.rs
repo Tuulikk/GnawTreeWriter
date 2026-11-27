@@ -4543,13 +4543,40 @@ fi
     /// a node count; Err prints the position + next steps and fails the
     /// process (nonzero exit — scripts and agents gate on it).
     fn handle_validate(file: &std::path::Path) -> Result<()> {
-        match crate::parser::validate_file(file) {
-            Ok(nodes) => {
-                println!(
-                    "✓ {} parses cleanly ({} nodes) — safe to edit",
-                    file.display(),
-                    nodes
-                );
+        match crate::parser::validate_file_detailed(file) {
+            Ok(report) => {
+                if report.is_clean() {
+                    println!(
+                        "✓ {} parses cleanly ({} nodes) — safe to edit. NOTE: this is a \
+                         STRUCTURAL check (tree-sitter), not a type check — `cargo check` / \
+                         the compiler remains the authority on whether it builds.",
+                        file.display(),
+                        report.nodes
+                    );
+                } else {
+                    // The grammar absorbed something a compiler may reject. Say
+                    // exactly which, because "parses cleanly" would be a false
+                    // reassurance (measured 2026-11-27: a file with top-level
+                    // `acc.push(1);` validated clean while `rustc` rejects it).
+                    println!(
+                        "⚠ {} parses structurally ({} nodes) but has {} construct(s) a \
+                         compiler may reject:",
+                        file.display(),
+                        report.nodes,
+                        report.recovered_nodes.len() + report.loose_top_level.len()
+                    );
+                    for r in &report.recovered_nodes {
+                        println!("    - grammar recovered: {r}");
+                    }
+                    for l in &report.loose_top_level {
+                        println!("    - statement at file scope: {l}");
+                    }
+                    println!(
+                        "  Treat this as PARSEABLE, not VALID — run the language's own \
+                         checker (cargo check / node --check / python -m py_compile) before \
+                         trusting it."
+                    );
+                }
                 Ok(())
             }
             Err(e) => {
