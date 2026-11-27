@@ -4553,12 +4553,14 @@ fi
                         file.display(),
                         report.nodes
                     );
+                    Ok(())
                 } else {
-                    // The grammar absorbed something a compiler may reject. Say
-                    // exactly which, because "parses cleanly" would be a false
-                    // reassurance (measured 2026-11-27: a file with top-level
-                    // `acc.push(1);` validated clean while `rustc` rejects it).
-                    println!(
+                    // A construct the grammar absorbed that a compiler may reject.
+                    // Report it AND fail: a validator that exits 0 on a file the
+                    // language rejects is a validator an agent will trust wrongly
+                    // (measured 2026-11-27: four JS fragments passed this gate and
+                    // failed `node --check`, and one of them reached disk).
+                    eprintln!(
                         "⚠ {} parses structurally ({} nodes) but has {} construct(s) a \
                          compiler may reject:",
                         file.display(),
@@ -4566,18 +4568,20 @@ fi
                         report.recovered_nodes.len() + report.loose_top_level.len()
                     );
                     for r in &report.recovered_nodes {
-                        println!("    - grammar recovered: {r}");
+                        eprintln!("    - grammar recovered: {r}");
                     }
                     for l in &report.loose_top_level {
-                        println!("    - statement at file scope: {l}");
+                        eprintln!("    - statement at file scope: {l}");
                     }
-                    println!(
-                        "  Treat this as PARSEABLE, not VALID — run the language's own \
-                         checker (cargo check / node --check / python -m py_compile) before \
-                         trusting it."
+                    eprintln!(
+                        "  PARSEABLE, not VALID — run the language's own checker \
+                         (node --check / python -m py_compile / cargo check) before trusting it."
                     );
+                    Err(anyhow::anyhow!(
+                        "{} is parseable but not provably valid",
+                        file.display()
+                    ))
                 }
-                Ok(())
             }
             Err(e) => {
                 eprintln!("✗ {} does NOT parse: {}", file.display(), e);

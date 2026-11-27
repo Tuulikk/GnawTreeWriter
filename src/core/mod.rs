@@ -248,6 +248,7 @@ pub mod age;
 pub mod alf;
 pub mod anchor;
 pub mod attribution;
+pub mod composite;
 
 pub mod backup;
 pub mod batch;
@@ -2279,6 +2280,32 @@ impl GnawTreeWriter {
         // source and reject any duplicate definition THIS edit introduced.
         let modified_tree = get_parser(Path::new(&self.file_path))?.parse(&modified)?;
         check_duplicate_definitions(&self.tree, &modified_tree)?;
+
+        // COMPOSITE CHECK (owner directive 2026-11-27 point 2, Torsk-agentens
+        // `},,`-fynd). Everything above validated the proposed source with
+        // tree-sitter, which is ERROR-TOLERANT: a fragment the language rejects can
+        // still parse into a tree. Measured: four JS fragments passed GTW's gate and
+        // failed `node --check`. Ask the language's own checker about the WHOLE
+        // proposed file, and refuse when it rejects. A missing checker is reported,
+        // never treated as approval.
+        match crate::core::composite::verify_composite(
+            std::path::Path::new(&self.file_path),
+            &modified,
+        ) {
+            crate::core::composite::CompositeVerdict::Invalid(why) => {
+                anyhow::bail!(
+                    "composite check refused the edit: {why}. Nothing written — the file \
+                     as a WHOLE does not pass the language's own checker, even though the \
+                     edited node may parse on its own (an isolated-valid node with invalid \
+                     surrounding syntax: separators, node boundaries, adjacent tokens)."
+                );
+            }
+            other => {
+                if let Some(note) = other.summary() {
+                    eprintln!("gnawtreewriter: {note}");
+                }
+            }
+        }
         Ok(modified)
     }
 

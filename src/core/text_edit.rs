@@ -53,6 +53,30 @@ fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str)
         }
     }
 
+    // COMPOSITE CHECK (owner directive 2026-11-27 point 2).
+    //
+    // The gates above validate the proposed source as a DOCUMENT with tree-sitter.
+    // That is error-tolerant by design, so a fragment the language rejects can still
+    // produce a tree — measured: four JS fragments (`},,`, a stray comma, a missing
+    // brace, a method body alone) all passed GTW's gate and failed `node --check`.
+    // This asks the language's OWN checker about the whole file before the write.
+    // A missing checker is reported, never treated as approval.
+    match crate::core::composite::verify_composite(path, &rep.after) {
+        crate::core::composite::CompositeVerdict::Invalid(why) => {
+            anyhow::bail!(
+                "composite check refused the edit: {why}. Nothing written — the file as a \
+                 WHOLE does not pass the language's own checker, even though the changed \
+                 region may parse on its own (the `}},`-class: an isolated-valid node with \
+                 invalid surrounding syntax)."
+            );
+        }
+        other => {
+            if let Some(note) = other.summary() {
+                eprintln!("gnawtreewriter: {note}");
+            }
+        }
+    }
+
     writer.create_backup()?;
 
     let before_hash = crate::core::calculate_content_hash(&rep.before);
