@@ -11,6 +11,26 @@
 
 ---
 
+## 2026-11-27 — rapport: djupt nästlad kod-rekonstruktion (Motor2-incidenten LFM3/:8091)
+
+**Sammanfattning:** under en kontrollerad fil-rekonstruktion i Motor2
+(resurs_heart.rs, ~1 644 rader; heart_tick ~550 rader, >14 AST-nivåer djupt)
+avant 7 fynd framkommit: get_skeleton ignorerar node_path; skeleton kollapsar
+djupa if-block (Unloaded if:en aldrig syns); search_nodes odokumenterat svar
++ ingen content-sökning; list_nodes = textdump utan spans; semantic_edit
+matchade fel nod (91 = router_unload_legacy, conf 0.68) utan scope-begränsning
+— B2-detektorn NEKADE korrekt (styrka ✓). Förslag: apply_diff med
+AST-validering, scope-param till semantic_edit, strukturerad list_nodes,
+content-sökning.
+
+**Full rapport med reproduktionsunderlag:**
+`GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md` (samma katalog).
+Checkpoint-store-fyndet (options.directory-baserad path — agenten sökte fel
+katalog) vidarebefordras till checkpoint-plugin-ansvarig.
+
+---
+
+
 ## 2026-09-30 — alla tre GTW-anropen timeade under U2-arbete (Motor2)
 
 **Kontext:** U2 (vakt-report) i Motor2-sessionen; jag sökte var
