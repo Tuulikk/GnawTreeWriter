@@ -26,11 +26,24 @@ impl SemanticIndexManager {
             return Ok(None);
         }
         let conn = self.open_db()?;
+
+        // WHERE THE SAMPLE COMES FROM DECIDES THE VERDICT (measured 2026-11-27).
+        // The first version used `LIMIT n`, i.e. the HEAD of the table. During a
+        // partial reindex the head is exactly the rows that have NOT been rebuilt
+        // yet, so a store that was 68 % rebuilt reported as wholly incompatible —
+        // and a genuinely MIXED store was given a single verdict with no
+        // denominator. A verdict about "the store" must sample the store.
+        //
+        // Stratified by rowid: every step-th row across the whole table. With
+        // rows < sample it degrades to "all rows", which is also correct.
+        let want = sample.max(1);
+        let step = (vectors / want).max(1);
         let mut stmt = conn.prepare(
-            "SELECT file_path, node_path, content_preview, vector FROM embeddings LIMIT ?1",
+            "SELECT file_path, node_path, content_preview, vector FROM embeddings \
+             WHERE rowid % ?1 = 0 ORDER BY rowid LIMIT ?2",
         )?;
         let rows: Vec<(String, String, String, Vec<u8>)> = stmt
-            .query_map([sample.max(1) as i64], |r| {
+            .query_map(rusqlite::params![step as i64, want as i64], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
             })?
             .filter_map(|r| r.ok())
@@ -59,30 +72,63 @@ impl SemanticIndexManager {
             Err(_) => return Ok(None),
         };
 
+        // Per-row verdicts, not just an average: an average hides a store that
+        // is half old and half new (the two families average to something
+        // meaningless). A row counts as verified when identical text lands near
+        // 1.0 in the same space — that is the whole claim being tested.
+        //
+        // THRESHOLD DERIVATION (not a taste): `compatible: false` was previously
+        // `mean >= 0.90`. That number is kept as the per-row bar so the meaning
+        // of a row being "verified" is unchanged; what changed is that the store
+        // verdict now requires EVERY sampled row to pass instead of an average
+        // that can be carried by the good half.
+        const PER_ROW_VERIFIED_COSINE: f32 = 0.90;
+
         let mut scores: Vec<f32> = Vec::new();
         let mut stored_norms: Vec<f32> = Vec::new();
+        let mut verified_rows = 0usize;
         for ((_, _, _, blob), fresh_vec) in rows.iter().zip(fresh.iter()) {
             let stored = blob_to_vector(blob);
+            let stored_norm = stored.iter().map(|x| x * x).sum::<f32>().sqrt();
+            stored_norms.push(stored_norm);
             if stored.len() != fresh_vec.len() {
                 // Different dimensionality is a DEFINITE mismatch, not a low
                 // score: record it as 0 and let the verdict say why.
                 scores.push(0.0);
-                stored_norms.push(0.0);
                 continue;
             }
-            scores.push(cosine_similarity(&stored, fresh_vec));
-            stored_norms.push(stored.iter().map(|x| x * x).sum::<f32>().sqrt());
+            let score = cosine_similarity(&stored, fresh_vec);
+            if score >= PER_ROW_VERIFIED_COSINE {
+                verified_rows += 1;
+            }
+            scores.push(score);
         }
 
         let mean = scores.iter().sum::<f32>() / scores.len().max(1) as f32;
         let mean_norm = stored_norms.iter().sum::<f32>() / stored_norms.len().max(1) as f32;
+        let sampled = scores.len();
+        let unverified_rows = sampled.saturating_sub(verified_rows);
+        // The estimate is scaled to the whole store, and SAID to be an estimate:
+        // the sample is the measurement, the scaling is arithmetic on it.
+        let estimated_verified = if sampled == 0 {
+            0
+        } else {
+            (vectors as f64 * verified_rows as f64 / sampled as f64).round() as usize
+        };
         Ok(Some(StoreVerification {
-            sampled: scores.len(),
+            sampled,
+            verified_rows,
+            unverified_rows,
+            estimated_verified,
             vectors,
             files,
             mean_cosine: mean,
             mean_stored_norm: mean_norm,
-            compatible: mean >= 0.90,
+            // The store as a whole is compatible only when NOTHING sampled
+            // contradicts it. A mixed store is not "mostly fine" — the old rows
+            // are noise in every ranking, and saying otherwise would repeat the
+            // original mistake of one verdict for two populations.
+            compatible: unverified_rows == 0,
         }))
     }
 }
@@ -95,12 +141,21 @@ impl SemanticIndexManager {
 #[derive(Debug, Clone, Serialize)]
 pub struct StoreVerification {
     pub sampled: usize,
+    /// Sampled rows whose stored vector matches a fresh embedding of the same
+    /// text (cosine >= 0.90).
+    pub verified_rows: usize,
+    /// Sampled rows that do NOT match — the ones that make rankings noise.
+    pub unverified_rows: usize,
+    /// `verified_rows` scaled to `vectors`. An ESTIMATE from a stratified
+    /// sample, never a count of every row.
+    pub estimated_verified: usize,
     pub vectors: usize,
     pub files: usize,
     /// Mean cosine between a stored vector and a fresh embedding of the SAME text.
     pub mean_cosine: f32,
     /// Mean L2 norm of the stored vectors. A normalised embedder gives ~1.0.
     pub mean_stored_norm: f32,
+    /// True only when NO sampled row contradicts the current embedder.
     pub compatible: bool,
 }
 
@@ -109,19 +164,25 @@ impl StoreVerification {
         if self.compatible {
             format!(
                 "Store is COMPATIBLE with the current embedder: mean cosine {:.3} over {} \
-                 sampled row(s) ({} vectors, {} files). The 'unknown origin' warning can be \
-                 cleared — the data is usable as it stands.",
+                 sampled row(s), all verified ({} vectors, {} files). The 'unknown origin' \
+                 warning can be cleared — the data is usable as it stands.",
                 self.mean_cosine, self.sampled, self.vectors, self.files
             )
         } else {
             format!(
                 "Store is NOT compatible with the current embedder: mean cosine {:.3} over {} \
                  sampled row(s) — identical text would score near 1.0 in a matching space. \
-                 Stored vectors have mean norm {:.2} (a normalised embedder gives ~1.0). \
-                 {} vectors across {} files are present but produced by a DIFFERENT model, \
-                 so ranking them against a current query would be noise. Reindexing is the \
-                 only fix, and this measurement is the justification.",
-                self.mean_cosine, self.sampled, self.mean_stored_norm, self.vectors, self.files
+                 {} of {} sampled row(s) do not match, which is roughly {} of {} vectors \
+                 (estimate scaled from a stratified sample). Stored vectors have mean norm \
+                 {:.2} (a normalised embedder gives ~1.0). Reindexing is the only fix, and \
+                 this measurement is the justification.",
+                self.mean_cosine,
+                self.sampled,
+                self.unverified_rows,
+                self.sampled,
+                self.vectors.saturating_sub(self.estimated_verified),
+                self.vectors,
+                self.mean_stored_norm
             )
         }
     }
@@ -1921,6 +1982,9 @@ mod tests {
     fn the_verdict_states_its_sample_and_threshold() {
         let v = StoreVerification {
             sampled: 8,
+            verified_rows: 0,
+            unverified_rows: 8,
+            estimated_verified: 0,
             vectors: 7633,
             files: 127,
             mean_cosine: 0.039,

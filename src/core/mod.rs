@@ -37,7 +37,9 @@ pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec
             "macro_definition",
             "const_item",
             "static_item",
-            "let_declaration",
+            // `let_declaration` is deliberately absent — shadowing is legal, and
+            // reporting it would make the warning noise on correct code (measured
+            // 2026-11-27: "let_declaration doc ×3" over three unrelated functions).
         ];
         fn is_pattern_type(t: &str) -> bool {
             t.contains("pattern") || t.starts_with("match_") || t == "binding_pattern"
@@ -481,7 +483,7 @@ pub(crate) fn detect_replacement_remnant(
 /// span — ett degenererat span gör vaken blind exakt när den behövs
 /// (skrivaren ärvde samma felaktiga span och sydde tillbaka den gamla
 /// kroppen som syskon). Denna kontroll ignorerar span helt: räkna
-/// (förälder-path, node_type, namn) för definitions-noder i ORIGINAL och
+/// (strukturell förälder, node_type, namn) för definitions-noder i ORIGINAL och
 /// MODIFIERAD källa; ett antal som ÖKAT förbi 1 betyder att DENNA editen
 /// skapade en dubbel definition — högljudd nekande, inget skrivs.
 ///
@@ -497,50 +499,76 @@ pub(crate) fn check_duplicate_definitions(
     original_tree: &TreeNode,
     modified_tree: &TreeNode,
 ) -> Result<()> {
-    fn parent_of(path: &str) -> &str {
-        match path.rfind('.') {
-            Some(i) => &path[..i],
-            None => "",
-        }
+    // A definition is an ITEM or a BINDING — never a pattern.
+    //
+    // The old predicate was substring-based on the node type and matched
+    // "struct" inside "tuple_struct_pattern", so two legitimate Some(..)
+    // sub-patterns in one match arm looked like a duplicated definition and
+    // a valid edit was rejected (reproduced 2026-11-27 from Motor2 Fynd 8;
+    // the workaround was to rewrite idiomatic match as nested if-let, i.e.
+    // worse code to satisfy a wrong check).
+    //
+    // Two independent guards, because either alone can regress:
+    //   1. an explicit ALLOW-LIST of declaration node types (not substrings);
+    //   2. a PATTERN deny-list, so a future grammar that names a pattern
+    //      something struct-like still cannot reach the counting below.
+    const DECLARATION_TYPES: &[&str] = &[
+        "function_item",
+        "function_definition",
+        "method_definition",
+        "method_declaration",
+        "constructor_declaration",
+        "struct_item",
+        "enum_item",
+        "trait_item",
+        "interface_declaration",
+        "class_declaration",
+        "class_definition",
+        "type_item",
+        "union_item",
+        "mod_item",
+        "macro_definition",
+        "const_item",
+        "static_item",
+        // NOTE: `let_declaration` is deliberately ABSENT.
+        //
+        // Measured 2026-11-27: a struct rewrite was refused with
+        // "let_declaration doc ×3". Shadowing (`let v = 1; let v = v + 1;`) is
+        // legal in every language whose AST we call `let_declaration`, and plain
+        // shadowing is not a symbol-table ambiguity at all — the outer binding is
+        // no longer reachable by that name, by definition. Counting bindings made
+        // ordinary code unfixable (the same class as the tuple_struct_pattern
+        // false positive: a guard that rejects valid code teaches agents to work
+        // around it). A NAME CLASH between real items is what this guard is for,
+        // and that is covered by the item types above.
+    ];
+    fn is_pattern_type(t: &str) -> bool {
+        t.contains("pattern") || t.starts_with("match_") || t == "binding_pattern"
     }
-    fn collect(n: &TreeNode, out: &mut std::collections::HashMap<(String, String, String), usize>) {
-        // A definition is an ITEM or a BINDING — never a pattern.
-        //
-        // The old predicate was substring-based on the node type and matched
-        // "struct" inside "tuple_struct_pattern", so two legitimate Some(..)
-        // sub-patterns in one match arm looked like a duplicated definition and
-        // a valid edit was rejected (reproduced 2026-11-27 from Motor2 Fynd 8;
-        // the workaround was to rewrite idiomatic match as nested if-let, i.e.
-        // worse code to satisfy a wrong check).
-        //
-        // Two independent guards, because either alone can regress:
-        //   1. an explicit ALLOW-LIST of declaration node types (not substrings);
-        //   2. a PATTERN deny-list, so a future grammar that names a pattern
-        //      something struct-like still cannot reach the counting below.
-        const DECLARATION_TYPES: &[&str] = &[
-            "function_item",
-            "function_definition",
-            "method_definition",
-            "method_declaration",
-            "constructor_declaration",
-            "struct_item",
-            "enum_item",
-            "trait_item",
-            "interface_declaration",
-            "class_declaration",
-            "class_definition",
-            "type_item",
-            "union_item",
-            "mod_item",
-            "macro_definition",
-            "const_item",
-            "static_item",
-            // A binding IS a definition; patterns below it are not.
-            "let_declaration",
-        ];
-        fn is_pattern_type(t: &str) -> bool {
-            t.contains("pattern") || t.starts_with("match_") || t == "binding_pattern"
-        }
+
+    // The ancestor chain that identifies WHERE a definition lives.
+    //
+    // A positional path (`10.2`, `21.2`) moves when ANY earlier sibling is added,
+    // removed or resized — and then a pre-existing, legitimate pair of definitions
+    // reads as newly created (measured 2026-11-27: two cfg-gated
+    // `expected_model_id` functions blocked a struct rewrite that touched
+    // neither). Types plus the container's own name do not move.
+    fn chain_key(chain: &[(String, Option<String>)]) -> String {
+        chain
+            .iter()
+            .map(|(ty, name)| match name {
+                Some(n) if !n.is_empty() => format!("{ty}:{n}"),
+                _ => ty.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join("/")
+    }
+
+    fn collect(
+        n: &TreeNode,
+        chain: &mut Vec<(String, Option<String>)>,
+        out: &mut std::collections::HashMap<(String, String, String), usize>,
+    ) {
         let t = n.node_type.as_str();
         let is_def = DECLARATION_TYPES.contains(&t)
             && !is_pattern_type(t)
@@ -552,13 +580,29 @@ pub(crate) fn check_duplicate_definitions(
         if is_def {
             if let Some(name) = n.get_name() {
                 if !name.is_empty() {
-                    *out.entry((parent_of(&n.path).to_string(), n.node_type.clone(), name))
+                    *out.entry((chain_key(chain), n.node_type.clone(), name))
                         .or_insert(0) += 1;
                 }
             }
         }
+        // Push a CONTEXT frame for containers so a definition knows its home.
+        // Only nodes that can hold definitions need a frame; pushing every leaf
+        // would make the chain depend on expression shape, which is the same
+        // instability in a new place.
+        let is_container = is_def
+            || t.contains("impl")
+            || t == "source_file"
+            || t.ends_with("_list")
+            || t.ends_with("_body")
+            || t.ends_with("_block");
+        if is_container {
+            chain.push((n.node_type.clone(), n.get_name()));
+        }
         for c in &n.children {
-            collect(c, out);
+            collect(c, chain, out);
+        }
+        if is_container {
+            chain.pop();
         }
     }
 
@@ -566,8 +610,8 @@ pub(crate) fn check_duplicate_definitions(
         std::collections::HashMap::new();
     let mut modified: std::collections::HashMap<(String, String, String), usize> =
         std::collections::HashMap::new();
-    collect(original_tree, &mut original);
-    collect(modified_tree, &mut modified);
+    collect(original_tree, &mut Vec::new(), &mut original);
+    collect(modified_tree, &mut Vec::new(), &mut modified);
 
     let mut offenders: Vec<String> = Vec::new();
     for (key, m_count) in &modified {
@@ -2963,6 +3007,77 @@ mod tests {
     }
 
     /// The baseline rule must not become a loophole: a NEW duplicate is still
+    /// The duplicate key must be STRUCTURAL, not positional (measured 2026-11-27).
+    ///
+    /// A struct rewrite that touched nothing else was refused with
+    /// "21.2 function_item expected_model_id ×2" because the positional parent
+    /// index had moved. Two cfg-gated functions are LEGAL and were already there;
+    /// a valid edit must not be blocked by them, and `quick_replace` must agree
+    /// with `edit_node` about what counts as a duplicate.
+    #[test]
+    fn a_positional_shift_does_not_look_like_a_new_duplicate() {
+        // The same two cfg-gated definitions, at DIFFERENT positional depths, plus
+        // an unrelated struct that an edit would resize.
+        let before = parse_tree(
+            "pub struct Keep { pub n: u32 }\n\
+                 #[cfg(feature = \"a\")]\n\
+                 pub fn pick() -> u32 { 1 }\n\
+                 #[cfg(not(feature = \"a\"))]\n\
+                 pub fn pick() -> u32 { 2 }\n",
+        );
+        let after = parse_tree(
+            "pub struct Keep { pub n: u32, pub label: String }\n\
+                 #[cfg(feature = \"a\")]\n\
+                 pub fn pick() -> u32 { 1 }\n\
+                 #[cfg(not(feature = \"a\"))]\n\
+                 pub fn pick() -> u32 { 2 }\n",
+        );
+        check_duplicate_definitions(&before, &after).expect(
+            "resizing an unrelated struct must not be blamed for a pre-existing, \
+                 legal cfg-gated pair",
+        );
+    }
+
+    /// Shadowed `let` bindings are legal Rust and must never count as duplicates.
+    ///
+    /// Measured 2026-11-27: a struct rewrite was refused with
+    /// "let_declaration doc ×3" — three unrelated `let doc = ...` in DIFFERENT
+    /// functions, grouped by a positional key. `let x = 1; let x = x + 1;` in ONE
+    /// function is also legal and must pass.
+    #[test]
+    fn shadowed_let_bindings_are_not_duplicate_definitions() {
+        let before = parse_tree(
+            "pub fn a() -> u32 { let v = 1; let v = v + 1; v }\n\
+                 pub fn b() -> u32 { let v = 2; v }\n\
+                 pub fn c() -> u32 { let v = 3; v }\n",
+        );
+        let after = parse_tree(
+            "pub fn a() -> u32 { let v = 1; let v = v + 1; let v = v + 1; v }\n\
+                 pub fn b() -> u32 { let v = 2; v }\n\
+                 pub fn c() -> u32 { let v = 3; v }\n",
+        );
+        check_duplicate_definitions(&before, &after)
+            .expect("shadowed let bindings are legal and must not be refused");
+    }
+
+    /// Same-named methods in DIFFERENT impl blocks are legal Rust. The positional
+    /// key rejected them; the structural key allows them. This pins the direction
+    /// that the old key got WRONG (it also still catches a real duplicate below).
+    #[test]
+    fn same_named_methods_in_different_impls_are_allowed() {
+        let before = parse_tree(
+            "pub struct A;\npub struct B;\n\
+                 impl A { pub fn go(&self) -> u32 { 1 } }\n\
+                 impl B { pub fn go(&self) -> u32 { 2 } }\n",
+        );
+        let after = parse_tree(
+            "pub struct A;\npub struct B;\npub struct C;\n\
+                 impl A { pub fn go(&self) -> u32 { 1 } }\n\
+                 impl B { pub fn go(&self) -> u32 { 2 } }\n",
+        );
+        check_duplicate_definitions(&before, &after)
+            .expect("the same method name on two different types is legal Rust");
+    }
     /// refused even when the file already had a different one.
     #[test]
     fn a_new_duplicate_is_still_refused_even_with_a_broken_baseline() {

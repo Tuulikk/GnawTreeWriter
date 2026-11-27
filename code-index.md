@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 63c37bde593f3f36cf5a0cfe2744f6a9
+> Body-hash: 863b7dea62b3eb3a6f42db7609375179
 
 ## Träd
 
@@ -71,7 +71,7 @@ scripts/
   check-license.sh (14 rader)
   claim-scan-gate.sh (56 rader)
   commit-build.sh (168 rader)
-  daemon-hygiene.sh (89 rader)
+  daemon-hygiene.sh (150 rader)
   gtw_adoption_report.py (118 rader)
   mcp-client.sh (127 rader)
   mcp-parity.py (207 rader)
@@ -83,7 +83,7 @@ scripts/hooks/
   block-text-replace.py (258 rader)
 src/
   auth_demo.rs (19 rader)
-  cli.rs (7859 rader)
+  cli.rs (7912 rader)
   lib.rs (11 rader)
   main.rs (77 rader)
   network.rs (14 rader)
@@ -94,7 +94,7 @@ src/core/
   anchor.rs (166 rader)
   attribution.rs (397 rader)
   backup.rs (659 rader)
-  batch.rs (1096 rader)
+  batch.rs (1195 rader)
   binding_observations.rs (457 rader)
   blast.rs (310 rader)
   blueprint.rs (182 rader)
@@ -108,7 +108,7 @@ src/core/
   create_file.rs (99 rader)
   curator.rs (709 rader)
   describe_queue.rs (496 rader)
-  diagnostics.rs (1277 rader)
+  diagnostics.rs (1300 rader)
   diff_parser.rs (586 rader)
   edit_delta.rs (749 rader)
   experiment.rs (556 rader)
@@ -127,7 +127,7 @@ src/core/
   island_scan.rs (668 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (3267 rader)
+  mod.rs (3393 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -143,7 +143,7 @@ src/core/
   text_edit.rs (486 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
-  undo_redo.rs (1294 rader)
+  undo_redo.rs (1434 rader)
   visualizer.rs (200 rader)
   visualizer_test.rs (82 rader)
 src/llm/
@@ -159,9 +159,9 @@ src/llm/
   prompts.rs (174 rader)
   recall_eval.rs (365 rader)
   relational_index.rs (684 rader)
-  semantic_index.rs (2023 rader)
+  semantic_index.rs (2169 rader)
 src/mcp/
-  mod.rs (7112 rader)
+  mod.rs (7429 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -228,7 +228,7 @@ tests/
   legacy_parser_surgical_edit.rs (194 rader)
   mcp_integration.rs (2521 rader)
   mcp_parity.rs (327 rader)
-  move_node_regression.rs (123 rader)
+  move_node_regression.rs (153 rader)
   phase3_graph.rs (106 rader)
   phase4_runners.rs (161 rader)
   relational_integration.rs (55 rader)
@@ -510,7 +510,7 @@ _(inga toppnivå-items)_
 ### commit-build.sh (168 rader)
 - `ask_reap()` :121
 
-### daemon-hygiene.sh (89 rader)
+### daemon-hygiene.sh (150 rader)
 _(inga toppnivå-items)_
 
 ### gtw_adoption_report.py (118 rader)
@@ -557,7 +557,7 @@ _(inga toppnivå-items)_
 ### auth_demo.rs (19 rader)
 _(inga toppnivå-items)_
 
-### cli.rs (7859 rader)
+### cli.rs (7912 rader)
 - `enum McpSubcommands` :28
 - `pub struct Cli` :73
 - `impl Cli` :109
@@ -574,106 +574,106 @@ _(inga toppnivå-items)_
   - `fn handle_tag_remove(file_path: &str, name: &str) -> Result<()>` :2201
   - `fn handle_tag_rename(` :2213
   - `fn handle_undo(steps: usize, preview: bool, files: bool) -> Result<()>` :2232
-  - `fn handle_redo(steps: usize) -> Result<()>` :2319
-  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2352
-  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2397
-  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2436
-  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2453
-  - `fn handle_code_onion(` :2498
-  - `fn handle_code_history(` :2517
-  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2536
-  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2551
-  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2604
-  - `fn handle_code_graph(` :2647
-  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2779
-  - `fn handle_search(` :2824
-  - `fn handle_code_index(` :2914
-  - `fn hook_block() -> String` :3017
-  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3055
-  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3157
-  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3183
-  - `fn handle_pack(` :3210
-  - `fn handle_curate(` :3273
-  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3335
-  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3392
-  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3422
-  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3458
-  - `fn sense_degraded_cli(` :3497
-  - `async fn handle_sense(` :3549
-  - `async fn handle_sense_insert(` :3784
-  - `fn handle_version() -> Result<()>` :3857
-  - `fn err_modernbert_disabled() -> Result<()>` :3865
-  - `fn err_mamba_disabled() -> Result<()>` :3882
-  - `fn print_budget(budget: &crate::llm::TokenBudget)` :3900
-  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :3923
-  - `fn handle_edit_ask(` :4018
-  - `fn handle_edit_ask_all(` :4031
-  - `fn handle_edit_ask_all(` :4095
-  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4106
-  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4125
-  - `fn handle_describe(` :4131
-  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4171
-  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4176
-  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4213
-  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4252
-  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4278
-  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4284
-  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4305
-  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4309
-  - `async fn handle_semantic_edit(` :4331
-  - `fn handle_gnaw_find(` :4395
-  - `fn handle_gnaw_inspect(` :4438
-  - `fn handle_gnaw_refactor(` :4475
-  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4512
-  - `fn handle_gnaw_diff(` :4533
-  - `fn handle_gnaw_graph(` :4559
-  - `fn handle_scaffold(` :4582
-  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4626
-  - `fn handle_alf(` :4670
-  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4744
-  - `fn handle_ai_status() -> Result<()>` :4771
-  - `fn handle_ai_calibrate() -> Result<()>` :4829
-  - `fn handle_ai_calibrate() -> Result<()>` :4846
-  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :4854
-  - `fn resolve_index_device_from_config() -> Option<String>` :4868
-  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :4874
-  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :4924
-  - `fn handle_session_start(name: Option<String>) -> Result<()>` :4942
-  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :4959
-  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5006
-  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5071
-  - `fn handle_debug_hash(content: &str) -> Result<()>` :5116
-  - `fn handle_commands(json: bool) -> Result<()>` :5143
-  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5251
-  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5588
-  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5807
-  - `fn show_visual_diff(` :5833
-  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :5907
-  - `fn handle_quick_insert(` :6003
-  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6078
-  - `fn handle_quick_replace(` :6107
-  - `fn handle_rename(` :6165
-  - `fn handle_clone(` :6177
-  - `fn handle_move(` :6254
-  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6333
-  - `fn handle_lint(` :6346
-  - `fn handle_rules_add(` :6471
-  - `fn handle_rules_list() -> Result<()>` :6515
-  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6542
-  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6675
-  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6683
-  - `fn handle_capabilities(json: bool) -> Result<()>` :6695
-  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :6711
-  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :6790
-  - `async fn handle_health_check() -> Result<()>` :6963
-- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7198
-- `fn sense_confidence(` :7216
-- `fn print_diff(old: &str, new: &str)` :7245
-- `fn show_hint()` :7258
-- `fn list_nodes(` :7288
-- `fn resolve_content(` :7349
-- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7386
-- `pub fn command_names_for_test() -> Vec<String>` :7427
+  - `fn handle_redo(steps: usize) -> Result<()>` :2325
+  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2361
+  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2406
+  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2445
+  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2462
+  - `fn handle_code_onion(` :2507
+  - `fn handle_code_history(` :2526
+  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2545
+  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2560
+  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2613
+  - `fn handle_code_graph(` :2656
+  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2788
+  - `fn handle_search(` :2833
+  - `fn handle_code_index(` :2923
+  - `fn hook_block() -> String` :3026
+  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3064
+  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3166
+  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3192
+  - `fn handle_pack(` :3219
+  - `fn handle_curate(` :3282
+  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3344
+  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3401
+  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3431
+  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3467
+  - `fn sense_degraded_cli(` :3506
+  - `async fn handle_sense(` :3558
+  - `async fn handle_sense_insert(` :3817
+  - `fn handle_version() -> Result<()>` :3890
+  - `fn err_modernbert_disabled() -> Result<()>` :3898
+  - `fn err_mamba_disabled() -> Result<()>` :3915
+  - `fn print_budget(budget: &crate::llm::TokenBudget)` :3933
+  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :3956
+  - `fn handle_edit_ask(` :4051
+  - `fn handle_edit_ask_all(` :4064
+  - `fn handle_edit_ask_all(` :4128
+  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4139
+  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4158
+  - `fn handle_describe(` :4164
+  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4204
+  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4209
+  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4246
+  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4285
+  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4311
+  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4317
+  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4338
+  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4342
+  - `async fn handle_semantic_edit(` :4364
+  - `fn handle_gnaw_find(` :4428
+  - `fn handle_gnaw_inspect(` :4471
+  - `fn handle_gnaw_refactor(` :4508
+  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4545
+  - `fn handle_gnaw_diff(` :4566
+  - `fn handle_gnaw_graph(` :4592
+  - `fn handle_scaffold(` :4615
+  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4659
+  - `fn handle_alf(` :4703
+  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4777
+  - `fn handle_ai_status() -> Result<()>` :4804
+  - `fn handle_ai_calibrate() -> Result<()>` :4862
+  - `fn handle_ai_calibrate() -> Result<()>` :4879
+  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :4887
+  - `fn resolve_index_device_from_config() -> Option<String>` :4901
+  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :4907
+  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :4957
+  - `fn handle_session_start(name: Option<String>) -> Result<()>` :4975
+  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :4992
+  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5039
+  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5104
+  - `fn handle_debug_hash(content: &str) -> Result<()>` :5149
+  - `fn handle_commands(json: bool) -> Result<()>` :5176
+  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5284
+  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5621
+  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5840
+  - `fn show_visual_diff(` :5866
+  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :5940
+  - `fn handle_quick_insert(` :6036
+  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6111
+  - `fn handle_quick_replace(` :6140
+  - `fn handle_rename(` :6198
+  - `fn handle_clone(` :6210
+  - `fn handle_move(` :6287
+  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6386
+  - `fn handle_lint(` :6399
+  - `fn handle_rules_add(` :6524
+  - `fn handle_rules_list() -> Result<()>` :6568
+  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6595
+  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6728
+  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6736
+  - `fn handle_capabilities(json: bool) -> Result<()>` :6748
+  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :6764
+  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :6843
+  - `async fn handle_health_check() -> Result<()>` :7016
+- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7251
+- `fn sense_confidence(` :7269
+- `fn print_diff(old: &str, new: &str)` :7298
+- `fn show_hint()` :7311
+- `fn list_nodes(` :7341
+- `fn resolve_content(` :7402
+- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7439
+- `pub fn command_names_for_test() -> Vec<String>` :7480
 
 ### lib.rs (11 rader)
 _(inga toppnivå-items)_
@@ -778,7 +778,7 @@ _(inga toppnivå-items)_
 - `pub fn write_after_blob(project_root: &Path, file_path: &str, content: &str) -> Result<String>` :268
 - `pub fn restore_from_backup<P: AsRef<Path>, Q: AsRef<Path>>(` :300
 
-### batch.rs (1096 rader)
+### batch.rs (1195 rader)
 - `pub enum BatchOp` :31
 - `pub enum AnchorPosition` :85
 - `pub enum BatchEdit` :92
@@ -1035,7 +1035,7 @@ _(inga toppnivå-items)_
 - `fn path_looks_like_test(path: &str) -> bool` :109
 - `pub fn describe_queue(` :120
 
-### diagnostics.rs (1277 rader)
+### diagnostics.rs (1300 rader)
 - `pub struct DiagnosticReport` :7
 - `pub struct DiagnosticError` :22
 - `pub struct VerboseTrace` :36
@@ -1076,21 +1076,21 @@ _(inga toppnivå-items)_
   - `pub fn check_backups(&mut self, project_root: &std::path::Path)` :473
   - `pub fn check_transaction_log(&mut self, project_root: &std::path::Path)` :537
   - `pub fn check_semantic_store(&mut self, project_root: &std::path::Path)` :580
-  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :632
-  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :652
-  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :727
-  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :765
-  - `pub fn check_binary_freshness_with(` :778
-- `fn extract_line_number(msg: &str) -> Option<usize>` :850
-- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :872
-- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :905
-- `fn count_nodes(node: &TreeNode) -> usize` :917
-- `fn max_depth(node: &TreeNode, current: usize) -> usize` :921
-- `fn is_important_node_type(ntype: String) -> bool` :933
-- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :952
-- `fn cargo_toml_version(text: &str) -> Option<String>` :963
-- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :990
-- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1019
+  - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :655
+  - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :675
+  - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :750
+  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :788
+  - `pub fn check_binary_freshness_with(` :801
+- `fn extract_line_number(msg: &str) -> Option<usize>` :873
+- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :895
+- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :928
+- `fn count_nodes(node: &TreeNode) -> usize` :940
+- `fn max_depth(node: &TreeNode, current: usize) -> usize` :944
+- `fn is_important_node_type(ntype: String) -> bool` :956
+- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :975
+- `fn cargo_toml_version(text: &str) -> Option<String>` :986
+- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1013
+- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1042
 
 ### diff_parser.rs (586 rader)
 - `pub struct DiffHunk` :20
@@ -1405,58 +1405,59 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (3267 rader)
-- `pub(crate) fn skeleton_subtree(` :13
-- `pub struct GnawTreeWriter` :193
-- `pub enum EditOperation` :220
-- `pub struct EditReceipt` :244
-- `pub(crate) fn skeleton_outline(` :267
-- `pub(crate) fn detect_replacement_remnant(` :347
-- `pub(crate) fn check_duplicate_definitions(` :423
-- `pub(crate) fn check_duplicate_attribute_above(` :530
-- `fn flatten_comment_children(node: &mut TreeNode)` :582
-- `impl GnawTreeWriter` :592
-  - `pub fn new(file_path: &str) -> Result<Self>` :593
-  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :603
-  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :637
-  - `pub fn new_lenient_with_boundary(` :644
-  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :679
-  - `pub fn last_transaction_id(&self) -> Option<String>` :685
-  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :692
-  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :700
-  - `fn set_verdict(` :704
-  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :722
-  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :736
-  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :744
-  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :748
-  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :752
-  - `pub fn analyze(&self) -> &TreeNode` :805
-  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :809
-  - `pub fn node_count(&self) -> usize` :822
-  - `pub fn node_exists(&self, node_path: &str) -> bool` :831
-  - `pub fn expect_node(` :842
-  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :884
-  - `fn is_json_document(&self) -> bool` :1343
-  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :1351
-  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :1395
-  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :1411
-  - `fn find_node_by_name<'a>(` :1426
-  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :1478
-  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :1500
-  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :1521
-  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :1624
-  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :1634
-  - `fn json_render(v: &serde_json::Value) -> String` :1646
-  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :1661
-  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :1680
-  - `fn insert_node_at_path(` :1797
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :1998
-  - `pub fn get_source(&self) -> &str` :2042
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2049
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2062
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2100
-- `pub(crate) fn verdict_json(` :2112
-- `pub(crate) fn signature_impact_for(` :2131
+### mod.rs (3393 rader)
+- `pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec<String>` :14
+- `pub(crate) fn skeleton_subtree(` :86
+- `pub struct GnawTreeWriter` :266
+- `pub enum EditOperation` :293
+- `pub struct EditReceipt` :317
+- `pub(crate) fn skeleton_outline(` :340
+- `pub(crate) fn detect_replacement_remnant(` :420
+- `pub(crate) fn check_duplicate_definitions(` :496
+- `pub(crate) fn check_duplicate_attribute_above(` :603
+- `fn flatten_comment_children(node: &mut TreeNode)` :655
+- `impl GnawTreeWriter` :665
+  - `pub fn new(file_path: &str) -> Result<Self>` :666
+  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :676
+  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :710
+  - `pub fn new_lenient_with_boundary(` :717
+  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :752
+  - `pub fn last_transaction_id(&self) -> Option<String>` :758
+  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :765
+  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :773
+  - `fn set_verdict(` :777
+  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :795
+  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :809
+  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :817
+  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :821
+  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :825
+  - `pub fn analyze(&self) -> &TreeNode` :878
+  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :882
+  - `pub fn node_count(&self) -> usize` :895
+  - `pub fn node_exists(&self, node_path: &str) -> bool` :904
+  - `pub fn expect_node(` :915
+  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :957
+  - `fn is_json_document(&self) -> bool` :1416
+  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :1424
+  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :1468
+  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :1484
+  - `fn find_node_by_name<'a>(` :1499
+  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :1551
+  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :1573
+  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :1594
+  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :1697
+  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :1707
+  - `fn json_render(v: &serde_json::Value) -> String` :1719
+  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :1734
+  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :1753
+  - `fn insert_node_at_path(` :1870
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :2071
+  - `pub fn get_source(&self) -> &str` :2115
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :2122
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :2135
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :2173
+- `pub(crate) fn verdict_json(` :2185
+- `pub(crate) fn signature_impact_for(` :2204
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
@@ -1724,41 +1725,43 @@ _(inga toppnivå-items)_
 - `impl OperationType` :730
   - `pub fn is_content_operation(&self) -> bool` :735
 
-### undo_redo.rs (1294 rader)
+### undo_redo.rs (1434 rader)
 - `pub struct UndoRedoManager` :11
 - `impl UndoRedoManager` :19
   - `pub fn new<P: AsRef<Path>>(project_root: P) -> Result<Self>` :21
   - `pub fn record_operation(&mut self, transaction_id: String)` :69
-  - `pub fn peek_undo(&self, steps: usize) -> Vec<String>` :77
-  - `pub fn undo(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :81
-  - `pub fn redo(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :121
-  - `fn record_reaction(` :152
-  - `pub fn get_state(&self) -> UndoRedoState` :185
-  - `pub fn get_undo_history(&self, limit: Option<usize>) -> Result<Vec<Transaction>>` :195
-  - `pub fn get_redo_history(&self, limit: Option<usize>) -> Result<Vec<Transaction>>` :209
-  - `fn undo_single_transaction(&self, transaction_id: &str) -> Result<UndoRedoResult>` :223
-  - `fn redo_single_transaction(&self, transaction_id: &str) -> Result<UndoRedoResult>` :255
-  - `fn undo_edit(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :290
-  - `fn redo_edit(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :316
-  - `fn undo_create_file(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :353
-  - `pub fn undo_file_creation(&mut self) -> Result<Option<UndoRedoResult>>` :403
-  - `fn undo_insert(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :434
-  - `fn redo_insert(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :479
-  - `fn undo_delete(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :523
-  - `fn redo_delete(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :565
-  - `fn undo_add_property(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :609
-  - `fn redo_add_property(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :654
-  - `fn undo_add_component(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :698
-  - `fn redo_add_component(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :743
-  - `fn undo_move(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :787
-  - `fn redo_move(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :829
-  - `fn undo_restore(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :870
-  - `fn redo_restore(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :915
-  - `fn find_next_transaction_for_file(` :960
-  - `fn find_backup_by_hash(` :981
-  - `fn restore_from_backup(&self, target_path: &Path, backup_path: &Path) -> Result<()>` :1017
-- `pub struct UndoRedoResult` :1041
-- `pub struct UndoRedoState` :1051
+  - `pub fn redo_grouped(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :84
+  - `pub fn undo_grouped(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :152
+  - `pub fn peek_undo(&self, steps: usize) -> Vec<String>` :217
+  - `pub fn undo(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :221
+  - `pub fn redo(&mut self, steps: usize) -> Result<Vec<UndoRedoResult>>` :261
+  - `fn record_reaction(` :292
+  - `pub fn get_state(&self) -> UndoRedoState` :325
+  - `pub fn get_undo_history(&self, limit: Option<usize>) -> Result<Vec<Transaction>>` :335
+  - `pub fn get_redo_history(&self, limit: Option<usize>) -> Result<Vec<Transaction>>` :349
+  - `fn undo_single_transaction(&self, transaction_id: &str) -> Result<UndoRedoResult>` :363
+  - `fn redo_single_transaction(&self, transaction_id: &str) -> Result<UndoRedoResult>` :395
+  - `fn undo_edit(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :430
+  - `fn redo_edit(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :456
+  - `fn undo_create_file(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :493
+  - `pub fn undo_file_creation(&mut self) -> Result<Option<UndoRedoResult>>` :543
+  - `fn undo_insert(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :574
+  - `fn redo_insert(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :619
+  - `fn undo_delete(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :663
+  - `fn redo_delete(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :705
+  - `fn undo_add_property(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :749
+  - `fn redo_add_property(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :794
+  - `fn undo_add_component(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :838
+  - `fn redo_add_component(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :883
+  - `fn undo_move(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :927
+  - `fn redo_move(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :969
+  - `fn undo_restore(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :1010
+  - `fn redo_restore(&self, transaction: &Transaction) -> Result<UndoRedoResult>` :1055
+  - `fn find_next_transaction_for_file(` :1100
+  - `fn find_backup_by_hash(` :1121
+  - `fn restore_from_backup(&self, target_path: &Path, backup_path: &Path) -> Result<()>` :1157
+- `pub struct UndoRedoResult` :1181
+- `pub struct UndoRedoState` :1191
 
 ### visualizer.rs (200 rader)
 - `pub struct TreeVisualizer` :5
@@ -2030,7 +2033,7 @@ _(inga toppnivå-items)_
   - `pub fn save_graph(&self, graph: &FileGraph) -> Result<()>` :473
   - `pub fn load_all_graphs(&self) -> Result<Vec<FileGraph>>` :481
 
-### semantic_index.rs (2023 rader)
+### semantic_index.rs (2169 rader)
 - `impl SemanticIndexManager` :2
   - `pub fn verify_store_compatibility(&self, sample: usize) -> Result<Option<StoreVerification>>` :23
 - `pub struct StoreVerification` :96
@@ -2044,52 +2047,55 @@ _(inga toppnivå-items)_
 - `pub enum StoreState` :243
 - `impl StoreState` :270
   - `pub fn searchable(&self) -> bool` :278
-  - `pub fn summary(&self) -> String` :287
-- `fn vector_to_blob(vector: &[f32]) -> Vec<u8>` :335
-- `fn blob_to_vector(blob: &[u8]) -> Vec<f32>` :339
-- `pub struct NodeEmbedding` :348
-- `pub struct SemanticIndex` :356
-- `pub struct ModelInfo` :361
-- `pub struct SemanticIndexManager` :367
-- `impl SemanticIndexManager` :374
-  - `pub fn new(project_root: &Path) -> Self` :375
-  - `pub fn get_storage_dir(&self) -> &Path` :386
-  - `pub fn has_content_hash(&self, file_path: &str, source: &str) -> Result<bool>` :395
-  - `pub fn store_model_mismatch(&self, project_root: &Path) -> Option<String>` :423
-  - `fn open_db(&self) -> Result<Connection>` :442
-  - `pub fn save_model_info(&self, model_name: &str, dimension: usize) -> Result<()>` :465
-  - `pub fn get_model_info(&self) -> Result<Option<ModelInfo>>` :476
-  - `pub fn save_index(` :508
-  - `pub fn load_project_index(&self) -> Result<SemanticIndex>` :541
-  - `pub fn prune_missing_files(&self) -> Result<usize>` :587
-  - `fn migrate_legacy_json(conn: &mut Connection, storage_dir: &Path) -> Result<()>` :611
-- `impl SemanticIndex` :679
-  - `pub fn search(&self, query_vector: &[f32], limit: usize) -> Vec<(&NodeEmbedding, f32)>` :682
-  - `pub fn search_with_threshold(` :687
-- `pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32` :710
-- `const DECL_PENALTY: f32 = 0.15` :735
-- `const IMPL_BONUS: f32 = 0.03` :736
-- `const RRF_K: f32 = 60.0` :739
-- `const LEX_CHANNEL_WEIGHT: f32 = 0.5` :740
-- `const GRAPH_CHANNEL_WEIGHT: f32 = 0.2` :746
-- `const GRAPH_SEED_K: usize = 8` :748
-- `const GRAPH_HUB_DEGREE: usize = 100` :752
-- `enum PreviewKind` :755
-- `fn classify_preview(preview: &str) -> PreviewKind` :761
-- `pub struct RerankedHit<'a>` :828
-- `pub fn parent_node_path(path: &str) -> &str` :849
-- `fn lex_norm(word: &str) -> &str` :859
-- `const MAX_PER_FILE: usize = 4` :870
-- `pub fn fuse_by_max<'a>(` :877
-- `pub fn rerank_satellite<'a>(` :913
-- `fn graph_path_key(p: &str) -> &str` :924
-- `pub fn rerank_satellite_with_graphs<'a>(` :937
+  - `pub fn normal_search_allowed(&self) -> bool` :298
+  - `pub fn diagnostic_access_allowed(&self) -> bool` :307
+  - `pub fn access_class(&self) -> &'static str` :318
+  - `pub fn summary(&self) -> String` :330
+- `fn vector_to_blob(vector: &[f32]) -> Vec<u8>` :378
+- `fn blob_to_vector(blob: &[u8]) -> Vec<f32>` :382
+- `pub struct NodeEmbedding` :391
+- `pub struct SemanticIndex` :399
+- `pub struct ModelInfo` :404
+- `pub struct SemanticIndexManager` :410
+- `impl SemanticIndexManager` :417
+  - `pub fn new(project_root: &Path) -> Self` :418
+  - `pub fn get_storage_dir(&self) -> &Path` :429
+  - `pub fn has_content_hash(&self, file_path: &str, source: &str) -> Result<bool>` :438
+  - `pub fn store_model_mismatch(&self, project_root: &Path) -> Option<String>` :466
+  - `fn open_db(&self) -> Result<Connection>` :485
+  - `pub fn save_model_info(&self, model_name: &str, dimension: usize) -> Result<()>` :508
+  - `pub fn get_model_info(&self) -> Result<Option<ModelInfo>>` :519
+  - `pub fn save_index(` :551
+  - `pub fn load_project_index(&self) -> Result<SemanticIndex>` :584
+  - `pub fn prune_missing_files(&self) -> Result<usize>` :630
+  - `fn migrate_legacy_json(conn: &mut Connection, storage_dir: &Path) -> Result<()>` :654
+- `impl SemanticIndex` :768
+  - `pub fn search(&self, query_vector: &[f32], limit: usize) -> Vec<(&NodeEmbedding, f32)>` :771
+  - `pub fn search_with_threshold(` :776
+- `pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32` :799
+- `const DECL_PENALTY: f32 = 0.15` :824
+- `const IMPL_BONUS: f32 = 0.03` :825
+- `const RRF_K: f32 = 60.0` :828
+- `const LEX_CHANNEL_WEIGHT: f32 = 0.5` :829
+- `const GRAPH_CHANNEL_WEIGHT: f32 = 0.2` :835
+- `const GRAPH_SEED_K: usize = 8` :837
+- `const GRAPH_HUB_DEGREE: usize = 100` :841
+- `enum PreviewKind` :844
+- `fn classify_preview(preview: &str) -> PreviewKind` :850
+- `pub struct RerankedHit<'a>` :917
+- `pub fn parent_node_path(path: &str) -> &str` :938
+- `fn lex_norm(word: &str) -> &str` :948
+- `const MAX_PER_FILE: usize = 4` :959
+- `pub fn fuse_by_max<'a>(` :966
+- `pub fn rerank_satellite<'a>(` :1002
+- `fn graph_path_key(p: &str) -> &str` :1013
+- `pub fn rerank_satellite_with_graphs<'a>(` :1026
 
 ## src/mcp/
 
-### mod.rs (7112 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7088
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7103
+### mod.rs (7429 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :7405
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :7420
 
 ## src/parser/
 
@@ -2704,11 +2710,12 @@ _(inga toppnivå-items)_
 - `fn schema_and_dispatch_agree_in_both_directions()` :290
 - `fn the_parity_table_never_maps_two_commands_onto_a_tool_the_wrong_way()` :310
 
-### move_node_regression.rs (123 rader)
-- `const SOURCE: &str =` :19
-- `fn setup(dir: &tempfile::TempDir) -> (std::path::PathBuf, GnawTreeWriter)` :22
-- `fn within_file_move_preserves_file_size_and_never_duplicates()` :33
-- `fn child_node_source_is_a_strict_subset_of_the_file()` :102
+### move_node_regression.rs (153 rader)
+- `const SOURCE: &str =` :18
+- `fn setup(dir: &tempfile::TempDir) -> (std::path::PathBuf, GnawTreeWriter)` :21
+- `fn node_scoped_move_never_duplicates_the_file()` :31
+- `fn rejected_insert_leaves_source_file_byte_identical()` :86
+- `fn child_node_source_is_a_strict_subset_of_the_file()` :134
 
 ### phase3_graph.rs (106 rader)
 - `fn opts() -> CodeIndexOptions` :8

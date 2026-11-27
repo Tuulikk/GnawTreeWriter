@@ -33,6 +33,26 @@ fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str)
     let path = Path::new(file_path);
     let project_root = crate::core::find_project_root(path);
     let mut writer = crate::core::GnawTreeWriter::new(file_path)?;
+
+    // THE SAME DUPLICATE GATE AS `edit_node` (measured 2026-11-27).
+    //
+    // `quick-replace` reached disk without `check_duplicate_definitions`, so an
+    // edit that introduced a second definition of the same name at the same level
+    // was ACCEPTED here and REFUSED by `edit_node` — the two edit paths disagreed
+    // about what a valid edit is. That is worse than a strict tool: an agent learns
+    // that the guard depends on which knob it turned.
+    //
+    // The check runs on the PARSED before/after pair, so it sees structure. A file
+    // GTW cannot parse has no structure to compare and is left to the existing
+    // syntax gate rather than being refused for the wrong reason.
+    if let Ok(parser) = crate::core::get_parser(path) {
+        if let (Ok(before_tree), Ok(after_tree)) =
+            (parser.parse(&rep.before), parser.parse(&rep.after))
+        {
+            crate::core::check_duplicate_definitions(&before_tree, &after_tree)?;
+        }
+    }
+
     writer.create_backup()?;
 
     let before_hash = crate::core::calculate_content_hash(&rep.before);
