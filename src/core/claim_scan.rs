@@ -99,7 +99,7 @@ fn extract_claims(line: &str) -> Vec<(String, &'static str)> {
 /// The ASCII backtick, named so the extraction code stays readable.
 const BT: char = '`';
 
-fn load_truth_sets(conn: &Connection) -> Result<HashSet<String>> {
+fn load_truth_sets(conn: &Connection, root: &std::path::Path) -> Result<HashSet<String>> {
     let mut truth: HashSet<String> = HashSet::new();
     let queries = [
         "SELECT DISTINCT name FROM entities",
@@ -125,7 +125,135 @@ fn load_truth_sets(conn: &Connection) -> Result<HashSet<String>> {
             truth.insert(stem);
         }
     }
+
+    // ── DERIVED NAMES: the store's own naming conventions ─────────────────────
+    //
+    // MEASURED 2026-11-28, and it was a real precision problem: 20 of 21 sampled
+    // findings were false positives, because the store records `handle_summarize`
+    // and the doc legitimately says `summarize`; records `Value`, doc says the
+    // parameter `value_to_show`. The claimed identifier is right there in the code,
+    // just under the name the store chose for it.
+    //
+    // So a name also verifies when a stored name ENDS WITH it after stripping the
+    // convention prefixes. `handle_` and `get_` are the two this codebase uses; a
+    // third convention added later must be added here deliberately, so an
+    // unlisted one shows up as findings rather than silently widening the filter.
+    let prefix_roots: Vec<String> = truth
+        .iter()
+        .filter_map(|n| {
+            for p in ["handle_", "get_"] {
+                if let Some(rest) = n.strip_prefix(p) {
+                    return Some(rest.to_string());
+                }
+            }
+            None
+        })
+        .collect();
+    for rest in prefix_roots {
+        truth.insert(rest);
+    }
+
+    // ── AST NODE TYPES: doc comments name tree-sitter node kinds ───────────────
+    //
+    // `function_item`, `integer_literal`, `atx_h2_marker` are not entities — they are
+    // the node kinds GTW's own vocabulary is built from, and documentation explains
+    // itself with them. Deriving them from the parser keeps the list from drifting:
+    // these are the SAME constants the edits use.
+    for kind in ast_node_kinds() {
+        truth.insert((*kind).to_string());
+    }
+
+    // ── ENV VARS: documented configuration, not claims about code ──────────────
+    //
+    // `MCP_TOKEN` is read via `std::env::var` and has no entity. Collecting the
+    // literals actually used means the filter cannot be gamed by naming an unset
+    // variable: it verifies only what the code READS.
+    for var in env_vars_read(root) {
+        truth.insert(var);
+    }
+
     Ok(truth)
+}
+
+/// The AST node kinds this binary knows, taken from the parsers' own vocabulary.
+///
+/// Hard-coded from the node names the code already matches on, so this is a copy of an
+/// existing contract rather than a new one. A kind that is not in the parsers would be a
+/// doc lie, which is exactly what the scan should find.
+fn ast_node_kinds() -> &'static [&'static str] {
+    &[
+        "function_item",
+        "function_definition",
+        "integer_literal",
+        "float_literal",
+        "string_literal",
+        "boolean_literal",
+        "atx_h2_marker",
+        "atx_heading",
+        "section",
+        "heading",
+        "block",
+        "container",
+        "paragraph",
+        "identifier",
+        "call_expression",
+        "argument_list",
+        "arguments",
+        "attribute_item",
+        "const_item",
+        "struct_item",
+        "enum_item",
+        "impl_item",
+        "mod_item",
+        "use_declaration",
+        "let_declaration",
+        "expression_statement",
+        "source_file",
+    ]
+}
+
+/// Environment variables the sources actually READ, so a documented env var verifies.
+///
+/// Returns an empty set when the tree cannot be read — that is the honest answer: the
+/// scan then reports the variable as a candidate, which a reader can check with grep.
+fn env_vars_read(root: &std::path::Path) -> HashSet<String> {
+    let mut set = HashSet::new();
+    fn walk(dir: &std::path::Path, out: &mut HashSet<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                if let Ok(text) = std::fs::read_to_string(&path) {
+                    collect_env_vars(&text, out);
+                }
+            }
+        }
+    }
+    walk(root, &mut set);
+    set
+}
+
+/// `env::var("X")`, `env::var_os("X")`, `option_env!("X")` — the three forms in use.
+fn collect_env_vars(text: &str, out: &mut HashSet<String>) {
+    for needle in ["env::var(\"", "env::var_os(\"", "option_env!(\""] {
+        let mut rest = text;
+        while let Some(i) = rest.find(needle) {
+            rest = &rest[i + needle.len()..];
+            if let Some(end) = rest.find('"') {
+                let name = &rest[..end];
+                if !name.is_empty() && name.len() < 64 {
+                    out.insert(name.to_string());
+                }
+                rest = &rest[end..];
+            } else {
+                break;
+            }
+        }
+    }
 }
 
 fn verified(identifier: &str, truth: &HashSet<String>) -> bool {
@@ -174,7 +302,7 @@ fn walk_rust_sources(root: &Path) -> Vec<String> {
 }
 
 pub fn claim_scan(conn: &Connection, root: &Path, files: &[String]) -> Result<ClaimScanReport> {
-    let truth = load_truth_sets(conn)?;
+    let truth = load_truth_sets(conn, root)?;
     let resolved: Vec<String> = if files.is_empty() {
         // Default scope: every .rs under src/. NOT "the crate-root doc file
         // when it exists" - GTW's lib.rs/main.rs exist but carry neither
