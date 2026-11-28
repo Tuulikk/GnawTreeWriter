@@ -453,6 +453,16 @@ pub enum EditOperation {
         position: usize,
         content: String,
     },
+    /// Insert `content` as a SIBLING immediately after the item at `node_path`.
+    ///
+    /// A distinct variant, not a re-reading of `Insert`'s integer: with N children the
+    /// target slot and the Motor2 append encoding can be the same integer (measured
+    /// 2026-11-28 — 4 children, "before child 2" = 5 = `len + 1`), so the relation has to
+    /// be expressible directly. The caller states the RELATION; GTW computes the line.
+    InsertAfterNode {
+        node_path: String,
+        content: String,
+    },
     Delete {
         node_path: String,
     },
@@ -1594,6 +1604,21 @@ impl GnawTreeWriter {
                 self.last_insert_note = clamp_note;
                 self.insert_node_at_path(&resolved_path, *position, content)?
             }
+            EditOperation::InsertAfterNode { node_path, content } => {
+                let resolved = self
+                    .resolve_path(node_path)
+                    .context(format!("Could not resolve anchor path: {}", node_path))?;
+                let (new_source, landed_line, anchor_type) =
+                    self.insert_after_node_at_path(&resolved.path, content)?;
+                // Record where it actually landed so the caller can verify the placement
+                // against its intent — the transaction log records THAT an edit happened,
+                // not that it matched the requested relation.
+                self.last_insert_note = Some(format!(
+                    "inserted as a sibling AFTER {} [{}] — content starts on line {}",
+                    resolved.path, anchor_type, landed_line
+                ));
+                new_source
+            }
             EditOperation::Delete { node_path } => {
                 let resolved = self
                     .resolve_path(node_path)
@@ -1834,6 +1859,14 @@ impl GnawTreeWriter {
                 Some(parent_path.clone()),
                 format!("Inserted content at {}, position {}", parent_path, position),
             ),
+            EditOperation::InsertAfterNode {
+                node_path,
+                content: _,
+            } => (
+                OperationType::Insert,
+                Some(node_path.clone()),
+                format!("Inserted content as a sibling after {}", node_path),
+            ),
             EditOperation::Delete { node_path } => (
                 OperationType::Delete,
                 Some(node_path.clone()),
@@ -1992,6 +2025,13 @@ impl GnawTreeWriter {
                     .resolve_path(&parent_path)
                     .context(format!("Could not resolve parent path: {}", parent_path))?;
                 self.insert_node_at_path(&resolved.path, position, &content)
+            }
+            EditOperation::InsertAfterNode { node_path, content } => {
+                let resolved = self
+                    .resolve_path(&node_path)
+                    .context(format!("Could not resolve anchor path: {}", node_path))?;
+                self.insert_after_node_at_path(&resolved.path, &content)
+                    .map(|(src, _, _)| src)
             }
             EditOperation::Delete { node_path } => {
                 let resolved = self
@@ -2783,7 +2823,6 @@ impl GnawTreeWriter {
             .context(format!("Parent node not found at path: {}", node_path))?;
 
         let lines: Vec<&str> = self.source_code.lines().collect();
-        let mut new_lines: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
 
         let insert_pos = {
             // ── Annotation guard (2026-11-19) ───────────────────────────
@@ -2997,6 +3036,18 @@ impl GnawTreeWriter {
             }
         };
 
+        Ok(self.write_insert_at_line(insert_pos, content))
+    }
+
+    /// Write `content` into the source at `insert_pos` (0-based line index), reusing the
+    /// indentation and document-start rules the position modes depend on.
+    ///
+    /// Extracted so the RELATIONAL entry point (`insert_after_node_at_path`) shares one
+    /// implementation of "how a line insert lands" instead of a second copy drifting.
+    fn write_insert_at_line(&self, insert_pos: usize, content: &str) -> String {
+        let lines: Vec<&str> = self.source_code.lines().collect();
+        let mut new_lines: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+
         // Detect indentation from parent or siblings
         let indentation = if !lines.is_empty() {
             let ref_line = if insert_pos < lines.len() {
@@ -3051,7 +3102,75 @@ impl GnawTreeWriter {
                 new_lines.insert(insert_pos + i, line);
             }
         }
-        Ok(Self::join_preserving_newline(&new_lines, &self.source_code))
+        Self::join_preserving_newline(&new_lines, &self.source_code)
+    }
+
+    /// Insert `content` as a SIBLING immediately after the item at `node_path`.
+    ///
+    /// WHY THIS EXISTS (measured 2026-11-28): the intent "put this after function X" is
+    /// NOT expressible as a `position` integer. With 4 root children, "before child 2" is
+    /// slot 5 and the documented Motor2 append encoding is ALSO 5 (`len + 1`) — one
+    /// integer, two meanings — so the slot is deliberately unreachable and the caller
+    /// silently gets an append (verified: `insert_note` says it clamped). Three probe
+    /// attempts produced three VALID but WRONG placements, each syntactically correct so
+    /// no gate could fire.
+    ///
+    /// The relation is the caller's to state; the deterministic line arithmetic is GTW's.
+    /// The sibling's ATTACHED block (`#[test]`, doc comments) counts as part of the item,
+    /// so inserting after `one` lands after `one` AND its attributes — never between them.
+    ///
+    /// Returns the new source plus the line the content landed on, so a caller can verify
+    /// the placement against its intent (a transaction log alone does not prove that).
+    pub fn insert_after_node_at_path(
+        &self,
+        node_path: &str,
+        content: &str,
+    ) -> Result<(String, usize, String)> {
+        let anchor = self
+            .find_node_by_path(&self.tree, node_path)
+            .with_context(|| format!("Anchor node not found at path: {}", node_path))?;
+
+        // The anchor's own end, including any attached attribute/comment block that
+        // belongs to it. `end_line` is 1-based and includes the last byte's line, so the
+        // 0-based index AFTER the item is exactly `end_line`.
+        let after = anchor.end_line.min(self.source_code.lines().count());
+
+        // INDENTATION IS APPLIED ONCE (measured 2026-11-28).
+        //
+        // The shared writer prepends the neighbour's indentation to every line — that is
+        // what positional callers expect, and they pass unindented content. A caller
+        // stating a RELATION naturally writes content at the anchor's own level, and
+        // prepending then DOUBLED it: a statement inserted after `    let a = 1;` came out
+        // at 8 spaces, valid Rust so no gate fired, but not where the author meant.
+        //
+        // So: if the content's first non-empty line already begins with the anchor's
+        // indentation, strip exactly that prefix and let the writer re-apply it. One
+        // indentation either way, whichever way the caller wrote it.
+        let anchor_indent: String = self
+            .source_code
+            .lines()
+            .nth(anchor.start_line.saturating_sub(1))
+            .map(|l| l.chars().take_while(|c| c.is_whitespace()).collect())
+            .unwrap_or_default();
+        let content_owned;
+        let effective = if !anchor_indent.is_empty() {
+            let first = content.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+            if first.starts_with(&anchor_indent) {
+                content_owned = content
+                    .lines()
+                    .map(|l| l.strip_prefix(anchor_indent.as_str()).unwrap_or(l))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                content_owned.as_str()
+            } else {
+                content
+            }
+        } else {
+            content
+        };
+
+        let new_source = self.write_insert_at_line(after, effective);
+        Ok((new_source, after + 1, anchor.node_type.clone()))
     }
 
     fn delete_node_at_path(&self, node_path: &str) -> Result<String> {

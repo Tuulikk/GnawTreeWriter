@@ -1253,16 +1253,61 @@ pub mod mcp_server {
                     }
                     "insert_node" => {
                         let fp = validate_arg("file_path")?;
-                        let pp = validate_arg("parent_path")?;
                         let c = validate_arg("content")?;
-                        let pos = arguments
-                            .get("position")
-                            .and_then(Value::as_u64)
-                            .unwrap_or(1) as usize;
                         let include_diff = arguments
                             .get("include_diff")
                             .and_then(Value::as_bool)
                             .unwrap_or(true);
+                        // RELATIONAL PLACEMENT (measured 2026-11-28): `after_node` states
+                        // the INTENT ("put this after that item") and GTW computes the
+                        // line. Needed because the equivalent `position` integer is
+                        // ambiguous at the tail — with N children the slot for "before
+                        // child k" and the Motor2 append encoding (`len + 1`) collide, so
+                        // the slot is deliberately unreachable and the caller silently gets
+                        // an append. `after_node`/`after_name` are alternatives to
+                        // `position`, never a re-reading of it.
+                        if let Some(after) = arguments.get("after_node").and_then(Value::as_str) {
+                            return Ok(handle_insert_after_node(state, fp, after, c, include_diff));
+                        }
+                        if let Some(name) = arguments.get("after_name").and_then(Value::as_str) {
+                            // Resolve the NAME to a node with the existing addresser, so
+                            // the caller does not have to know the path.
+                            let w = match GnawTreeWriter::new(fp) {
+                                Ok(w) => w,
+                                Err(e) => return Ok(open_error(fp, &e)),
+                            };
+                            let tree = w.analyze();
+                            match crate::core::address::named(tree, "", name) {
+                                Some(addr) => {
+                                    let p = addr.node.path.clone();
+                                    return Ok(handle_insert_after_node(
+                                        state,
+                                        fp,
+                                        &p,
+                                        c,
+                                        include_diff,
+                                    ));
+                                }
+                                None => {
+                                    return Ok(tool_error_code(
+                                        format!(
+                                            "after_name '{name}' did not resolve to a \
+                                             declaration in {fp} — nothing written. The name \
+                                             must match exactly; use list_nodes/locate to see \
+                                             the names that exist"
+                                        ),
+                                        "E_NOT_FOUND",
+                                    ))
+                                }
+                            }
+                        }
+                        // POSITIONAL fallback: parent_path/position are required only here,
+                        // so the relational form does not have to send them.
+                        let pp = validate_arg("parent_path")?;
+                        let pos = arguments
+                            .get("position")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(1) as usize;
                         Ok(handle_insert_node(state, fp, pp, pos, c, include_diff))
                     }
                     "sense" => {
@@ -2014,9 +2059,11 @@ pub mod mcp_server {
                         "parent_path": { "type": "string", "description": "Dot-path of the parent to insert into" },
                         "position": { "type": "integer", "description": "Where to insert, NOT a plain child index: 0 = at the parent's start (after `{` if the parent begins with one; line 1 for the file root), 1 = append to the parent's end (end of file for the root, before `}` for a braced parent; this is the default), 2 = after the last UI property, N >= 3 = BEFORE child number N-3 — i.e. the SLOT index is N-3, so N = 3 + (0-based child index). A position that addresses a slot at or past the child count APPENDS instead of erroring (this is what makes the Motor2 encoding `children.len() + 1` mean append); the clamp is reported only on stderr, NOT in the tool answer, so a caller that must be certain of the landing spot should read the returned diff. Children are in SOURCE ORDER and INCLUDE attribute (`#[…]`) and comment nodes, so a struct's `#[derive]` occupies its own slot immediately before the item — the slot resolves to the START of the addressed item's attached block, never between an item and its derives. `parent_path: \"\"` addresses the file root while `\"0\"` addresses the root's FIRST CHILD" },
                         "content": { "type": "string", "description": "Code to insert (validated as code before write)" },
-                        "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file inserts where a multi-megabyte diff would dominate the context. The insert itself is unaffected either way" }
+                        "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file inserts where a multi-megabyte diff would dominate the context. The insert itself is unaffected either way" },
+                        "after_node": { "type": "string", "description": "RELATIONAL PLACEMENT: insert as a SIBLING immediately after the item at this node path, instead of using `position`. The caller states the relation; GTW computes the line, including the item's attached attributes/comments as part of it. Use this when you mean 'after that function/struct' — the equivalent `position` integer is ambiguous at the tail of a parent (the slot for 'before child k' and the append encoding len+1 can be the same number), so it can silently append instead. Mutually exclusive with parent_path/position" },
+                        "after_name": { "type": "string", "description": "Same as after_node, but names the anchor by DECLARATION NAME (resolved with the same addresser as locate) — use when you know the function/struct name but not its node path. An unknown name is a named error (E_NOT_FOUND), never a silent fallback" }
                     },
-                    "required": ["file_path", "parent_path", "content"]
+                    "required": ["file_path"]
                 }
             }),
             json!({
@@ -7083,6 +7130,88 @@ or list_nodes for a flat index of this file.",
                             "diff_omitted": !include_diff,
                             "position_honoured": clamp_note.is_none(),
                             "insert_note": clamp_note,
+                            "transaction_id": w.last_transaction_id(),
+                            "verified": w.last_edit_receipt().map(|r| r.verified).unwrap_or(false),
+                            "bytes_changed": w.last_edit_receipt().map(|r| r.bytes_changed).unwrap_or(0)
+                        })),
+                        pulse,
+                    ),
+                    &w,
+                )
+            }
+            Err(e) => open_error(file_path, &e),
+        }
+    }
+
+    /// Insert content as a SIBLING immediately after the item at `after_node`.
+    ///
+    /// The caller states the RELATION; GTW computes the line. This exists because the
+    /// equivalent `position` integer is ambiguous at the tail of a parent: with N children
+    /// the slot for "before child k" and the Motor2 append encoding (`len + 1`) can be the
+    /// same number, so the slot is deliberately unreachable and the caller silently gets an
+    /// append (measured 2026-11-28: three attempts, three VALID but wrong placements).
+    ///
+    /// The answer names the anchor and the line the content landed on, so the caller can
+    /// check the placement against its intent — a transaction record proves an edit
+    /// happened, not that it matched the requested relation.
+    fn handle_insert_after_node(
+        state: Arc<AppState>,
+        file_path: &str,
+        after_node: &str,
+        content: &str,
+        include_diff: bool,
+    ) -> Value {
+        match GnawTreeWriter::new(file_path) {
+            Ok(mut w) => {
+                let old_source = w.get_source().to_string();
+                let op = EditOperation::InsertAfterNode {
+                    node_path: after_node.to_string(),
+                    content: content.to_string(),
+                };
+                if let Err(e) = w.edit(op, false) {
+                    bump_duplex_metric(&state.project_root, "rejected");
+                    return match w.last_edit_verdict() {
+                        Some(v) => tool_error_with_data(
+                            format!("Insert rejected: {e} — nothing written; locate/list_nodes for current paths"),
+                            "E_EDIT_REJECTED",
+                            json!({ "edit_verdict": v }),
+                        ),
+                        None => tool_error_code(
+                            format!("Insert rejected: {e} — nothing written; locate/list_nodes for current paths"),
+                            "E_EDIT_REJECTED",
+                        ),
+                    };
+                }
+
+                let new_source_loaded = std::fs::read_to_string(file_path).unwrap_or_default();
+                let diff = generate_diff_string(&old_source, &new_source_loaded);
+                bump_duplex_metric(&state.project_root, "validated");
+                bump_duplex_metric(&state.project_root, "applied");
+                let pulse = generate_pulse(state, file_path, after_node);
+                let placement = w.last_insert_note().map(str::to_string);
+                let header = match &placement {
+                    Some(p) => format!("Content inserted. {p}\n"),
+                    None => "Content inserted.\n".to_string(),
+                };
+                attach_impact(
+                    tool_success_with_pulse(
+                        format!(
+                            "{header}{}",
+                            if include_diff {
+                                diff_for_text(&diff, 1200)
+                            } else {
+                                format!(
+                                    "Diff omitted (`include_diff:false`) — {} lines, {} bytes.                                      Use the `diff` tool or read the file for the full diff.",
+                                    diff.lines().count(),
+                                    diff.len()
+                                )
+                            }
+                        ),
+                        Some(json!({
+                            "diff": if include_diff { json!(diff) } else { json!(null) },
+                            "diff_omitted": !include_diff,
+                            "placement": placement,
+                            "anchor": after_node,
                             "transaction_id": w.last_transaction_id(),
                             "verified": w.last_edit_receipt().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": w.last_edit_receipt().map(|r| r.bytes_changed).unwrap_or(0)
