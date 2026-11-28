@@ -474,7 +474,14 @@ pub fn island_scan(
                 method_surface: cand.method_surface,
                 severity,
                 why: format!(
-                    "pub {} '{}' has no named graph edge and no verbatim mention in any other production file of the scope ({} method(s) inside) - built but never wired. A lib crate's pub surface MAY be deliberate external API for consumers outside this scope; check the intended surface before acting",
+                    "pub {} '{}' has no named graph edge and no verbatim mention in any \
+                     OTHER production file of the scope ({} method(s) inside). It is almost \
+                     certainly used INSIDE its own file — measured 2026-11-28: 15 of 15 \
+                     sampled findings were (2-32 mentions each) — so \"never wired\" would be \
+                     wrong; what is unproven is an EXTERNAL consumer. That is the question to \
+                     answer: a lib crate's pub surface MAY be deliberate API for downstream \
+                     users, in which case this is correct as-is, or it may be a `pub` that \
+                     nothing outside the module needs, which should be private",
                     cand.kind, cand.name, cand.method_surface
                 ),
             });
@@ -493,7 +500,7 @@ pub fn island_scan(
     });
 
     let note = format!(
-        "ISLAND CANDIDATES, not verdicts. Coupling is proven two ways: a NAMED graph edge (calls/uses/implements) from another production file, or a VERBATIM WORD mention of the name in another production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies — 'called but result discarded' is invisible here, and a lib crate's pub items are deliberate API for consumers outside this scope. Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
+        "ISLAND CANDIDATES, not verdicts. Coupling is proven by a NAMED graph edge or a VERBATIM WORD mention in ANOTHER production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). NOT proven here is use INSIDE the item's own file, which is normally present — so read a finding as 'no external consumer found', not as 'unused'. Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies. Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
         shown = findings.len(),
         cap = FINDINGS_CAP
     );
