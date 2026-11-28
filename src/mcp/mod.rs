@@ -1218,6 +1218,10 @@ pub mod mcp_server {
                             .get("force")
                             .and_then(Value::as_bool)
                             .unwrap_or(false);
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
                         let expect_name = arguments.get("expect_name").and_then(Value::as_str);
                         let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
                         Ok(handle_edit_node_internal(
@@ -1228,6 +1232,7 @@ pub mod mcp_server {
                             force,
                             expect_name,
                             expect_kind,
+                            include_diff,
                         ))
                     }
                     "preview_edit" => {
@@ -1254,7 +1259,11 @@ pub mod mcp_server {
                             .get("position")
                             .and_then(Value::as_u64)
                             .unwrap_or(1) as usize;
-                        Ok(handle_insert_node(state, fp, pp, pos, c))
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
+                        Ok(handle_insert_node(state, fp, pp, pos, c, include_diff))
                     }
                     "sense" => {
                         let query = validate_arg("query")?;
@@ -1919,13 +1928,14 @@ pub mod mcp_server {
             json!({
                 "name": "edit_node",
                 "title": "Edit node content",
-                "description": "Replace the content of ONE AST node (by dot-path) with new code — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. WHEN: changing a function/struct/impl you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
+                "description": "Replace the content of ONE AST node (by dot-path) with new code — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. WHEN: changing a function/struct/impl you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. DIFF TRANSFER: `include_diff` (default true) — set false to OMIT the diff from the answer entirely (text says the size, `diff_omitted` is set) for large-file edits where a >1 MB diff would dominate the context; use the `diff` tool or read the file when you need it. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file" },
                         "node_path": { "type": "string", "description": "Dot-path of the node to replace" },
                         "content": { "type": "string", "description": "New complete content for the node (validated as code before write)" },
+                        "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file edits where a multi-megabyte diff would dominate the context. The edit itself is unaffected either way" },
                         "expect_name": { "type": "string", "description": "B1: expected identifier of the node at node_path — mismatch (stale path) rejects with E_PATH_STALE instead of writing the wrong node. Strongly recommended when replaying stored paths" },
                         "expect_kind": { "type": "string", "description": "B1: expected tree-sitter kind (e.g. function_item, struct_item) at node_path — same stale-path guard as expect_name" },
                         "force": { "type": "boolean", "description": "Bypass a guardian critical-block ONLY after confirming the flagged reduction is intentional via read_node (default false — exists because the statement-diff can flag legit restructures)" }
@@ -2003,7 +2013,8 @@ pub mod mcp_server {
                         "file_path": { "type": "string", "description": "Path to the file" },
                         "parent_path": { "type": "string", "description": "Dot-path of the parent to insert into" },
                         "position": { "type": "integer", "description": "Where to insert, NOT a plain child index: 0 = at the parent's start (after `{` if the parent begins with one; line 1 for the file root), 1 = append to the parent's end (end of file for the root, before `}` for a braced parent; this is the default), 2 = after the last UI property, N >= 3 = BEFORE child number N-3 — i.e. the SLOT index is N-3, so N = 3 + (0-based child index). A position that addresses a slot at or past the child count APPENDS instead of erroring (this is what makes the Motor2 encoding `children.len() + 1` mean append); the clamp is reported only on stderr, NOT in the tool answer, so a caller that must be certain of the landing spot should read the returned diff. Children are in SOURCE ORDER and INCLUDE attribute (`#[…]`) and comment nodes, so a struct's `#[derive]` occupies its own slot immediately before the item — the slot resolves to the START of the addressed item's attached block, never between an item and its derives. `parent_path: \"\"` addresses the file root while `\"0\"` addresses the root's FIRST CHILD" },
-                        "content": { "type": "string", "description": "Code to insert (validated as code before write)" }
+                        "content": { "type": "string", "description": "Code to insert (validated as code before write)" },
+                        "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file inserts where a multi-megabyte diff would dominate the context. The insert itself is unaffected either way" }
                     },
                     "required": ["file_path", "parent_path", "content"]
                 }
@@ -6313,6 +6324,7 @@ or list_nodes for a flat index of this file.",
                             false,
                             None,
                             None,
+                            true,
                         );                    if let Some(obj) = result.as_object_mut() {
                         obj.insert(
                             "semantic_match".to_string(),
@@ -6800,6 +6812,11 @@ or list_nodes for a flat index of this file.",
         }
     }
 
+    // Mirrors the wire arguments 1:1 (file/path/content/force/expect_name/expect_kind/
+    // include_diff); bundling them into a struct would decouple the handler from the
+    // dispatch it serves without adding information. The count is the tool's surface,
+    // not incidental complexity.
+    #[allow(clippy::too_many_arguments)]
     fn handle_edit_node_internal(
         state: Arc<AppState>,
         file_path: &str,
@@ -6808,6 +6825,7 @@ or list_nodes for a flat index of this file.",
         force: bool,
         expect_name: Option<&str>,
         expect_kind: Option<&str>,
+        include_diff: bool,
     ) -> Value {
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
@@ -6945,9 +6963,27 @@ or list_nodes for a flat index of this file.",
                 };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("Node edited.\n{}{}", diff_for_text(&diff, 1200), note),
+                        format!(
+                            "Node edited.\n{}{}",
+                            if include_diff {
+                                diff_for_text(&diff, 1200)
+                            } else {
+                                format!(
+                                    "Diff omitted (`include_diff:false`) — {} lines, {} bytes. \
+                                     Use the `diff` tool or read the file for the full diff.",
+                                    diff.lines().count(),
+                                    diff.len()
+                                )
+                            },
+                            note
+                        ),
                         Some(json!({
-                            "diff": diff,
+                            // The full diff is the caller's to request (`include_diff`,
+                            // default true). Omitted means exactly that: the edit happened,
+                            // the diff was not transferred — measured at >1 MB per answer
+                            // on another project's large-file edits.
+                            "diff": if include_diff { json!(diff) } else { json!(null) },
+                            "diff_omitted": !include_diff,
                             "preexisting_duplicates": baseline,
                             "transaction_id": w.last_transaction_id(),
                             "verified": receipt.as_ref().map(|r| r.verified).unwrap_or(false),
@@ -6970,6 +7006,7 @@ or list_nodes for a flat index of this file.",
         parent_path: &str,
         position: usize,
         content: &str,
+        include_diff: bool,
     ) -> Value {
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
@@ -7028,9 +7065,22 @@ or list_nodes for a flat index of this file.",
                 };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("{header}{}", diff_for_text(&diff, 1200)),
+                        format!(
+                            "{header}{}",
+                            if include_diff {
+                                diff_for_text(&diff, 1200)
+                            } else {
+                                format!(
+                                    "Diff omitted (`include_diff:false`) — {} lines, {} bytes. \
+                                     Use the `diff` tool or read the file for the full diff.",
+                                    diff.lines().count(),
+                                    diff.len()
+                                )
+                            }
+                        ),
                         Some(json!({
-                            "diff": diff,
+                            "diff": if include_diff { json!(diff) } else { json!(null) },
+                            "diff_omitted": !include_diff,
                             "position_honoured": clamp_note.is_none(),
                             "insert_note": clamp_note,
                             "transaction_id": w.last_transaction_id(),
