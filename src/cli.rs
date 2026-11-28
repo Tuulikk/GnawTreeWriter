@@ -6235,10 +6235,17 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
                 rep.occurrences
             );
         } else {
+            // Size of the change IN THE ANSWER (docs/SPAN_CONTRACT.md §4.3): a
+            // text-anchored op cannot know whether the anchor accidentally
+            // included a separator, so it says how much disappeared.
             println!(
-                "✓ QuickReplace applied (txn {}) — {} occurrence(s)",
+                "✓ QuickReplace applied (txn {}) — {} occurrence(s), {} line(s) removed, \
+                 {} added, {:+} byte(s)",
                 rep.transaction_id.as_deref().unwrap_or("?"),
-                rep.occurrences
+                rep.occurrences,
+                rep.lines_removed(),
+                rep.lines_added(),
+                rep.bytes_changed_delta()
             );
         }
         Ok(())

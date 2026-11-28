@@ -479,18 +479,22 @@ pub fn island_scan(
                 node_path: cand.node_path.clone(),
                 method_surface: cand.method_surface,
                 severity,
+                // ONLY WHAT VARIES (owner point 2026-11-28, applied after measuring): 80 %
+                // of this text was identical across findings — a 442-character limitation
+                // paragraph repeated 25 times, 11 of 13.9 kB in one answer. The common part
+                // now lives ONCE in the report note, which is where a shared property
+                // belongs; repeating it per finding said the same thing 244 times in a full
+                // scan and made the payload mostly boilerplate.
+                //
+                // Individual information is intact: the finding still names the item, its
+                // kind, and the scope it was judged in; file/line/signature/node_path are
+                // sibling fields. Full resolution is those fields plus the note.
                 why: format!(
-                    "pub {} '{}' has no named graph edge and no verbatim mention in any \
-                     OTHER production file within the scanned scope ('{scope}') — so no \
-                     external consumer was FOUND there. The scope does not cover this \
-                     repo's tests/, examples/, docs/ or any consumer outside the \
-                     repository, and use inside the item's own file is normal and not \
-                     what this measures (measured 2026-11-28: 15 of 15 sampled findings \
-                     were used internally, 2-32 mentions each; and `Binding` was reported \
-                     with no consumer while three files outside src/ name it). A lib \
-                     crate's pub surface MAY be deliberate API for downstream users — \
-                     check the intended surface before acting",
-                    cand.kind, cand.name
+                    "pub {kind} '{name}': no external consumer in scope '{scope}'. Read with \
+                     the report note — the scope's coverage, same-file use and the \
+                     API-vs-private question are stated there once",
+                    kind = cand.kind,
+                    name = cand.name,
                 ),
             });
         }
@@ -508,7 +512,7 @@ pub fn island_scan(
     });
 
     let note = format!(
-        "ISLAND CANDIDATES, not verdicts — and the SCOPE bounds what was searched: production files under '{scope}' ONLY. tests/, examples/, docs/ and any consumer OUTSIDE this repository were not searched, so a finding means 'no external consumer FOUND in the scanned scope', never 'no external consumer EXISTS' (measured 2026-11-28: `Binding` was reported with no consumer while three files outside src/ name it). Coupling is proven by a NAMED graph edge or a VERBATIM WORD mention in ANOTHER production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). NOT proven here is use INSIDE the item's own file, which is normally present — so read a finding as 'no external consumer found', not as 'unused'. Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies. Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
+        "ISLAND CANDIDATES, not verdicts — and the SCOPE bounds what was searched: production files under '{scope}' ONLY. tests/, examples/, docs/ and any consumer OUTSIDE this repository were not searched, so a finding means 'no external consumer FOUND in the scanned scope', never 'no external consumer EXISTS' (measured 2026-11-28: `Binding` was reported with no consumer while three files outside src/ name it). Coupling is proven by a NAMED graph edge or a VERBATIM WORD mention in ANOTHER production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). NOT proven here is use INSIDE the item's own file, which is normally present — measured 2026-11-28, 15 of 15 sampled findings were used internally, 2-32 mentions each; so read a finding as 'no external consumer found', not as 'unused'. THE QUESTION EACH FINDING LEAVES OPEN is the API-vs-private judgement: a lib crate's pub surface MAY be deliberate API for downstream users this scan cannot see, or it may be a `pub` nothing outside the module needs — that requires knowledge of the intended surface, which no structural scan has. Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies. These limitations are STATED HERE ONCE rather than repeated per finding (they were 80% of the payload — 442 characters x 25 findings, measured). Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
         shown = findings.len(),
         cap = FINDINGS_CAP
     );

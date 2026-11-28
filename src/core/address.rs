@@ -117,6 +117,16 @@ fn deepest_at(
 /// `find_node_at_line` returns whatever is deepest, which for a line of code is
 /// often an `integer_literal`. That is correct containment and useless as an edit
 /// target, so the resolver also reports the nearest enclosing DECLARATION.
+///
+/// PROSE COUNTS (measured 2026-11-27 on `docs/fardplan.md`): a Markdown `section`
+/// is a declaration in every sense an agent cares about — it has a name (its
+/// heading), a span, and it is the unit that gets moved or rewritten. Before this
+/// a `locate {line}` inside a section answered `atx_h2_marker` (the `##` token
+/// itself) and could not name the section at all, so prose had no equivalent of
+/// "the function containing line N".
+///
+/// `heading` is deliberately NOT listed: the section CONTAINS its heading, so
+/// naming the heading would return the smaller node and lose the body.
 fn is_declaration_like(t: &str) -> bool {
     let t = t.to_ascii_lowercase();
     t.contains("function")
@@ -131,6 +141,7 @@ fn is_declaration_like(t: &str) -> bool {
         || t.contains("block")
         || t.contains("body")
         || t.contains("statement")
+        || t == "section"
 }
 
 /// Resolve a 1-based line to the deepest node, with its ancestry.
@@ -258,6 +269,11 @@ fn is_named_item(t: &str) -> bool {
         || t.contains("const")
         || t.contains("static")
         || t.contains("type")
+        // Prose: a Markdown section is named by its own heading, so
+        // `locate {name: "Etapp 15"}` resolves to the section rather than
+        // failing with "no declaration named" (measured 2026-11-27). `heading`
+        // stays out on purpose — see `is_declaration_like`.
+        || t == "section"
 }
 
 /// The nearest enclosing DECLARATION of a resolved node — the "edit this function"

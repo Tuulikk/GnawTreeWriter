@@ -703,11 +703,14 @@ async fn integration_mcp_tools_call_analyze() -> Result<(), Box<dyn std::error::
     let url = format!("http://{}/", addr);
     let client = Client::new();
 
-    // create temp file to analyze
-    let mut tmp = tempfile::NamedTempFile::new()?;
-    use std::io::Write;
-    write!(tmp, "def foo():\n    return 42\n")?;
-    let path = tmp.path().to_str().unwrap().to_string();
+    // create temp file to analyze — inside a tempdir PROJECT (with a .git marker), not a
+    // bare NamedTempFile: the HTTP file-access boundary treats paths outside the server
+    // root as readable only inside a real project, and this fixture IS one.
+    let tmp = tempfile::tempdir()?;
+    std::fs::create_dir(tmp.path().join(".git"))?;
+    let py = tmp.path().join("foo.py");
+    std::fs::write(&py, "def foo():\n    return 42\n")?;
+    let path = py.to_str().unwrap().to_string();
 
     // Wait for server to become available (connection retries)
     let body_init = json!({"jsonrpc":"2.0","method":"initialize","id":1});
@@ -1004,6 +1007,14 @@ fn integration_sources_investigate_payload() {
 #[tokio::test]
 async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn std::error::Error>>
 {
+    // The tempdir IS the project this server represents. Serving the real repo root while
+    // editing files in a tempdir would put the target OUTSIDE the server's root, and the
+    // HTTP file-access boundary (owner direction 2026-11-28) would refuse it — correctly.
+    // `serve_with_shutdown_root` is the documented test-isolated variant for exactly this.
+    let dir = tempfile::tempdir()?;
+    let target = dir.path().join("skel.rs");
+    std::fs::write(&target, "fn outer() {\n    fn inner() {}\n}\nstruct S;\n")?;
+
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let (tx, rx) = oneshot::channel::<()>();
@@ -1013,9 +1024,14 @@ async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn 
         let shutdown_fut = async move {
             let _ = rx.await;
         };
-        gnawtreewriter::mcp::mcp_server::serve_with_shutdown(listener, token, shutdown_fut)
-            .await
-            .unwrap();
+        gnawtreewriter::mcp::mcp_server::serve_with_shutdown_root(
+            listener,
+            token,
+            dir.path().to_path_buf(),
+            shutdown_fut,
+        )
+        .await
+        .unwrap();
     });
 
     let url = format!("http://{}/", addr);
@@ -1043,10 +1059,6 @@ async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn 
         }
     }
     assert!(ready, "server did not become ready in time");
-
-    let dir = tempfile::tempdir()?;
-    let target = dir.path().join("skel.rs");
-    std::fs::write(&target, "fn outer() {\n    fn inner() {}\n}\nstruct S;\n")?;
 
     let resp = client
         .post(&url)
@@ -1495,6 +1507,14 @@ fn integration_duplex_metrics_persist() {
 /// file, E_EDIT_REJECTED, no bytes written).
 #[tokio::test]
 async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::error::Error>> {
+    // The tempdir IS the project this server represents (see the note in
+    // get_skeleton_never_bare_header): files in a tempdir edited against a server rooted
+    // elsewhere would be refused by the HTTP file-access boundary, correctly.
+    let dir = tempfile::tempdir()?;
+    let target = dir.path().join("partial.rs");
+    let broken = "fn healthy() -> i32 {\n    42\n}\nfn broken( {\n";
+    std::fs::write(&target, broken)?;
+
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let (tx, rx) = oneshot::channel::<()>();
@@ -1503,9 +1523,14 @@ async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::e
         let shutdown_fut = async move {
             let _ = rx.await;
         };
-        gnawtreewriter::mcp::mcp_server::serve_with_shutdown(listener, token, shutdown_fut)
-            .await
-            .unwrap();
+        gnawtreewriter::mcp::mcp_server::serve_with_shutdown_root(
+            listener,
+            token,
+            dir.path().to_path_buf(),
+            shutdown_fut,
+        )
+        .await
+        .unwrap();
     });
     let url = format!("http://{}/", addr);
     let client = Client::new();
@@ -1532,11 +1557,6 @@ async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::e
         }
     }
     assert!(ready, "server did not become ready in time");
-
-    let dir = tempfile::tempdir()?;
-    let target = dir.path().join("partial.rs");
-    let broken = "fn healthy() -> i32 {\n    42\n}\nfn broken( {\n";
-    std::fs::write(&target, broken)?;
 
     let call = |name: &str, args: serde_json::Value| {
         json!({"jsonrpc":"2.0", "method":"tools/call", "id": 7,
@@ -2036,7 +2056,9 @@ async fn integration_mcp_edit_rejection_carries_edit_verdict(
     }
     assert!(ready, "server did not become ready in time");
 
-    // Isolated project (hermetic — never operate on repo root state).
+    // Isolated project (hermetic — never operate on repo root state). The .git marker is
+    // not decoration: the HTTP file-access boundary treats paths outside the server root
+    // as readable only inside a real project, and this fixture IS one.
     let dir = tempfile::tempdir()?;
     std::fs::create_dir(dir.path().join(".git"))?;
     let target = dir.path().join("f.rs");
@@ -2346,8 +2368,11 @@ async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::e
     }
     assert!(ready, "server did not become ready in time");
 
-    // Isolated project (hermetic — never operate on repo root state).
+    // Isolated project (hermetic — never operate on repo root state). The tempdir is also
+    // the server's root: files in a tempdir against a server rooted elsewhere would be
+    // refused by the HTTP file-access boundary, correctly.
     let dir = tempfile::tempdir()?;
+    std::fs::create_dir(dir.path().join(".git"))?;
     let target = dir.path().join("s.rs");
     std::fs::write(
         &target,
@@ -2459,7 +2484,11 @@ async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std
     assert!(ready, "server did not become ready in time");
 
     // Isolated project (hermetic — never operate on repo root state).
+    // Isolated project (hermetic — never operate on repo root state). The .git marker is
+    // not decoration: the HTTP file-access boundary treats paths outside the server root
+    // as readable only inside a real project, and this fixture IS one.
     let dir = tempfile::tempdir()?;
+    std::fs::create_dir(dir.path().join(".git"))?;
     let target = dir.path().join("g.rs");
     std::fs::write(&target, "/// Doc.\nfn alpha() -> u8 { 1 }\n")?;
 
