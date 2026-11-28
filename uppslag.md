@@ -66,6 +66,28 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — gemensamma begränsningar ska stå en gång, inte 244  ✅ åtgärdat (island-scan)
+
+**Operatörens formulering:** överväg hur gemensamma egenskaper och begränsningar kan
+redovisas gemensamt i stället för att upprepas hundratals gånger. Bevara individuell
+information och möjlighet till full upplösning.
+
+**Mätt:** 80 % av island-scans per-fynd-`why` var identisk — en 442-teckens
+begränsningsparagraph upprepad 25 gånger (11 av 13,9 kB i ett svar; i en full scan,
+244 gånger).
+
+**Rättat:** det gemensamma står en gång i rapportens note, och den är nu FULLSTÄNDIG
+(tog även in API-frågan som tidigare låg implicit i per-fynd-prosa). Per fynd står bara
+det individuella: objekt, typ, scope. **Mätt efter:** why 13 929 -> 4 479 byte, svar
+21 711 -> 13 069 (40 % mindre), och inget en läsare behövde har försvunnit — det har
+flyttats, en gång, dit gemensamma egenskaper hör.
+
+**Uppföljning:** frågat gnawdriver om `summarize` kan ta en JSON-lista och sammanställa
+gemensamma fältvärden (244 fynd -> 'gemensamt: severity/scope; varierar: kind/method_surface').
+Då blir begränsningarna en maskinläsbar post i stället för prosa. Inget byggt i väntan.
+
+---
+
 ## 2026-11-28 — PRINCIP: en sökning kan bara påstå vad dess omfattning täcker  ⚠️ gäller alla förmågor
 
 **Operatörens formulering:** skilj mellan att ingen extern konsument **hittats** och att
