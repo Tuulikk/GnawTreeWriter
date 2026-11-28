@@ -76,15 +76,65 @@ fi
 # The shared cache — the same one commit-build.sh uses, so behaviour matches the
 # normal path and no second cache is introduced.
 BUILD_ROOT="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
-# Worktree on DISK, never /tmp (tmpfs): a full checkout plus build intermediates.
-WT_PARENT="${GTW_WORKTREE_ROOT:-$HOME/.cargo/gtw-worktrees}"
-mkdir -p "$WT_PARENT"
-WT="$WT_PARENT/wt-$SHORT-$$"
 
-echo "[dist-rev] revision : $SHA"
-echo "[dist-rev] subject  : $(git log -1 --format=%s "$SHA")"
-echo "[dist-rev] cache    : $BUILD_ROOT (shared; our crates recompile from COMMITTED"
-echo "                     sources because cargo keys on path, deps are reused)"
+# WHERE THE WORKTREE LIVES — the managed temp resource first, a plain directory only
+# as fallback.
+#
+# Owner direction (2026-11-28): use Gnawdriver's temp handling where a temporary
+# environment is needed, and do not build a parallel replacement. Gnawdriver's
+# `temp create` gives a REGISTERED directory with a lifetime the reaper owns, so an
+# interrupted build does not leave a directory behind — which is exactly the failure
+# mode that repo's own design notes name (86 forgotten dirs under /tmp/opencode).
+#
+# It also lands on DISK: `~/.gnawdriver/tmp` resolves to btrfs here, while /tmp is
+# tmpfs (39 GB RAM, measured 2026-11-28). A worktree plus build intermediates in RAM
+# is precisely what must not happen.
+#
+# ONE DETAIL, measured: `git worktree add <dir>` REFUSES a directory that already has
+# content (it contains the lifecycle marker), so the worktree goes in a `src`
+# subdirectory. The managed resource still owns the whole tree and its cleanup.
+#
+# The marker/protocol is parsed with `--fields`, not by piping the tool's JSON through
+# another parser (§34.5).
+WT=""
+TEMP_ID=""
+release_temp() {
+    if [[ -n "$TEMP_ID" ]]; then
+        gnawdriver_bin temp release --name "$TEMP_ID" >/dev/null 2>&1 || true
+    fi
+}
+gnawdriver_bin() {
+    "${GNAWDRIVER_BIN:-$HOME/.cargo/builds/release/gnawdriver}" "$@"
+}
+# Sets WT and TEMP_ID as globals. Deliberately NOT called via `$( )`: a command
+# substitution runs in a subshell, so TEMP_ID assigned inside it would vanish and the
+# cleanup would leak the managed resource. Measured 2026-11-28 — the first version did
+# exactly that and reported "Gnawdriver unavailable" while the binary was present.
+pick_worktree_parent() {
+    # Explicit override wins, so a caller can pin a location.
+    if [[ -n "${GTW_WORKTREE_ROOT:-}" ]]; then
+        mkdir -p "$GTW_WORKTREE_ROOT"
+        WT="$GTW_WORKTREE_ROOT/wt-$SHORT-$$"
+        return
+    fi
+    local bin="${GNAWDRIVER_BIN:-$HOME/.cargo/builds/release/gnawdriver}"
+    if [[ -x "$bin" ]]; then
+        local created path id
+        created="$("$bin" temp create --task "gtw dist-rev build $SHORT" \
+            --json --fields path,id 2>/dev/null || true)"
+        path="$(printf '%s' "$created" | sed -n 's/.*"path": "\([^"]*\)".*/\1/p')"
+        id="$(printf '%s' "$created" | sed -n 's/.*"id": "\([^"]*\)".*/\1/p')"
+        if [[ -n "$path" && -d "$path" ]]; then
+            TEMP_ID="$id"
+            WT="$path/src"
+            return
+        fi
+    fi
+    # Fallback: a plain directory that we remove ourselves.
+    local fallback="${GTW_WORKTREE_FALLBACK:-$HOME/.cargo/gtw-worktrees}"
+    mkdir -p "$fallback"
+    WT="$fallback/wt-$SHORT-$$"
+}
 
 # Do not rebuild what is already correct: `doctor` already decides whether the
 # installed binary is STALE, and it decides it on BUILD-RELEVANT paths (src,
@@ -137,8 +187,27 @@ if [[ "$MODE" != "--allow-rebuild" ]]; then
     fi
 fi
 
+# A managed temp resource is created ONLY NOW — after the freshness decision, so a
+# short-circuited run allocates nothing. The earlier version created it before the
+# decision, and since the short-circuit exits before the EXIT trap is installed, every
+# no-op run leaked one registered resource. Measured 2026-11-28 (count went 0 -> 1 on a
+# dry run). Allocating late makes the leak impossible by construction.
+pick_worktree_parent
+if [[ -n "$TEMP_ID" ]]; then
+    echo "[dist-rev] temp     : managed resource $TEMP_ID (Gnawdriver lifecycle owns it)"
+else
+    echo "[dist-rev] temp     : plain directory (Gnawdriver unavailable; we clean it)"
+fi
+
 cleanup() {
     git worktree remove --force "$WT" >/dev/null 2>&1 || true
+    # A managed resource is RELEASED, not deleted by us: the lifecycle owns the tree.
+    # Only the plain-directory fallback is removed here.
+    if [[ -n "$TEMP_ID" ]]; then
+        gnawdriver_bin temp release --name "$TEMP_ID" >/dev/null 2>&1 || true
+    else
+        rmdir "$(dirname "$WT")" >/dev/null 2>&1 || true
+    fi
 }
 trap cleanup EXIT
 
