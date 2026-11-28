@@ -74,14 +74,12 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
 # hur man återställer verkställigheten — hellre ett ärligt stopp än tyst överlast.
 #
 # TVÅ GRÄNSER SOM INTE FÅR GLÖMMAS (operatörens precisering):
-#   1. Verkställigheten täcker BARA arbete INOM budgeten. Arbete utanför — andra
-#      processer, systemtjänster, en annan agents okontrollerade körning — räknas
-#      inte in. Så 'heavy' är inte ett löfte om att maskinen aldrig mättas; det är
-#      ett löfte om att DETTA arbete inte bidrar till mättnad.
-#   2. Verkställighet är inte tilldelning. Arbete under taket delar TAKET med allt
-#      annat i samma slice; det innebär ingen garanti om hur mycket det faktiskt
-#      får. Det är vad bokningen löser, och därför är en beviljad bokning fortfarande
-#      ett villkor för distribution — inte en formalitet heavy gör överflödig.
+#   1. Begränsat arbete bidrar också till belastning och potentiell mättnad. `heavy`
+#      begränsar DETTA arbetes CPU-förbrukning inom tillämplig budget — det garanterar
+#      INTE frånvaro av mättnad eller god responsivitet, och arbete utanför budgeten
+#      räknas inte in. Samordning (bokning) finns bland annat för att undvika okontroll
+#      erad konkurrens inom budgeten — därför är en beviljad bokning fortfarande ett
+#      villkor för distribution, inte en formalitet heavy gör överflödig.
 #
 # Nästling är säker: `heavy` inne i en agent-slice kör kommandot direkt och ärver den
 # strikta budgeten (mätt i helpern), så ett anrop härifrån kan inte kringgå ett yttre tak.

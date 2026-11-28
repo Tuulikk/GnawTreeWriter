@@ -354,31 +354,45 @@ pub fn claim_scan(conn: &Connection, root: &Path, files: &[String]) -> Result<Cl
                 // The old text called all of them "a doc lie-candidate". It cannot know which it is,
                 // and 20 of 21 sampled were NOT doc lies — so the kind now says which question a
                 // reader must answer, instead of implying the doc is probably wrong.
-                let claim_kind = match identifier.as_str() {
-                    id if id
-                        .chars()
-                        .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
-                        && id.len() > 3 =>
-                    {
-                        "env var or constant — a documented variable name, not a code claim"
-                    }
-                    id if id.contains('_')
-                        || id.chars().next().is_some_and(|c| c.is_ascii_uppercase()) =>
-                    {
-                        "identifier-shaped — may be a store gap (param, field, CLI arg) or an \
-                         external symbol; verify in source before judging the doc"
-                    }
-                    _ => {
-                        "single lowercase word — most often prose in a code font; backticks \
-                          do not make a word a symbol reference"
-                    }
+                // FOUR DIMENSIONS, KEPT APART (owner point 2026-11-28):
+                //   TOKEN FORM   — a fact about the string itself, reported as data, never
+                //                  as a verdict. An external function reference can be
+                //                  lowercase and `initialize` is a real JSON-RPC method —
+                //                  so "lowercase means prose" was WRONG and is gone.
+                //   TILLHÖRIGHET — where the reference belongs (this repo / another
+                //                  project / unknown). NOT determinable here.
+                //   ENTITY       — what the identifier names. NOT determinable here.
+                //   VERIFYABILITY— what was actually checked: the store's truth sets.
+                // The old single verdict ("lie-candidate", then shape-derived classes)
+                // conflated these and was wrong on 20 of 21 sampled findings. So the
+                // finding states the FACT (unresolved in the store's truth sets) plus the
+                // form as data, and leaves belonging/entity/judgement to the reader and to
+                // the tools that can answer them (grep; gnawdriver span with
+                // certainty=definition vs candidate; Torsk on claims, on the horizon).
+                let token_form = if identifier
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
+                    && identifier.len() > 3
+                {
+                    "ALL_CAPS form (typical env var / constant)"
+                } else if identifier.contains('_') {
+                    "snake_case form (typical function / field / CLI argument)"
+                } else if identifier
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_uppercase())
+                {
+                    "CamelCase form (typical type / struct / enum)"
+                } else {
+                    "single lowercase word (form alone cannot say: method name, CLI command \
+                     or prose)"
                 };
                 let why = format!(
-                    "doc comment names '{identifier}' and no entity, item, relation type, \
-                     symbol or file in the store matches it. That can be a doc lie, a STORE \
-                     GAP (the code uses it but the store does not track this kind of name), \
-                     a reference to ANOTHER project, or prose in a code font — the classes \
-                     are not distinguishable here, so grep before judging the doc."
+                    "identifier '{identifier}' is not in the store's truth sets (entities, \
+                     items, relation types, symbols, file paths). VERIFIED: only that. What \
+                     the identifier names, where the reference belongs and whether the \
+                     doc's claim is true are NOT determined here — check with grep or with \
+                     gnawdriver span (certainty=definition vs candidate)."
                 );
                 findings_total += 1;
                 let finding = ClaimFinding {
@@ -386,7 +400,7 @@ pub fn claim_scan(conn: &Connection, root: &Path, files: &[String]) -> Result<Cl
                     file: rel.clone(),
                     line: idx + 1,
                     severity,
-                    claim_kind,
+                    claim_kind: token_form,
                     why,
                 };
                 if findings.len() < FINDINGS_CAP {

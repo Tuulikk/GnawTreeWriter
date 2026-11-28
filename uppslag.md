@@ -134,7 +134,7 @@ beslutad" — medan jag redan hade implementerat och pushat den. Att **initiera*
 
 | | Vad det gör |
 |---|---|
-| `heavy` | verkställer ett **tak** — detta arbete bidrar inte till mättnad |
+| `heavy` | begränsar detta arbetes CPU-förbrukning inom tillämplig budget — garanterar inte frånvaro av mättnad eller god responsivitet |
 | bokningen | verkställer en **tilldelning** — det här bygget fick kapaciteten NU |
 
 Ett tak utan tilldelning låter varje agent köra vid taket samtidigt, vilket är precis vad
