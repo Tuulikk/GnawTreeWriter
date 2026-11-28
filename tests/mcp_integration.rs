@@ -1872,6 +1872,26 @@ async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Er
         json!("SessionStart"),
         "load() opens the session on first use"
     );
+    // THE TEXT MUST CARRY THE IDS, NOT ONLY THE COUNT (2026-11-28).
+    //
+    // The ids are what `undo` consumes, and they existed only in the JSON
+    // payload: the text said "2 transaction(s), newest first" and stopped. A
+    // host that renders content[0].text alone could therefore see that operations
+    // existed and be unable to undo any of them — the same count-instead-of-
+    // content class as `guide`. Asserting only the data field is how it stayed
+    // invisible, so this one asserts the text.
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    let txn_id = r["transactions"][0]["id"].as_str().unwrap_or("");
+    assert!(
+        !txn_id.is_empty() && text.contains(txn_id),
+        "history's TEXT must list the transaction id ({txn_id:?}), not just count \
+         it — a host reading only content[0].text got {} bytes: {text}",
+        text.len()
+    );
+    assert!(
+        text.contains("SessionStart"),
+        "the text must name the operation: {text}"
+    );
 
     let r = post(call("undo", json!({"steps": 1, "preview": true}))).await;
     assert_eq!(

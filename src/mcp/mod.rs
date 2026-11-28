@@ -3880,11 +3880,35 @@ or list_nodes for a flat index of this file.",
                             })
                         })
                         .collect();
+                    // THE TEXT MUST LIST THE TRANSACTIONS, NOT ONLY COUNT THEM.
+                    //
+                    // Measured 2026-11-28: the whole text was "2 transaction(s),
+                    // newest first — ids identify ops for undo; ...". The ids ARE
+                    // the point of this tool (they are what undo consumes), and
+                    // they existed only in the JSON payload. A host that renders
+                    // content[0].text alone therefore answered "there are 2" and
+                    // left the caller unable to undo anything — the same
+                    // count-instead-of-content class as `guide` (fixed today).
+                    let mut text = format!(
+                        "{} transaction(s), newest first — ids identify ops for undo; `restore-project --preview` goes deeper than the tail.",
+                        txs.len()
+                    );
+                    for e in &entries {
+                        let np = match e.get("node_path").and_then(Value::as_str) {
+                            Some(np) => format!(" [node {np}]"),
+                            None => String::new(),
+                        };
+                        text.push_str(&format!(
+                            "\n- {} {} {} {}{}",
+                            e.get("id").and_then(Value::as_str).unwrap_or("?"),
+                            e.get("timestamp").and_then(Value::as_str).unwrap_or(""),
+                            e.get("operation").and_then(Value::as_str).unwrap_or(""),
+                            e.get("file").and_then(Value::as_str).unwrap_or(""),
+                            np
+                        ));
+                    }
                     tool_success(
-                        format!(
-                            "{} transaction(s), newest first — ids identify ops for undo; `restore-project --preview` goes deeper than the tail.",
-                            txs.len()
-                        ),
+                        text,
                         Some(json!({"transactions": entries, "count": txs.len()})),
                     )
                 }
