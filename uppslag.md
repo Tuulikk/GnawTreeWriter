@@ -96,6 +96,45 @@ Wrapper-text ≈ binär-förmåga är en antagande-klass, inte ett svar.
 
 ---
 
+## 2026-11-28 — strukturell placering: förmågan finns, intentions-uttrycket är luckan  🟨 ÖPPEN (ägarens beslut)
+
+**Fråga:** kan befintlig förmåga uttrycka avsikten "placera efter funktion X" i stället för
+"efter en matchad textrad"? Operatören: bygg inget nytt om förmågan redan finns.
+
+**Mätt (tre sondar, tre GILTIGA placeringar — problemet är min aritmetik, inte verktygets):**
+
+| Sond | Anrop | Resultat |
+|---|---|---|
+| 1 | `insert_node parent_path:"0" position:4` | före första attributet (nästan topp) |
+| 2 | `parent_path:"" position:5` | append på slutet |
+| 3 | `parent_path:"" position:4` | före första attributet |
+
+Alla tre landar på en giltig, syntaktiskt korrekt plats — förmågan **finns** och är exakt.
+Men att härleda positionen för "efter fn one" utifrån kräver att man vet: `""` är filrot
+medan `"0"` är rotens första barn, attributnoder räknas som barn, och `list` visar trädet
+med sökvägar. Det står i schemat — men jag hade fel tre gånger, vilket är själva fyndet:
+**förmågan finns, kunskapen vid anropstid är luckan.**
+
+**Vad jag därför INTE gör:**
+- Lägger inte in en halvförstådd recept-formel i schemat ("position 3+k") — jag mätte att
+  min formel inte stämde, och en fel recept i dokumentationen är sämre än ingen.
+- Bygger ingen ny "insert after sibling X"-mode. Det är ett ägarbeslut om ergonomi.
+
+**Vad som redan räcker idag (documenterat, inte nytt):**
+- `quick_insert` med förankring på STÄNGANDE rad — fallgropen är nu namngiven i schemat.
+- `insert_node` för strukturella lägen, med position härledd ur `list`-utdata (som visar
+  barnordningen inklusive attribut).
+
+**Öppen tråd till ägaren (inte byggt):** en syskon-ankare ("insert after node X") skulle
+göra intentionsuttryck aritmetikfritt. Beslut + design är ägarens; detta dokument är
+observationen, inte en beställning.
+
+**Sidofynd (samma sond):** `insert_node` följde inte min förväntan men **ekade** vad den
+gjorde (parent + clamp-varning på stderr) — det är rätt beteende enligt designen "verket
+ekar sin tolkning".
+
+---
+
 ## 2026-11-28 — gemensamma begränsningar ska stå en gång, inte 244  ✅ åtgärdat (island-scan)
 
 **Operatörens formulering:** överväg hur gemensamma egenskaper och begränsningar kan
