@@ -66,45 +66,65 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
-## 2026-11-28 — GnawRelays kompositionsfynd GÄLLER GTW:s HTTP-yta: `file_path` är obegränsad  ⚠️ öppen
+## 2026-11-28 — GnawRelays kompositionsfynd: `file_path` var obegränsad — nu gränsad på nätverksytan  ✅ åtgärdat
 
 **GnawRelays fråga (postlådan):** de exponerade GTW:s `search` bakom en HTTP-endpoint
 och fick en läsVÄG plus ett orakel (tecken-för-tecken-extrahering). De frågade om GTW:s
 egen HTTP-yta begränsar vilka kataloger som får läsas.
 
-**Mätt svar: NEJ — ingen sådan vakt finns.**
+**Mätt svar FÖRE fixen: nej.**
 
 | Verktyg | `file_path` utanför projektet | Resultat |
 |---|---|---|
-| `read_node` | absolut sökväg till en fil utanför roten | **läste den**, innehållet återgavs |
+| `read_node` | absolut sökväg utanför roten | **läste den** |
 | `analyze` | samma | **läste den** |
-| `search_nodes` | samma | **läste den** (och returnerade träff) |
+| `search_nodes` | samma | **läste den** och matchade |
 
-`AppState.project_root` finns men används **bara för telemetri**
-(`.gnawtreewriter_tool_usage.json`) — den är inte en gräns för läsning.
+`AppState.project_root` fanns men användes bara för telemetri.
 
-**Vad som faktiskt skyddar HTTP-ytan i dag:** bara bearer-token, och bara om den
-angivits (`--token` eller `MCP_TOKEN`). Utan token finns ingen autentisering alls.
-Default-bind är `127.0.0.1:8080` (loopback), vilket begränsar vem som når porten —
-men det är nätverksplacering, inte åtkomstkontroll.
+**VAD SOM SKILJER LEGITIM ÅTKOMST FRÅN OAVSIKTLIGT OBEGRÄNSAD** (operatörens distinktion,
+och den avgör var gränsen hör):
+- På **stdio** kör servern i klientens egen process och med dess behörigheter. Att läsa
+  vilken fil som helst är samma behörighet agenten redan har. En gräns där skyddar
+  ingenting och bryter normalt arbete — **mätt**: den fällde varje test som redigerar en
+  tempdir.
+- På **HTTP** (`serve`) kan anroparen vara någon annan. Där blir samma `file_path` en
+  läsväg plus ett orakel.
 
-**Varför detta INTE är en bugg i stdio-vägen:** stdio-servern körs i samma process
-som klienten och är ingen nätverksgräns; att den läser vilken fil som helst är samma
-behörighet som agenten redan har. Skillnaden uppstår först när servern exponeras över
-HTTP för någon annan.
+Så gränsen tillämpas bara på nätverksytan (`enforce_root_boundary` sätts i
+`serve_with_shutdown_root`, inte i stdio).
 
-**Status:** `obelagt` i den meningen att jag inte testat en riktig HTTP-exponering mot
-en främmande klient — men handler-koden är densamma (`serve_with_shutdown_root` →
-`rpc_handler`), så verktygens sökvägsbeteende är detsamma. Det som skiljer är bara
-token-kontrollen.
+**REGELN ÄR DEN BEFINTLIGA, inte en ny policy.** Inom projektroten: tillåtet. Utanför:
+tillåtet bara om sökvägen ligger i ett **faktiskt projekt** (går uppåt tills en
+`PROJECT_MARKERS`-post hittas, samma markörer som `project_root::guard` använder), och
+aldrig i en rot som `guard` kallar för bred.
 
-**Om det är fel:** om någon kör `gnawtreewriter mcp serve --addr 0.0.0.0:8080` utan
-token på en delad maskin får vem som helst som når porten läsa vilken fil processen
-kan läsa, och `search_nodes` ger ett orakel för att hitta hemligheter utan att känna
-filnamnet. Det är exakt GnawRelays scenario.
+Ett steg var nödvändigt och är värt att skriva ned: `project_root::guard` **ensam räckte
+inte**. Den svarar "är detta för brett för att vara ETT projekt" och tillåter vilken vanlig
+underkatalog som helst — **mätt: `~/.ssh/known_hosts` passerade** (0 träffar, men filen
+LÄSTES). Frågan här är en annan: "är detta ett träd någon avsiktligt arbetar i?" Därför
+krävs en projektmarkör någonstans ovanför, inte bara en icke-bred katalog.
 
-**Åtgärd krävs INNAN GTW exponeras över HTTP för någon annan.** Inte gjord — den här
-posten är en öppen tråd, inte ett löfte.
+**Verifierat på den riktiga HTTP-ytan:**
+
+| Mål | Utfall |
+|---|---|
+| `~/.ssh/known_hosts` | **nekad** |
+| `$HOME` | **nekad** |
+| `/` | **nekad** |
+| fil i serverad projektrot | tillåten |
+| fil i ett annat riktigt projekt | tillåten |
+
+`sense`-oraklet är därmed stängt för de breda rötterna, medan legitimt arbete i en annan
+checkout fortsätter fungera.
+
+**Kvar:** `GTW_ALLOW_OUTSIDE_ROOT=1` finns som uttrycklig opt-in för en driftsättning som
+genuint behöver filer utanför (miljövariabel på servern, inte en per-anrop-flagga — en
+fjärranropare ska inte kunna ge sig själv åtkomst). Den är odokumenterad i README ännu.
+
+**Om det är fel:** om en konsument legitimt läser genererade filer i en katalog som varken
+är serverroten eller ett projekt, nekas den nu. Omvägen är opt-in-variabeln — och det är
+avsiktligt att den kräver ett medvetet val.
 
 ---
 

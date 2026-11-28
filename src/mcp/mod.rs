@@ -103,6 +103,24 @@ pub mod mcp_server {
     struct AppState {
         token: Option<String>,
         project_root: std::path::PathBuf,
+        /// Should a caller be held to `project_root` for file access?
+        ///
+        /// TRUE ON THE NETWORK SURFACE (`serve`/HTTP), FALSE on stdio.
+        ///
+        /// This is the owner's distinction (2026-11-28): legitimate access to an
+        /// external file is not the same thing as accidentally unbounded access, and
+        /// what separates them is WHO can reach the server.
+        ///
+        /// On stdio the server runs inside the client's own process and credentials, so
+        /// reading any file is the authority the agent already has. A boundary there
+        /// would refuse normal work (measured: it broke every test that edits a tempdir)
+        /// while adding no protection — the caller could read the file directly.
+        ///
+        /// On HTTP the server is reachable by someone else, and there the same
+        /// unrestricted `file_path` becomes a read path plus an oracle
+        /// (`search_nodes{pattern: "secret"}` explores a file character by character).
+        /// So the boundary is applied where it can actually be crossed.
+        enforce_root_boundary: bool,
         /// Shared GnawSense brokers, ONE PER ROOT (see below). A daemon serves
         /// whatever directory it was spawned in; `sense { root }` lets a caller
         /// search a different project without inheriting the wrong one.
@@ -189,11 +207,22 @@ pub mod mcp_server {
 
     impl AppState {
         fn new(token: Option<String>, project_root: std::path::PathBuf) -> Self {
+            Self::with_root_boundary(token, project_root, false)
+        }
+
+        /// `enforce_root_boundary` is true ONLY for the network surface — see the field's
+        /// doc for why stdio is deliberately exempt.
+        fn with_root_boundary(
+            token: Option<String>,
+            project_root: std::path::PathBuf,
+            enforce_root_boundary: bool,
+        ) -> Self {
             #[cfg(not(feature = "ai"))]
             {
                 Self {
                     token,
                     project_root,
+                    enforce_root_boundary,
                 }
             }
             #[cfg(feature = "ai")]
@@ -201,6 +230,7 @@ pub mod mcp_server {
                 Self {
                     token,
                     project_root,
+                    enforce_root_boundary,
                     sense_brokers: std::sync::Mutex::new(std::collections::HashMap::new()),
                     index_run: std::sync::Arc::new(IndexRun::default()),
                 }
@@ -676,6 +706,49 @@ pub mod mcp_server {
                         serde_json::to_value(err).unwrap()
                     })
                 };
+
+                // FILE ACCESS IS A PERMISSION QUESTION, NOT AN AUTHENTICATION ONE
+                // (owner point 2026-11-28, after GnawRelay's composition finding).
+                //
+                // Authentication answers "who is calling" and is already handled by the
+                // bearer token above. What was MISSING is authorisation: a `file_path`
+                // the caller controls was obeyed anywhere on the filesystem. Measured:
+                // `read_node`, `analyze` and `search_nodes` all read a file outside the
+                // project root and returned its content — so `search_nodes` with
+                // pattern=secret is an ORACLE that extracts a secret character by
+                // character without knowing the filename.
+                //
+                // This is NOT a stdio bug: stdio runs in the client's own process, so
+                // reading any file is the authority the agent already has. The gap opens
+                // when the server is reachable by someone else, which is exactly the
+                // `serve` (HTTP) path.
+                //
+                // THE BOUNDARY IS THE EXISTING ONE, not a new policy: `project_root` is
+                // the directory the server was started in — the same root `sense` and the
+                // semantic store are already scoped to. A caller may read files that are
+                // WITHIN it (and anywhere below it), because that is the tree this server
+                // represents. Anything outside needs an explicit opt-in, so a legitimate
+                // need (a generated file in a sibling tree) stays possible while
+                // accidental unbounded access becomes visible.
+                if state.enforce_root_boundary {
+                    if let Some(path_arg) = file_path_from_arguments(&arguments) {
+                        if let Err(reason) = check_read_permission(&state, path_arg) {
+                            let err = build_jsonrpc_error(
+                                req.id.clone(),
+                                INVALID_PARAMS_CODE,
+                                "File outside the project root",
+                                Some(json!({
+                                    "tool": name,
+                                    "file_path": path_arg,
+                                    "project_root": state.project_root,
+                                    "reason": reason,
+                                    "hint": ENV_ALLOW_OUTSIDE_HINT,
+                                })),
+                            );
+                            return Err(serde_json::to_value(err).unwrap());
+                        }
+                    }
+                }
 
                 let tool_outcome = match name {
                     "analyze" => {
@@ -1823,7 +1896,7 @@ pub mod mcp_server {
             json!({
                 "name": "edit_node",
                 "title": "Edit node content",
-                "description": "Replace the content of ONE AST node (by dot-path) with new code — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. WHEN: changing a function/struct/impl you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff summary, transaction id, receipt. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
+                "description": "Replace the content of ONE AST node (by dot-path) with new code — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. WHEN: changing a function/struct/impl you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2528,6 +2601,146 @@ pub mod mcp_server {
         }
         result
     }
+    /// Parameters that name a file on disk, across the whole tool surface.
+    ///
+    /// Kept as an explicit list rather than "any argument that looks like a path":
+    /// a tool whose path argument is named something else must be added here
+    /// deliberately, so an unlisted one is a visible omission rather than silent
+    /// unbounded access.
+    const FILE_PATH_ARGS: &[&str] = &[
+        "file_path",
+        "source_file",
+        "target_file",
+        // `quick_replace`/`quick_insert`/`diff` use the same name; listed once.
+        "root",
+    ];
+
+    /// Where a caller who legitimately needs an outside file can say so.
+    ///
+    /// An environment variable on the SERVER (not a per-call flag) is deliberate:
+    /// permission is a property of the deployment, so a remote caller cannot grant
+    /// itself access by adding a field to a request.
+    const ENV_ALLOW_OUTSIDE_HINT: &str = "This server reads files within its project root only. \
+        If this deployment legitimately needs files outside it, start the server with \
+        GTW_ALLOW_OUTSIDE_ROOT=1 (a per-deployment decision, not a per-call flag — a remote \
+        caller must not be able to grant itself access).";
+
+    /// The first file-naming argument in the request, if any.
+    fn file_path_from_arguments(arguments: &Value) -> Option<&str> {
+        FILE_PATH_ARGS
+            .iter()
+            .find_map(|key| arguments.get(*key).and_then(Value::as_str))
+            .filter(|p| !p.is_empty())
+    }
+
+    /// May this server read `path`? `Ok(())` inside the project root, else why not.
+    ///
+    /// THE RULE IS THE EXISTING ONE, not a new policy (owner point 2026-11-28: reuse
+    /// existing boundaries rather than inventing a second notion of "allowed"). Two
+    /// cases are permitted, and both are named deliberately:
+    ///
+    ///   1. INSIDE THE PROJECT ROOT — the tree this server represents.
+    ///   2. INSIDE ANOTHER PROJECT — a real project directory, judged by
+    ///      `core::project_root::guard`, the SAME predicate `sense`, `code_index` and
+    ///      the CLI already apply. That keeps the legitimate case working (a server may
+    ///      be asked to edit a different checkout the client names) while refusing what
+    ///      the guard exists to refuse: `$HOME`, `/`, and folders holding several
+    ///      projects, where an unrestricted `file_path` stops being "a file I meant" and
+    ///      becomes "anything this process can read".
+    ///
+    /// WHAT THIS CLOSES: the oracle. `search_nodes { pattern: "secret" }` against
+    /// `$HOME/.ssh` or `/` was unbounded and could extract a secret character by
+    /// character without knowing the filename (GnawRelay measured the same shape). Those
+    /// roots are refused; a project the client legitimately works in is not.
+    ///
+    /// HOW "INSIDE" IS DECIDED: both sides are canonicalised first, so a relative path, a
+    /// symlink or a `..` traversal is judged by where it LANDS rather than by how it is
+    /// spelled — the same normalisation `project_root::guard` uses.
+    ///
+    /// A path that cannot be canonicalised (does not exist yet — a legitimate `scaffold`
+    /// target) is judged by its PARENT, so creating a new file stays possible inside an
+    /// allowed tree and impossible outside one.
+    fn check_read_permission(state: &AppState, raw: &str) -> Result<(), String> {
+        if std::env::var("GTW_ALLOW_OUTSIDE_ROOT").as_deref() == Ok("1") {
+            return Ok(());
+        }
+        let root = std::fs::canonicalize(&state.project_root)
+            .unwrap_or_else(|_| state.project_root.clone());
+        let path = std::path::Path::new(raw);
+        let resolved = match std::fs::canonicalize(path) {
+            Ok(p) => p,
+            Err(_) => match path.parent() {
+                Some(parent) => match std::fs::canonicalize(parent) {
+                    Ok(p) => p.join(path.file_name().unwrap_or_default()),
+                    // Cannot resolve at all: the handler reports the real problem.
+                    Err(_) => return Ok(()),
+                },
+                None => return Ok(()),
+            },
+        };
+        if resolved.starts_with(&root) {
+            return Ok(());
+        }
+        // OUTSIDE the server's own root: permitted only inside a real PROJECT tree.
+        //
+        // `project_root::guard` alone is not enough here, and that is worth stating
+        // plainly: it answers "is this too broad to be ONE project" and permits any
+        // ordinary subdirectory — measured, `~/.ssh/known_hosts` passed it (0 matches, but
+        // the file was READ). The question here is different: "is this a tree someone is
+        // deliberately working in, or is it just somewhere on this machine?"
+        //
+        // So the anchor must belong to a project, found the way git finds a repo: walk up
+        // until a PROJECT_MARKER is present. `~/.ssh` has none all the way to `/` and is
+        // refused; `other-repo/src/main.rs` resolves to a repo root and is allowed.
+        let anchor = if resolved.is_dir() {
+            resolved.clone()
+        } else {
+            resolved.parent().unwrap_or(&resolved).to_path_buf()
+        };
+        if let Some(project) = enclosing_project(&anchor) {
+            // Even inside a project, never in a root the shared guard calls too broad.
+            return match crate::core::project_root::guard(&project) {
+                Ok(()) => Ok(()),
+                Err(reason) => Err(format!(
+                    "{} is outside this server's project root {} and {}",
+                    resolved.display(),
+                    root.display(),
+                    reason
+                )),
+            };
+        }
+        Err(format!(
+            "{} is outside this server's project root {} and is not inside a project — \
+             a file named here must belong to a tree someone is deliberately working in, \
+             not merely exist on this machine",
+            resolved.display(),
+            root.display()
+        ))
+    }
+
+    /// The nearest ancestor that carries a project marker (`PROJECT_MARKERS`), if any.
+    ///
+    /// Walks up the way git discovers a repository, bounded so a path outside every
+    /// project terminates instead of reaching `/` and calling it one.
+    fn enclosing_project(start: &std::path::Path) -> Option<std::path::PathBuf> {
+        let mut current = Some(start);
+        let mut hops = 0;
+        while let Some(dir) = current {
+            if hops > 32 {
+                return None;
+            }
+            if crate::core::project_root::PROJECT_MARKERS
+                .iter()
+                .any(|m| dir.join(m).exists())
+            {
+                return Some(dir.to_path_buf());
+            }
+            current = dir.parent();
+            hops += 1;
+        }
+        None
+    }
+
     fn tool_success(msg: String, data: Option<Value>) -> Value {
         let mut res = json!({"content": [{ "type": "text", "text": msg }]});
         if let Some(d) = data {
@@ -6899,8 +7112,12 @@ or list_nodes for a flat index of this file.",
                         let pulse = generate_pulse(state, target_file, target_path);
                         tool_success_with_pulse(
                             format!(
-                                "Moved from {} [{}] to {} [{}].\nDiff:\n{}",
-                                source_file, source_path, target_file, target_path, diff
+                                "Moved from {} [{}] to {} [{}].\n{}",
+                                source_file,
+                                source_path,
+                                target_file,
+                                target_path,
+                                diff_for_text(&diff, 1200)
                             ),
                             Some(json!({
                                 "diff": diff,
@@ -6945,7 +7162,15 @@ or list_nodes for a flat index of this file.",
     {
         let app = Router::new()
             .route("/", post(rpc_handler))
-            .with_state(Arc::new(AppState::new(token, project_root)));
+            // NETWORK SURFACE: enforce the project-root boundary on file access.
+            // On stdio the same check would refuse normal work without adding
+            // protection (the caller shares the process and its credentials); here a
+            // caller may be someone else, which is exactly when it matters.
+            .with_state(Arc::new(AppState::with_root_boundary(
+                token,
+                project_root,
+                true,
+            )));
         axum::serve(listener, app)
             .with_graceful_shutdown(shutdown_signal)
             .await?;
@@ -7473,6 +7698,89 @@ or list_nodes for a flat index of this file.",
     #[cfg(test)]
     mod root_guard_tests {
         use super::*;
+
+        /// FILE ACCESS IS A PERMISSION QUESTION (owner point 2026-11-28, after
+        /// GnawRelay's composition finding).
+        ///
+        /// Measured before this: `read_node`, `analyze` and `search_nodes` all read a file
+        /// outside the project root, so `search_nodes{pattern:"secret"}` was an oracle
+        /// that could extract a secret character by character without knowing the
+        /// filename. These pin the boundary and — just as important — that it does not
+        /// refuse legitimate work.
+        ///
+        /// The boundary applies to the NETWORK surface only: on stdio the caller shares
+        /// the process and its credentials, so a refusal there would break ordinary work
+        /// (it broke every test that edits a tempdir) while protecting nothing.
+        #[test]
+        fn file_access_is_bounded_outside_the_project_but_not_inside_it() {
+            let project = tempfile::tempdir().unwrap();
+            std::fs::write(project.path().join("Cargo.toml"), "[package]\n").unwrap();
+            std::fs::create_dir_all(project.path().join("src")).unwrap();
+            std::fs::write(project.path().join("src").join("a.rs"), "fn a() {}\n").unwrap();
+
+            let state = AppState::with_root_boundary(
+                None,
+                project.path().to_path_buf(),
+                true, // network surface
+            );
+
+            // 1. INSIDE the root: allowed, by any spelling that lands there.
+            let inside = project.path().join("src").join("a.rs");
+            assert!(
+                check_read_permission(&state, &inside.to_string_lossy()).is_ok(),
+                "a file inside the project root must stay readable"
+            );
+            let dotted = project
+                .path()
+                .join("src")
+                .join("..")
+                .join("src")
+                .join("a.rs");
+            assert!(
+                check_read_permission(&state, &dotted.to_string_lossy()).is_ok(),
+                "a `..` path is judged by where it LANDS, not how it is spelled"
+            );
+
+            // 2. INSIDE ANOTHER REAL PROJECT: allowed — that is legitimate work, not
+            // unbounded access. This is what distinguishes the two.
+            let other = tempfile::tempdir().unwrap();
+            std::fs::write(other.path().join("Cargo.toml"), "[package]\n").unwrap();
+            std::fs::write(other.path().join("b.rs"), "fn b() {}\n").unwrap();
+            assert!(
+                check_read_permission(&state, &other.path().join("b.rs").to_string_lossy()).is_ok(),
+                "a file in another PROJECT is legitimate access, not a violation"
+            );
+
+            // 3. OUTSIDE EVERY PROJECT: refused. `~/.ssh` is the case GnawRelay's oracle
+            // exploited — measured, it passed a root-only check and the file was READ.
+            let nowhere = tempfile::tempdir().unwrap();
+            std::fs::write(nowhere.path().join("secrets.txt"), "x\n").unwrap();
+            let err = check_read_permission(
+                &state,
+                &nowhere.path().join("secrets.txt").to_string_lossy(),
+            )
+            .expect_err("a path in no project must be refused");
+            assert!(
+                err.contains("not inside a project"),
+                "the refusal must say WHY: {err}"
+            );
+
+            // 4. The filesystem root and $HOME are refused too — they are the widest
+            // oracles, and the existing project_root guard already names them.
+            assert!(
+                check_read_permission(&state, "/etc/hostname").is_err(),
+                "/ must never be readable through a tool"
+            );
+
+            // 5. The stdio surface (boundary off) keeps its previous behaviour: reading
+            // an outside file is allowed, because there the caller already has the
+            // authority directly.
+            let stdio = AppState::with_root_boundary(None, project.path().to_path_buf(), false);
+            assert!(
+                check_read_permission(&stdio, &other.path().join("b.rs").to_string_lossy()).is_ok(),
+                "stdio must not grow a boundary that protects nothing"
+            );
+        }
 
         fn text_of(v: &Value) -> String {
             v["content"][0]["text"]

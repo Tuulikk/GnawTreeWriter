@@ -2515,6 +2515,111 @@ async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std
         .to_string();
     assert!(text.contains("Node edited"), "success text: {text}");
 
+    // THE DIFF FIELD IS ALWAYS COMPLETE, EVEN WHEN TEXT SUMMARISES IT
+    // (owner point, 2026-11-28: consumers must be able to reach the diff, and must not
+    // assume the full diff lives in the text field).
+    //
+    // `text` caps the rendered diff so an ordinary edit does not pay twice for the same
+    // bytes; `data.diff` stays whole. A consumer that needs every changed line reads the
+    // field — so the field must never be a summary, or truncation would move the data
+    // somewhere unreachable.
+    assert!(
+        r.get("diff").and_then(|d| d.as_str()).is_some(),
+        "edit_node must expose the diff as a top-level field: {:?}",
+        r.as_object().map(|o| o.keys().collect::<Vec<_>>())
+    );
+
+    let _ = tx.send(());
+    server_handle.await?;
+    Ok(())
+}
+
+/// A LARGE edit must still deliver the WHOLE diff — in the field, not in `text`.
+///
+/// Measured 2026-11-28: the diff used to be sent verbatim in `text` AND as `data.diff`,
+/// which made an ordinary 60-line body edit a 5.9 kB answer with every changed line
+/// twice (17 MB across a session's 83 edit_node calls). `text` now caps at 1200 bytes
+/// and says where the rest is. This pins the contract that matters: the cap moves
+/// PRESENTATION, never data — the field carries every `+`/`-` line the text omits.
+#[tokio::test(flavor = "multi_thread")]
+async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let target = dir.path().join("big.rs");
+    tokio::fs::write(&target, "fn big() -> u64 {\n    0\n}\n").await?;
+    // Hermetic: a git marker so the writer treats this as its own project rather than
+    // walking up into the real repo (AGENTS lesson 6).
+    std::process::Command::new("git")
+        .args(["init", "-q", "."])
+        .current_dir(dir.path())
+        .status()?;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let (tx, rx) = oneshot::channel::<()>();
+    let token = Some("secret".to_string());
+    let server_handle = tokio::spawn(async move {
+        let shutdown_fut = async move {
+            let _ = rx.await;
+        };
+        gnawtreewriter::mcp::mcp_server::serve_with_shutdown(listener, token, shutdown_fut)
+            .await
+            .unwrap();
+    });
+    let url = format!("http://{addr}/");
+    let client = Client::new();
+
+    // 90 lines of body: comfortably past the 1200-byte text cap, so text MUST truncate
+    // and the field must still carry everything. Sized by measurement, not by hope: at 40
+    // lines the diff was 769 bytes and never reached the cap, so the test proved nothing.
+    let body: String = (0..90)
+        .map(|i| format!("    let variable_number_{i} = {i};\n"))
+        .collect();
+    let content = format!("fn big() -> u64 {{\n{body}    0\n}}");
+
+    let resp = client
+        .post(&url)
+        .header("Authorization", "Bearer secret")
+        .json(&json!({
+            "jsonrpc":"2.0", "method":"tools/call", "id": 31,
+            "params": {"name": "edit_node", "arguments": {
+                "file_path": target.to_string_lossy(),
+                "node_path": "0",
+                "content": content,
+                // A 40-line body replacing a 3-line node trips the oversized-replacement
+                // guard, which is RIGHT (it is usually a wrong-path signature). This
+                // replacement is deliberate, which is exactly what `force` expresses.
+                "force": true
+            }}
+        }))
+        .send()
+        .await?;
+    let v: serde_json::Value = resp.json().await?;
+    let r = v.get("result").expect("success is a result");
+    assert_ne!(r.get("isError"), Some(&json!(true)), "{:?}", r["content"]);
+
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    let diff = r.get("diff").and_then(|d| d.as_str()).unwrap_or("");
+
+    assert!(
+        diff.contains("let variable_number_89 = 89;"),
+        "the field must carry the LAST changed line, not a prefix: {diff}"
+    );
+    assert!(
+        diff.matches('\n').count() >= 40,
+        "the field must carry every changed line: {} lines",
+        diff.matches('\n').count()
+    );
+    assert!(
+        !diff.is_empty() && diff.len() > 1200,
+        "this fixture must exceed the text cap, else the test proves nothing: {} bytes",
+        diff.len()
+    );
+    assert!(
+        text.contains("FULL diff is in the `diff` field"),
+        "a truncated text must SAY where the full diff is: {text}"
+    );
+
     let _ = tx.send(());
     server_handle.await?;
     Ok(())
