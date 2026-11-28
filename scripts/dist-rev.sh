@@ -442,9 +442,20 @@ if [[ "$RELAY_GRANTED" -ne 1 ]]; then
     echo "  under taket, men ett tak är inte en tilldelning — att bygga ändå tar" >&2
     echo "  kapacitet från den som fick den." >&2
     echo "" >&2
-    echo "  Gör annat produktivt arbete, eller vänta på kapacitet:" >&2
-    echo "    $RELAY_BIN --async     # återvänder direkt med en jobbfil" >&2
-    echo "    $RELAY_BIN --wait      # blockerar tills beviljad eller --max-wait" >&2
+    # NAME THE BINARY THAT EXISTS. This block used to print "$RELAY_BIN", a
+    # variable nothing assigns (the script sets RELAY_BIN_SHOWN), so under
+    # `set -u` the advice died on "RELAY_BIN: obunden variabel" — measured
+    # 2026-11-28, in the exact run that was refused a booking. The moment a
+    # caller needs the way forward is when the advice must not disappear.
+    if [[ -n "${RELAY_BIN_SHOWN:-}" && -x "${RELAY_BIN_SHOWN:-}" ]]; then
+        echo "  Gör annat produktivt arbete, eller vänta på kapacitet:" >&2
+        echo "    $RELAY_BIN_SHOWN --async     # återvänder direkt med en jobbfil" >&2
+        echo "    $RELAY_BIN_SHOWN --wait      # blockerar tills beviljad eller --max-wait" >&2
+    else
+        echo "  Gör annat produktivt arbete, eller vänta på kapacitet. Ingen" >&2
+        echo "  relay-reserve.sh hittades att köa med (GTW_RELAY_RESERVE kan peka" >&2
+        echo "  på en), så bokningen kräver operatörens gnawrelay-nyckel." >&2
+    fi
     echo "" >&2
     echo "  Det finns INGET env-undantag i GTW för att bygga okoordinerat: ett sådant" >&2
     echo "  undantag måste följa en gemensamt beslutad policy, inte den här scriptens" >&2
