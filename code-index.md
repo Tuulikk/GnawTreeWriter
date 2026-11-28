@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 316e450729aefbbdb7c1427d9637398b
+> Body-hash: d87e934518d0cc3fd20ae01434f20d48
 
 ## Träd
 
@@ -72,7 +72,7 @@ scripts/
   claim-scan-gate.sh (56 rader)
   commit-build.sh (232 rader)
   daemon-hygiene.sh (236 rader)
-  dist-rev.sh (514 rader)
+  dist-rev.sh (525 rader)
   gtw_adoption_report.py (118 rader)
   mcp-client.sh (127 rader)
   mcp-parity.py (207 rader)
@@ -524,7 +524,7 @@ _(inga toppnivå-items)_
 ### daemon-hygiene.sh (236 rader)
 _(inga toppnivå-items)_
 
-### dist-rev.sh (514 rader)
+### dist-rev.sh (525 rader)
 - `gnawdriver_bin()` :109
 - `pick_worktree_parent()` :116
 - `installed_sha()` :153
