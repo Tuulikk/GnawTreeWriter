@@ -678,7 +678,24 @@ fn find_calls_in_scope(
             // (`x.unwrap()`) is not a project function, and dropping the form forced the
             // classifier to report 22 826 such targets as `unresolved_plain_name`.
             let (callee, form): (Option<String>, &str) = match child.node_type.as_str() {
-                "identifier" => (child.get_name(), "identifier"),
+                "identifier" => {
+                    // ENUM VARIANTS ARE NOT PROJECT FUNCTIONS (measured 2026-11-28).
+                    //
+                    // `Some(x)`, `Ok(v)` and `Err(e)` are written as plain CALLS of an
+                    // identifier, so they landed in `unresolved_plain_name` — and in a
+                    // sample of that class they were the TOP three names: Some 168x,
+                    // Ok 101x, Err 14x. They can never resolve here: they are std.
+                    //
+                    // Classified by the language's own vocabulary, not by a list of
+                    // projects: a capitalised single identifier that is a known std enum
+                    // VARIANT is a constructor, not a call to this codebase.
+                    let name = child.get_name();
+                    let is_variant = name
+                        .as_deref()
+                        .map(|n| matches!(n, "Some" | "Ok" | "Err" | "None"))
+                        .unwrap_or(false);
+                    (name, if is_variant { "variant" } else { "identifier" })
+                }
                 "scoped_identifier" => (child.get_name(), "qualified"),
                 "field_expression" => {
                     // The method name is the LAST identifier child of the

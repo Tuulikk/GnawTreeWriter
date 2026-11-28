@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: d8904c8145342edfc96c0a5a9b0d8f16
+> Body-hash: 9acde2aeca433affdeea4d23d23e4cf8
 
 ## Träd
 
@@ -104,7 +104,7 @@ src/core/
   claim_scan.rs (554 rader)
   code_graph.rs (1670 rader)
   code_index.rs (722 rader)
-  code_index_coverage.rs (716 rader)
+  code_index_coverage.rs (717 rader)
   code_index_db.rs (2057 rader)
   composite.rs (205 rader)
   compress.rs (487 rader)
@@ -126,7 +126,7 @@ src/core/
   healer.rs (297 rader)
   index_entities.rs (1118 rader)
   index_levels.rs (313 rader)
-  index_relations.rs (1138 rader)
+  index_relations.rs (1155 rader)
   inspect.rs (514 rader)
   island_scan.rs (687 rader)
   label_manager.rs (95 rader)
@@ -976,7 +976,7 @@ _(inga toppnivå-items)_
 - `pub struct CheckResult` :556
 - `pub fn check_index(` :567
 
-### code_index_coverage.rs (716 rader)
+### code_index_coverage.rs (717 rader)
 - `pub struct TypeCoverage` :27
 - `pub struct SourceClass` :40
 - `pub struct TargetClass` :48
@@ -987,10 +987,10 @@ _(inga toppnivå-items)_
 - `fn source_coverage_for(conn: &Connection, scope: &str) -> Result<Vec<SourceClass>>` :156
 - `pub fn measure(conn: &Connection) -> Result<CoverageReport>` :193
 - `pub fn measure_scoped(conn: &Connection, scope: Option<&str>) -> Result<CoverageReport>` :197
-- `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :486
+- `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :487
 
 ### code_index_db.rs (2057 rader)
-- `pub const EXTRACTOR_VERSION: &str = "6"` :57
+- `pub const EXTRACTOR_VERSION: &str = "7"` :57
 - `const SCHEMA_VERSION: i32 = 4` :59
 - `const BUSY_TIMEOUT_MS: u64 = 5000` :60
 - `const SCHEMA_V1: &str = r#"` :62
@@ -1378,7 +1378,7 @@ _(inga toppnivå-items)_
 - `fn embeddings_db(root: &Path) -> std::path::PathBuf` :212
 - `fn embeddings_legacy_stores(root: &Path) -> Vec<String>` :221
 
-### index_relations.rs (1138 rader)
+### index_relations.rs (1155 rader)
 - `pub struct Relation` :14
 - `pub enum CallForm` :55
 - `pub struct SourceAnchor` :65
@@ -1402,10 +1402,10 @@ _(inga toppnivå-items)_
 - `fn extract_calls(` :599
 - `fn is_function_like(node_type: &str) -> bool` :618
 - `fn find_calls_in_scope(` :625
-- `fn extract_type_usage(` :801
-- `fn extract_type_refs(` :834
-- `fn extract_impl_relations(` :861
-- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :905
+- `fn extract_type_usage(` :818
+- `fn extract_type_refs(` :851
+- `fn extract_impl_relations(` :878
+- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :922
 
 ### inspect.rs (514 rader)
 - `pub enum InspectMode` :12

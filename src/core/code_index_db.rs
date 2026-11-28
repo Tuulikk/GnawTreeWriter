@@ -54,7 +54,7 @@ use std::time::Duration;
 /// and the new column stays empty, so a bare method name (`x.unwrap()`) would keep being
 /// counted as `unresolved_plain_name` — which is exactly the misclassification this bump
 /// makes visible.
-pub const EXTRACTOR_VERSION: &str = "6";
+pub const EXTRACTOR_VERSION: &str = "7";
 
 const SCHEMA_VERSION: i32 = 4;
 const BUSY_TIMEOUT_MS: u64 = 5000;
