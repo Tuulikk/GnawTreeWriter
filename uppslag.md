@@ -66,6 +66,36 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — reload ≠ aktuell version, och wrapper:n visar inte data-fält  ⚠️ mätt
+
+**Operatören:** en reload har genomförts. Beakta vilka förmågor som faktiskt är tillgängliga
+nu, utan att förutsätta att reload i sig bevisar aktuell version.
+
+**Mätt efter reload:**
+
+| Fråga | Svar | Bevis |
+|---|---|---|
+| Vilken binär kör daemonen? | Den installerade (`~/.cargo/bin/gnawtreewriter`) | `/proc/<pid>/exe` → inte `(deleted)`, daemon 4 min |
+| Är den aktuell mot källan? | **Nej** — `BINARY STALE: running build 9d0c2a6 is older than the current source` | doctor genom MCP-vägen; rätt svar nu (HEAD har byggrelevant ändring sedan 9d0c2a6) |
+| Har den `include_checks` i schemat? | **Ja** — argumentet nekades inte | schema-deklaration följer binären |
+| Utför den funktionen? | **Ovisst genom sessionens wrapper** | svaret var 314 byte = bara text, inga data-fält |
+| Har BINÄREN funktionen? | **Ja** | samma anrop mot binärens egen stdio → `"checks":null`, `"checks_omitted":true` |
+
+**Slutsatser:**
+1. Reload gav daemonen den installerade binären (9d0c2a6) — men HEAD har sedan dess fått
+   claim-scan/island-scan/bokningsändringar som **inte** är i daemonen. Distribution av
+   nyaste revisionen väntar på bokning (401), och policyn säger: ingen bokning, inget bygge.
+2. Sessionens Code Mode-wrapper exponerar bara `content[0].text` för doctor — data-fält
+   (`checks_omitted`, `diff`) syns inte där, **även när binären har dem**. Full upplösning
+   kräver binärens egen stdio eller en klient som skickar vidare data-fältet.
+3. Färskhetsfixen fungerar genom konsumentvägen: den rapporterar STALE med rätt build-id,
+   vilket är exakt vad den tidigare INTE gjorde.
+
+**Konsumentens praktiska regel:** verifiera en förmåga mot den yta du faktiskt använder.
+Wrapper-text ≈ binär-förmåga är en antagande-klass, inte ett svar.
+
+---
+
 ## 2026-11-28 — gemensamma begränsningar ska stå en gång, inte 244  ✅ åtgärdat (island-scan)
 
 **Operatörens formulering:** överväg hur gemensamma egenskaper och begränsningar kan
