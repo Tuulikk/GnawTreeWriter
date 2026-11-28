@@ -61,21 +61,57 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
 
 # TUNGT ARBETE GÅR GENOM DEN GEMENSAMMA CPU-BUDGETEN (operatören 2026-11-28).
 #
-# `heavy` (CPU-granskarens helper) är den gemensamma startpunkten: den lägger
-# kommandot i rätt systemd-slice så att budgeten VERKSTÄLLS, inte bara
-# dokumenteras. Vi bygger ingen egen tröskel — saknas `heavy` körs kommandot
-# oförändrat och det sägs högt, så ett saknat verktyg aldrig ser ut som en budget.
+# `heavy` är VERKSTÄLLIGHETEN: den lägger kommandot i rätt systemd-slice så att
+# budgeten faktiskt gäller. Den är medvetet fristående från GnawRelay (verifierat:
+# noll kodreferenser, bara en delad conf-fil), så de två frågorna är åtskilda:
 #
-# Nästling är säker: `heavy` inne i en agent-slice kör kommandot direkt och
-# ärver den strikta budgeten (mätt i helpern), så ett anrop härifrån kan inte
-# kringgå ett yttre tak.
+#   SAKNAD SAMORDNING (GnawRelay nere)  -> bygget får köra, men utan bokning.
+#   SAKNAD VERKSTÄLLIGHET (`heavy` borta) -> bygget får INTE köra obegränsat.
+#
+# Skillnaden är operatörens precisering: en varning räcker inte för det andra fallet,
+# för då är "ingen budget" och "budget" samma sak i praktiken. Ett tungt steg utan
+# tak kan slå ut maskinen för alla andra agenter, så det avbryts med ett besked om
+# hur man återställer verkställigheten — hellre ett ärligt stopp än tyst överlast.
+#
+# Nästling är säker: `heavy` inne i en agent-slice kör kommandot direkt och ärver den
+# strikta budgeten (mätt i helpern), så ett anrop härifrån kan inte kringgå ett yttre tak.
 run_heavy() {
     local kind="$1"; shift
-    if command -v heavy >/dev/null 2>&1; then
-        heavy "$kind" -- "$@"
+    if ! command -v heavy >/dev/null 2>&1; then
+        echo "FEL: 'heavy' saknas — verkställigheten av den gemensamma CPU-budgeten" >&2
+        echo "     finns inte, och ett tungt steg får inte köras obegränsat." >&2
+        echo "     Återställ den (CPU-granskarens helper, ~/.local/bin/heavy) eller" >&2
+        echo "     kör kommandot medvetet själv: $*" >&2
+        return 127
+    fi
+
+    # TELL THE TEST HARNESS ITS REAL PARALLELISM (measured 2026-11-28).
+    #
+    # `heavy test` puts us in agent-test.slice (400% = 4 CPUs), but libtest defaults to
+    # `nproc` THREADS — 16 here. Twelve threads then sit RUNNABLE-BUT-THROTTLED, which
+    # inflates LOAD AVERAGE while the cores are mostly idle: measured load 27 with 79%
+    # idle, and the observable was a burst of rustc plus no throughput gain. Load was
+    # reporting contention we created, not work being done.
+    #
+    # This is not a local resource policy: it repeats the slice's own number so the test
+    # harness stops over-subscribing. `CARGO_JOBS` is a different knob — it bounds
+    # COMPILATION, not test execution, which is why setting it alone did not help.
+    local slice_conf="$HOME/.config/heavy/slices.conf"
+    local test_pct=""
+    if [[ -r "$slice_conf" ]]; then
+        # shellcheck disable=SC1090
+        test_pct="$(. "$slice_conf" >/dev/null 2>&1; echo "${TEST_CPU_PCT:-}")"
+    fi
+    local threads=""
+    if [[ -n "$test_pct" ]]; then
+        threads=$(( test_pct / 100 ))
+        [[ "$threads" -lt 1 ]] && threads=1
+    fi
+
+    if [[ "$kind" == "test" && -n "$threads" && -z "${RUST_TEST_THREADS:-}" ]]; then
+        RUST_TEST_THREADS="$threads" heavy "$kind" -- "$@"
     else
-        echo "[commit-build] VARNING: 'heavy' saknas — kör utan gemensam CPU-budget." >&2
-        "$@"
+        heavy "$kind" -- "$@"
     fi
 }
 

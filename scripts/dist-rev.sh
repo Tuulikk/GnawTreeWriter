@@ -99,6 +99,9 @@ BUILD_ROOT="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
 WT=""
 TEMP_ID=""
 DEREGISTER_LEFTOVER=0
+# The GnawRelay booking, if one was granted. Declared here so cleanup can test it under
+# `set -u` on every path — including the ones that never reach the booking step.
+RELAY_GROUP=""
 gnawdriver_bin() {
     "${GNAWDRIVER_BIN:-$HOME/.cargo/builds/release/gnawdriver}" "$@"
 }
@@ -237,19 +240,28 @@ cleanup() {
     # registration in `.git/worktrees/` — an orphan entry naming a path that no longer
     # exists. So git goes first, always.
     #
-    # And if git STILL fails (a destroyed tree, a locked entry), `worktree prune` is the
-    # existing git mechanism for exactly that: it drops registrations whose directory is
-    # gone. Reaching for it rather than inventing bookkeeping.
+    # NO `git worktree prune` HERE, IN EITHER DIRECTION (owner point 2026-11-28).
+    #
+    # Prune has NO path filter — it sweeps the REPOSITORY's entire registration set and
+    # decides about entries that are not ours. Another agent's worktree, or a person's,
+    # could be mid-lifecycle. A cleanup step for one resource has no business making that
+    # decision, so this script never prunes: it touches exactly one entry, named by path.
+    #
+    # The ordering above is what makes that sufficient: deregistering BEFORE releasing
+    # means the directory still exists at this point, so `git worktree remove` — the
+    # targeted operation — is the one that applies.
+    #
+    # A leftover that survives (e.g. the directory was destroyed by a hard kill before
+    # this ran) is REPORTED with the exact command, never swept. An unresolved entry
+    # someone must look at is honest; a swept entry that belonged to someone else is not.
     if [[ -n "$wt" ]]; then
         git worktree remove --force "$wt" >/dev/null 2>&1 || true
-        git worktree prune >/dev/null 2>&1 || true
 
-        # The removal is not trusted to have worked: verify that the registration is
-        # actually gone, and say so loudly if it is not. A silent leftover is the failure
-        # this whole section exists to prevent.
         if git worktree list --porcelain 2>/dev/null | grep -qxF "worktree $wt"; then
             echo "[dist-rev] VARNING: git worktree-registreringen finns kvar: $wt" >&2
             echo "[dist-rev]          avregistrera med: git worktree remove --force $wt" >&2
+            echo "[dist-rev]          (scriptet sveper INTE andras registreringar —" >&2
+            echo "[dist-rev]           'git worktree prune' rör hela repot, inte bara denna.)" >&2
             DEREGISTER_LEFTOVER=1
         fi
     fi
@@ -260,6 +272,24 @@ cleanup() {
         gnawdriver_bin temp release --name "$TEMP_ID" >/dev/null 2>&1 || true
     elif [[ -n "$wt" ]]; then
         rmdir "$(dirname "$wt")" >/dev/null 2>&1 || true
+    fi
+
+    # RELEASE THE RESOURCE WINDOW. A booking that outlives the build keeps capacity
+    # reserved for work that is already finished, which is the failure the operator named
+    # ("booking covers the WHOLE lifecycle, including failures, interruptions and early
+    # release"). Released last, so the build's resources are gone before the window is
+    # given back. A release that fails is stated — an orphaned claim is not silent.
+    if [[ -n "$RELAY_GROUP" ]]; then
+        local relay_bin="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
+        if [[ -x "$relay_bin" ]]; then
+            if "$relay_bin" --release "$RELAY_GROUP" >/dev/null 2>&1; then
+                echo "[dist-rev] booking: released $RELAY_GROUP"
+            else
+                echo "[dist-rev] VARNING: kunde inte frigöra bokningen $RELAY_GROUP" >&2
+                echo "[dist-rev]          frigör manuellt: $relay_bin --release $RELAY_GROUP" >&2
+            fi
+        fi
+        RELAY_GROUP=""
     fi
 
     # Cleared only AFTER both steps, so a rerun releases nothing and warns about nothing.
@@ -282,41 +312,84 @@ trap 'cleanup; exit 129' HUP
 # explicit-revision hole stayed invisible.
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "[dist-rev] DRY RUN — would: git worktree add --detach $WT $SHA"
-    echo "[dist-rev]         CARGO_TARGET_DIR=$BUILD_ROOT cargo build --release --features ai,mcp"
+    RELAY_BIN_SHOWN="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
+    if [[ -x "$RELAY_BIN_SHOWN" ]]; then
+        echo "[dist-rev]         book a resource window: $RELAY_BIN_SHOWN (released in cleanup)"
+    else
+        echo "[dist-rev]         NOT book a window: no relay-reserve.sh at $RELAY_BIN_SHOWN"
+    fi
+    echo "[dist-rev]         CARGO_TARGET_DIR=$BUILD_ROOT heavy build -- cargo build --release --features ai,mcp"
     echo "[dist-rev]         verify the artifact's embedded sha == ${SHORT}, then install"
-    echo "[dist-rev]         remove the worktree"
-    echo "[dist-rev] note: a full build loads this machine; run it when resources allow."
+    echo "[dist-rev]         remove the worktree, release the booking"
+    echo "[dist-rev] note: a full build loads this machine; 'heavy' enforces the shared cap."
     echo "[dist-rev] RESULT dry-run-ok"
     exit 0
 fi
 
-# SWEEP ORPHANS FROM EARLIER HARD KILLS BEFORE ADDING OURS.
-#
-# A SIGKILL / OOM cannot be trapped, so a previous run can leave a registration whose
-# directory is gone — and Gnawdriver's reaper then destroys the directory on expiry with
-# no knowledge of git, making that registration permanent. `git worktree prune` is the
-# existing git mechanism for exactly this state, so we run it here rather than invent
-# bookkeeping: it only drops entries whose directory no longer exists, and cannot touch
-# a live worktree.
-git worktree prune >/dev/null 2>&1 || true
-
 echo "[dist-rev] worktree : $WT (isolated COMMITTED source; main tree untouched)"
 git worktree add --detach "$WT" "$SHA" >/dev/null
 
+# ASK GNAWRELAY FOR A RESOURCE WINDOW BEFORE BUILDING (owner direction 2026-11-28:
+# booking covers the WHOLE lifecycle, and coordination is not enforcement).
+#
+# The distinction matters, and `heavy` proves it: that helper has ZERO code references
+# to GnawRelay (measured — only a shared conf file), so it enforces the CPU budget with
+# GnawRelay down. Booking is therefore a separate question: "may I compete for the
+# shared capacity right now?".
+#
+# Every outcome is distinguished, and NONE of them silently means "booked":
+#   0 granted            -> we hold a claim group, released in cleanup
+#   0 no_declaration     -> no booking was made (never a quiet "ok")
+#   3/4/5/6 auth/denied/unavailable/timeout -> NOT booked
+#
+# Unbooked does NOT abort the build: `heavy` still enforces the machine-wide cap, so the
+# work is bounded either way. What an unbooked build loses is the coordination that keeps
+# two agents from both taking a full slice — so it is stated, never hidden.
+RELAY_GROUP=""
+relay_reserve() {
+    local bin="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
+    [[ -x "$bin" ]] || { echo "[dist-rev] booking: no relay-reserve.sh at $bin — no booking"; return 0; }
+    local out rc
+    out="$("$bin" --declaration "${RELAY_DECLARATION:-}" --amount "${RELAY_CPU_PCT:-600}" 2>&1)"
+    rc=$?
+    case "$rc" in
+        0)
+            if printf '%s' "$out" | grep -q 'RELAY_RESULT=granted'; then
+                RELAY_GROUP="$(printf '%s' "$out" | sed -n 's/^RELAY_CLAIM_GROUP=//p' | head -1)"
+                echo "[dist-rev] booking: GRANTED ($RELAY_GROUP) — released in cleanup"
+            else
+                echo "[dist-rev] booking: no booking made ($(printf '%s' "$out" | sed -n 's/^RELAY_RESULT=//p' | head -1))"
+            fi
+            ;;
+        3) echo "[dist-rev] booking: AUTH_ERROR — not booked (set GNAWRELAY_KEY)" ;;
+        4) echo "[dist-rev] booking: DENIED — no capacity, not booked" ;;
+        5) echo "[dist-rev] booking: UNAVAILABLE — GnawRelay is not answering, not booked" ;;
+        6) echo "[dist-rev] booking: TIMEOUT — gave up waiting, not booked" ;;
+        *) echo "[dist-rev] booking: unexpected exit $rc — not booked: $(printf '%s' "$out" | tail -1)" ;;
+    esac
+    echo "[dist-rev] booking is coordination, not enforcement: 'heavy' caps the build" \
+         "regardless, so this build stays bounded even unbooked."
+}
+relay_reserve
+
 echo "[dist-rev] building : CARGO_TARGET_DIR=$BUILD_ROOT"
-# THROUGH THE SHARED CPU BUDGET (CPU reviewer's `heavy`, 2026-11-28). No local
-# threshold is invented: absent `heavy`, the build runs unchanged and says so — a
-# missing tool must never look like a budget.
-if command -v heavy >/dev/null 2>&1; then
-    CARGO_TARGET_DIR="$BUILD_ROOT" heavy build -- cargo build --release \
-        --manifest-path "$WT/Cargo.toml" --features ai,mcp 2>&1 | tail -3
-    BUILD_RC="${PIPESTATUS[0]}"
-else
-    echo "[dist-rev] VARNING: 'heavy' saknas — bygger utan gemensam CPU-budget." >&2
-    CARGO_TARGET_DIR="$BUILD_ROOT" cargo build --release \
-        --manifest-path "$WT/Cargo.toml" --features ai,mcp 2>&1 | tail -3
-    BUILD_RC="${PIPESTATUS[0]}"
+# THROUGH THE SHARED CPU BUDGET (CPU reviewer's `heavy`). Missing `heavy` is NOT a
+# warning-and-continue: enforcement is what makes the budget real, so a heavy step
+# without it would run unlimited and could flatten the machine for every other agent.
+# That is a hard stop with a way forward, not a silent overrun.
+if ! command -v heavy >/dev/null 2>&1; then
+    echo "FEL: 'heavy' saknas — verkställigheten av CPU-budgeten finns inte, och" >&2
+    echo "     ett tungt bygge får inte köras obegränsat. Återställ CPU-granskarens" >&2
+    echo "     helper (~/.local/bin/heavy), eller kör bygget medvetet själv:" >&2
+    echo "       CARGO_TARGET_DIR=$BUILD_ROOT cargo build --release \\" >&2
+    echo "         --manifest-path $WT/Cargo.toml --features ai,mcp" >&2
+    cleanup
+    echo "[dist-rev] RESULT fail:no-enforcement" >&2
+    exit 127
 fi
+CARGO_TARGET_DIR="$BUILD_ROOT" heavy build -- cargo build --release \
+    --manifest-path "$WT/Cargo.toml" --features ai,mcp 2>&1 | tail -3
+BUILD_RC="${PIPESTATUS[0]}"
 if [[ "$BUILD_RC" -ne 0 ]]; then
     echo "FEL: bygget misslyckades (RC=$BUILD_RC)." >&2
     echo "[dist-rev] RESULT fail:build" >&2
