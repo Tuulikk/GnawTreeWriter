@@ -119,10 +119,37 @@ tagen nu, så nästa avläsning kan visa delta:
 `.gnawtreewriter_tool_usage.json` (read-only), sparar baseline och rapporterar DELTA per
 verktyg vid nästa körning. Ingen ny telemetri byggdes — filerna finns redan.
 
-**Observera mönstret:** kostnaden är proportionell mot FILSTORLEK, inte mot antal anrop.
-Torsk (376 anrop) använder 4,8 MB medan Motor2 (284 anrop) använder 23 MB — Motor2:s
-moduler är stora. Det betyder att `include_diff` är mest värd för stora-fil-projekt, och
-att nästa mätning ska läsas per projekt, inte aggregerat.
+**FALSIFIERAT 2026-11-28 — min hypotes "filstorlek" höll inte.** Operatören varnade för
+att fördelningen mellan verktyg och operationer måste beaktas innan orsak fastställs, och
+mätningen gav honom rätt.
+
+Mätt per projekt (vilka verktyg bär kostnaden):
+
+| Projekt | Dominerande verktyg | Andel | kB/anrop |
+|---|---|---|---|
+| Motor2 | read_node | 54,7 % | 161 |
+| Torsk | insert_node | 73,6 % | 225 |
+| GTW | edit_node | 85,4 % | 110 |
+
+Fördelningen skiljer sig helt mellan projekten — alltså **inte** en projekt-egenskap.
+
+Mätt max/medel per verktyg (spridningen INOM ett verktyg i ETT projekt):
+
+| Projekt | Verktyg | medel | max | max/medel |
+|---|---|---|---|---|
+| Motor2 | quick_insert | 147 kB | 3687 kB | **25,0×** |
+| Motor2 | read_node | 161 kB | 1954 kB | 12,1× |
+| GTW | read_node | 29 kB | 404 kB | 13,8× |
+| GTW | edit_node | 110 kB | 857 kB | 7,8× |
+| Torsk | edit_node | 68 kB | 405 kB | 6,0× |
+
+**Slutsatsen är alltså en tredje sak, inte filstorlek och inte verktygsval:** kostnaden
+sitter i **NODENS storlek vid det enskilda anropet**. Samma verktyg i samma projekt varierar
+6–25× mellan sina egna anrop. Det bekräftar att `include_diff` är rätt reglage (den gör just
+den stora noden valfri) — men av en annan anledning än jag först skrev.
+
+**Mätmetod bevarad:** `/tmp/opencode/analyze-cost.py` (fördelning per verktyg) och
+`/tmp/opencode/refine-cost.py` (max/medel per verktyg).
 
 **Öppen fråga till mätningen:** telemetrin mäter BYTES, som är en PROXY för tokens — det
 står explicit i koden. En verklig kontextmätning skulle kräva att man räknar tokens i det
