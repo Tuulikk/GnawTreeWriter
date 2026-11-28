@@ -4321,17 +4321,41 @@ or list_nodes for a flat index of this file.",
         match db::load_prose(&conn, file) {
             Ok(rows) => {
                 let summary = db::prose_summary(&conn, cfg!(feature = "mamba"));
-                tool_success(
-                    format!(
-                        "{} claim(s) — {} fresh, {} stale, {} invalid (state: {})",
-                        summary["total"],
-                        summary["fresh"],
-                        summary["stale"],
-                        summary["invalid"],
-                        summary["state"]
-                    ),
-                    Some(json!({ "claims": rows, "summary": summary })),
-                )
+                // THE TEXT MUST LIST THE CLAIMS, NOT ONLY COUNT THEM.
+                //
+                // Measured 2026-11-28: the whole text was
+                // "11 claim(s) — 6 fresh, 5 stale, 0 invalid (state: \"no_producer\")".
+                // The tool exists to READ claims, and every claim (anchor, status,
+                // body, producer) sat in the JSON payload only. A host that renders
+                // content[0].text alone was told how many there were and shown none
+                // — the same count-instead-of-content class as guide and history,
+                // both fixed today.
+                //
+                // Fields are the real row keys (measured, not guessed): anchor_name,
+                // status, body, producer.
+                let mut text = format!(
+                    "{} claim(s) — {} fresh, {} stale, {} invalid (state: {})",
+                    summary["total"],
+                    summary["fresh"],
+                    summary["stale"],
+                    summary["invalid"],
+                    summary["state"]
+                );
+                for r in &rows {
+                    let status = r.get("status").and_then(Value::as_str).unwrap_or("?");
+                    let anchor = r.get("anchor_name").and_then(Value::as_str).unwrap_or("?");
+                    let producer = r.get("producer").and_then(Value::as_str).unwrap_or("-");
+                    let body: String = r
+                        .get("body")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .chars()
+                        .take(140)
+                        .collect::<String>()
+                        .replace('\n', " ");
+                    text.push_str(&format!("\n- [{status}] {anchor} ({producer}): {body}"));
+                }
+                tool_success(text, Some(json!({ "claims": rows, "summary": summary })))
             }
             Err(e) => tool_error(format!("claims: {e:#}")),
         }
@@ -4360,8 +4384,18 @@ or list_nodes for a flat index of this file.",
             }
         };
         match crate::core::describe_queue::describe_queue(&conn, prefix, limit) {
-            Ok(report) => tool_success(
-                format!(
+            Ok(report) => {
+                // THE TEXT MUST LIST THE QUEUE, NOT ONLY ITS SIZE.
+                //
+                // Measured 2026-11-28: the whole text was "109 candidate(s) of
+                // 115 file(s) — 6 already carry a fresh claim (scope: src/) —
+                // showing 40 of 109". The ranking — path, rank, why, relation
+                // counts — is the VALUE of this tool, and it existed only in the
+                // JSON payload. A host that renders content[0].text alone got a
+                // number where the ordered work list should be. Same
+                // count-instead-of-content class as guide/history/claims, all
+                // fixed today.
+                let mut text = format!(
                     "{} candidate(s) of {} file(s) — {} already carry a fresh claim (scope: {}){}",
                     report.matched,
                     report.population,
@@ -4372,18 +4406,27 @@ or list_nodes for a flat index of this file.",
                     } else {
                         String::new()
                     }
-                ),
-                Some(json!({
-                    "population": report.population,
-                    "covered": report.covered,
-                    "matched": report.matched,
-                    "returned": report.returned,
-                    "truncated": report.truncated,
-                    "scope": report.scope,
-                    "note": report.note,
-                    "queue": report.queue,
-                })),
-            ),
+                );
+                for (i, row) in report.queue.iter().enumerate() {
+                    // `why` already ends with "STALE" when the claim is stale
+                    // (measured: "in:157 out:1838 entities:209 STALE"), so a
+                    // second marker here duplicated it.
+                    text.push_str(&format!("\n{}. {} — {}", i + 1, row.path, row.why));
+                }
+                tool_success(
+                    text,
+                    Some(json!({
+                        "population": report.population,
+                        "covered": report.covered,
+                        "matched": report.matched,
+                        "returned": report.returned,
+                        "truncated": report.truncated,
+                        "scope": report.scope,
+                        "note": report.note,
+                        "queue": report.queue,
+                    })),
+                )
+            }
             Err(e) => tool_error(format!("describe_queue: {e:#}")),
         }
     }
