@@ -96,6 +96,40 @@ Wrapper-text ≈ binär-förmåga är en antagande-klass, inte ett svar.
 
 ---
 
+## 2026-11-28 — informationskostnad: baseline fångad för att mäta include_diff:s effekt  🟨 MÄTNING VÄNTAR
+
+**Operatören:** följ upp hur mycket information som faktiskt når modellens kontext, och
+vilken effekt reglaget får när Motor2 börjar använda det.
+
+**Varför ingen effekt kan rapporteras än:** Motor2:s telemetrifil är oförändrad sedan 13:57
+(284 anrop, 23 MB, edit/insert max ~1050 kB/svar) — de har inte anropat GTW sedan reglaget
+committades (d02ec82). Att påstå en effekt nu vore att mäta ingenting.
+
+**Vad som gjordes i stället:** en baseline över FYRA projekts faktiska kontextkostnad,
+tagen nu, så nästa avläsning kan visa delta:
+
+| Projekt | Anrop | Totalt | edit max | insert max |
+|---|---|---|---|---|
+| Motor2 | 284 | 23,0 MB | 1050 kB | 1049 kB |
+| Torsk | 376 | 4,8 MB | 404 kB | 462 kB |
+| GTW | 498 | 20,3 MB | 856 kB | 4 kB |
+| Jobseeker | 2 | 0,1 MB | — | — |
+
+**Skript:** `/tmp/opencode/telemetry-followup.sh` läser projektenas egna
+`.gnawtreewriter_tool_usage.json` (read-only), sparar baseline och rapporterar DELTA per
+verktyg vid nästa körning. Ingen ny telemetri byggdes — filerna finns redan.
+
+**Observera mönstret:** kostnaden är proportionell mot FILSTORLEK, inte mot antal anrop.
+Torsk (376 anrop) använder 4,8 MB medan Motor2 (284 anrop) använder 23 MB — Motor2:s
+moduler är stora. Det betyder att `include_diff` är mest värd för stora-fil-projekt, och
+att nästa mätning ska läsas per projekt, inte aggregerat.
+
+**Öppen fråga till mätningen:** telemetrin mäter BYTES, som är en PROXY för tokens — det
+står explicit i koden. En verklig kontextmätning skulle kräva att man räknar tokens i det
+som når modellen; jag har inte byggt det och påstår inte att bytes = kontext.
+
+---
+
 ## 2026-11-28 — strukturell placering: förmågan finns, intentions-uttrycket är luckan  🟨 ÖPPEN (ägarens beslut)
 
 **Fråga:** kan befintlig förmåga uttrycka avsikten "placera efter funktion X" i stället för
