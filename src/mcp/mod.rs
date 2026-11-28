@@ -1208,7 +1208,11 @@ pub mod mcp_server {
                     "read_node" => {
                         let fp = validate_arg("file_path")?;
                         let np = validate_arg("node_path")?;
-                        Ok(handle_read_node(fp, np))
+                        let max_lines = arguments
+                            .get("max_lines")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize);
+                        Ok(handle_read_node(fp, np, max_lines))
                     }
                     "edit_node" => {
                         let fp = validate_arg("file_path")?;
@@ -1965,7 +1969,8 @@ pub mod mcp_server {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string", "description": "Path to the file" },
-                        "node_path": { "type": "string", "description": "Dot-path of the node (from analyze/list_nodes/search_nodes)" }
+                        "node_path": { "type": "string", "description": "Dot-path of the node (from analyze/list_nodes/search_nodes)" },
+                        "max_lines": { "type": "integer", "description": "Return only the first N lines of the node body (body_truncated:true, body_lines_total stated). Use when reading a very large function only to inspect its start - read_node is the largest single byte cost in measured projects (up to 1954 kB in one answer). Full resolution is never lost: re-read without max_lines for the whole body" }
                     },
                     "required": ["file_path", "node_path"]
                 }
@@ -6701,7 +6706,7 @@ or list_nodes for a flat index of this file.",
         }
     }
 
-    fn handle_read_node(file_path: &str, node_path: &str) -> Value {
+    fn handle_read_node(file_path: &str, node_path: &str, max_lines: Option<usize>) -> Value {
         match GnawTreeWriter::new_lenient(file_path) {
             Ok((w, warning)) => {
                 // WHICH node answered? (Work sample 2026-11-27: reading a GUESSED
@@ -6797,9 +6802,43 @@ or list_nodes for a flat index of this file.",
                                 attached_attributes.join(" ")
                             )
                         };
+                        // SCOPE SELECTOR (measured 2026-11-28): read_node is the largest
+                        // single cost in two of three measured projects (Motor2 54.7 % of
+                        // its bytes, 161 kB/call average, max 1954 kB). The bytes are the
+                        // NODE BODY, and reading a 4000-line function to check one line is
+                        // the common waste. `max_lines` returns the first N lines with the
+                        // total stated — the caller chooses how much to receive, exactly as
+                        // include_diff lets an editor decline the diff.
+                        //
+                        // Full resolution is never lost: the total line count is stated, and
+                        // re-reading without max_lines returns the whole body.
+                        let (body, body_note, truncated) = match max_lines {
+                            Some(limit) if c.lines().count() > limit => {
+                                let head: String = c
+                                    .lines()
+                                    .take(limit)
+                                    .collect::<Vec<_>>()
+                                    .join("\n");
+                                (
+                                    head,
+                                    format!(
+                                        "\n\n⚠ BODY TRUNCATED: {} of {} lines shown \
+                                         (max_lines: {}). Re-read without max_lines for \
+                                         the whole node.",
+                                        limit,
+                                        c.lines().count(),
+                                        limit
+                                    ),
+                                    true,
+                                )
+                            }
+                            _ => (c.clone(), String::new(), false),
+                        };
                         let mut data = json!({
                             "node": identity,
-                            "body": c,
+                            "body": body,
+                            "body_lines_total": c.lines().count(),
+                            "body_truncated": truncated,
                             "attached_attributes": attached_attributes,
                         });
                         if let Some(wn) = &warning {
@@ -6808,7 +6847,10 @@ or list_nodes for a flat index of this file.",
                                 json!({"line": wn.line, "column": wn.column, "message": wn.message}),
                             );
                         }
-                        tool_success(format!("{header}{c}{attribute_note}"), Some(data))
+                        tool_success(
+                            format!("{header}{body}{body_note}{attribute_note}"),
+                            Some(data),
+                        )
                     }
                 }
             }
@@ -8313,7 +8355,7 @@ or list_nodes for a flat index of this file.",
         #[test]
         fn a_guessed_path_announces_what_it_really_is() {
             let (_d, file) = fixture();
-            let out = handle_read_node(&file, "0");
+            let out = handle_read_node(&file, "0", None);
             let text = out["content"][0]["text"].as_str().unwrap_or("");
             assert!(
                 text.starts_with("read_node "),
@@ -8347,7 +8389,7 @@ or list_nodes for a flat index of this file.",
             }
             let path = find(w.analyze(), "average").expect("average must exist");
 
-            let out = handle_read_node(&file, &path);
+            let out = handle_read_node(&file, &path, None);
             assert_eq!(out["node"]["type"], json!("function_item"));
             assert_eq!(out["node"]["name"], json!("average"));
             let text = out["content"][0]["text"].as_str().unwrap_or("");
