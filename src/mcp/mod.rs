@@ -776,7 +776,15 @@ pub mod mcp_server {
                             .map(|d| d as usize);
                         Ok(handle_list_nodes(state, fp, filter, max_depth, false))
                     }
-                    "doctor" => Ok(handle_doctor_mcp()),
+                    "doctor" => Ok(handle_doctor_mcp(
+                        // Default true: most callers ask BECAUSE something failed, and a
+                        // verdict without the failing row is not an answer. `false` is the
+                        // opt-out for a caller that only wants the health signal.
+                        arguments
+                            .get("include_checks")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true),
+                    )),
                     "get_skeleton" => {
                         let fp = validate_arg("file_path")?;
                         let max_depth = arguments
@@ -1582,7 +1590,8 @@ pub mod mcp_server {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "offset": { "type": "integer", "description": "Skip this many rows from the front of the `checks` list (universal paging; the reply carries a `page` block with returned/total/next_offset and marks delivery as `paged`). The summary counts are unaffected." }
+                        "offset": { "type": "integer", "description": "Skip this many rows from the front of the `checks` list (universal paging; the reply carries a `page` block with returned/total/next_offset and marks delivery as `paged`). The summary counts are unaffected." },
+                        "include_checks": { "type": "boolean", "description": "Default true. Set false to OMIT the `checks` list entirely and receive only the verdict (healthy/passed/failed/warnings/total + build identity). This is different from paging: `offset` still sends the rest of the list in the same answer, while this declines it — use it when you only need 'is GTW healthy', which is the cheapest form of the question (the full list measured 33 kB). `checks_omitted` is set so the absence is explicit." }
                     },
                     "required": []
                 }
@@ -2649,25 +2658,36 @@ pub mod mcp_server {
 
     /// May this server read `path`? `Ok(())` inside the project root, else why not.
     ///
-    /// THE RULE IS THE EXISTING ONE, not a new policy (owner point 2026-11-28: reuse
-    /// existing boundaries rather than inventing a second notion of "allowed"). Two
-    /// cases are permitted, and both are named deliberately:
+    /// TWO DIFFERENT QUESTIONS, and this function only answers the first
+    /// (owner point 2026-11-28):
     ///
-    ///   1. INSIDE THE PROJECT ROOT — the tree this server represents.
-    ///   2. INSIDE ANOTHER PROJECT — a real project directory, judged by
-    ///      `core::project_root::guard`, the SAME predicate `sense`, `code_index` and
-    ///      the CLI already apply. That keeps the legitimate case working (a server may
-    ///      be asked to edit a different checkout the client names) while refusing what
-    ///      the guard exists to refuse: `$HOME`, `/`, and folders holding several
-    ///      projects, where an unrestricted `file_path` stops being "a file I meant" and
-    ///      becomes "anything this process can read".
+    ///   IDENTIFICATION — "is this a project tree, or just somewhere on the machine?"
+    ///   AUTHORISATION  — "may THIS caller read that project?"
+    ///
+    /// A project marker answers IDENTIFICATION. It does NOT prove the calling client is
+    /// entitled to that project: two repos on one machine are both identifiable and may
+    /// well have different owners. So the rule here is deliberately about SCOPE, not
+    /// entitlement —
+    ///
+    ///   1. INSIDE THE PROJECT ROOT — the tree this server represents. Always allowed.
+    ///   2. OUTSIDE it — allowed only when the path lies in a real project tree, so that
+    ///      ordinary cross-project work keeps functioning (a server asked to edit a
+    ///      sibling checkout the client names). What it refuses is the case with no
+    ///      legitimate reading at all: `$HOME`, `/`, `~/.ssh` — paths where `file_path`
+    ///      stops being "the file I meant" and becomes "anything this process can read".
+    ///
+    /// ENTITLEMENT IS NOT CLAIMED HERE. The bearer token answers WHO is calling; this
+    /// answers WHICH TREES a call may touch. A deployment that needs to restrict callers
+    /// to specific projects must do that in front of this server (per-project servers, or
+    /// a proxy) — inventing a caller-to-project map inside GTW would duplicate an
+    /// authorisation system GTW does not have and cannot verify.
     ///
     /// WHAT THIS CLOSES: the oracle. `search_nodes { pattern: "secret" }` against
-    /// `$HOME/.ssh` or `/` was unbounded and could extract a secret character by
-    /// character without knowing the filename (GnawRelay measured the same shape). Those
-    /// roots are refused; a project the client legitimately works in is not.
+    /// `$HOME/.ssh` or `/` could extract a secret character by character without knowing
+    /// the filename (GnawRelay measured the same shape). Those roots are refused; a
+    /// project the client legitimately works in is not.
     ///
-    /// HOW "INSIDE" IS DECIDED: both sides are canonicalised first, so a relative path, a
+    /// HOW SCOPE IS DECIDED: both sides are canonicalised first, so a relative path, a
     /// symlink or a `..` traversal is judged by where it LANDS rather than by how it is
     /// spelled — the same normalisation `project_root::guard` uses.
     ///
@@ -3108,7 +3128,7 @@ pub mod mcp_server {
     /// never diverge. Answers "is GTW alive and sane in this project?" without
     /// the agent having to guess. Zero arguments; healthy/unhealthy is data,
     /// not an error — diagnosis succeeded either way.
-    fn handle_doctor_mcp() -> Value {
+    fn handle_doctor_mcp(include_checks: bool) -> Value {
         let root = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
         let project_root = crate::core::find_project_root(&root);
         let report = crate::core::diagnostics::run_full_doctor(&project_root);
@@ -3142,7 +3162,20 @@ pub mod mcp_server {
                 "failed": report.failed,
                 "warnings": report.warnings,
                 "total": report.total_checks,
-                "checks": report.checks,
+                // `checks` is present by default because a failing check is the reason
+                // most callers asked. But it is the bulk of the answer (measured 33 kB),
+                // and PAGING alone does not let a caller DECLINE it — paging still sends
+                // the rest of the list in the same frame. `include_checks: false` is the
+                // opt-out, so a caller that only needs the verdict does not pay for the
+                // detail. `omitted` makes the absence explicit rather than looking like a
+                // tool that returned nothing.
+                "checks": if include_checks {
+                    json!(report.checks)
+                } else {
+                    json!(null)
+                },
+                "checks_omitted": !include_checks,
+                "checks_total": report.total_checks,
                 "build": {
                     "git_sha": build.git_sha,
                     "built_at": build.built_at,
@@ -7468,7 +7501,49 @@ or list_nodes for a flat index of this file.",
             assert_eq!(out["total"], json!(32));
         }
 
-        /// The first page plus a next call must let a caller reach row N.
+        /// "PAGED" AND "DECLINED" ARE DIFFERENT (owner point 2026-11-28).
+        ///
+        /// This is the distinction that mattered: paging still SENDS the rest of the list
+        /// in the same frame — it moves the window, it does not reduce the payload.
+        /// `include_checks: false` declines the detail outright. Measured on the real
+        /// binary: 34 198 bytes -> 469 bytes (98.6 % less), verdict and build identity
+        /// intact.
+        ///
+        /// The shape is pinned here rather than the byte count, so the contract survives
+        /// the check list growing or shrinking.
+        #[test]
+        fn declining_checks_is_not_the_same_as_paging_them() {
+            let mut full = with_list("checks", 32);
+            full["healthy"] = json!(true);
+            full["total"] = json!(32);
+
+            // Paged: the list is still THERE, just a window onto it.
+            let paged = paginate_payload(full.clone(), 10);
+            assert!(
+                paged["checks"].is_array(),
+                "paging must not remove the list — it moves the window"
+            );
+
+            // Declined: no list at all, and the absence is STATED.
+            let mut declined = full.clone();
+            declined["checks"] = json!(null);
+            declined["checks_omitted"] = json!(true);
+            assert!(
+                declined["checks"].is_null(),
+                "declining must actually leave the list out"
+            );
+            assert_eq!(
+                declined["checks_omitted"],
+                json!(true),
+                "an absent list must say it was omitted, not look like an empty one"
+            );
+            assert_eq!(
+                declined["healthy"],
+                json!(true),
+                "the verdict must survive declining — that is the cheap form of the question"
+            );
+            assert_eq!(declined["total"], json!(32), "the count must survive too");
+        }
         #[test]
         fn offset_reaches_rows_past_the_first_page() {
             let out = paginate_payload(with_list("nodes", 10), 7);

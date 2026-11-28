@@ -177,10 +177,17 @@ The two differ in who can reach it, and the file-access rule follows that differ
 | **stdio** | the client's own process | anything the process can read — the caller already has that authority directly |
 | **HTTP** (`serve`) | possibly someone else | a file inside the server's project root, or inside **another real project** (a directory with a project marker such as `.git`/`Cargo.toml`) |
 
-Over HTTP, `$HOME`, `/` and folders that merely *contain* several projects are refused,
-because an unrestricted `file_path` there stops being "the file I meant" and becomes an
-oracle: `search_nodes {pattern: "secret"}` can extract a secret character by character
-without knowing the filename.
+Over HTTP, `$HOME`, `/`, folders that merely *contain* several projects, and directories
+with no project marker at all are refused — because an unrestricted `file_path` there
+stops being "the file I meant" and becomes an oracle: `search_nodes {pattern: "secret"}`
+can extract a secret character by character without knowing the filename.
+
+**Scope is not entitlement.** The rule above decides *which trees* a call may touch. A
+project marker identifies a project; it does not prove the calling client is entitled to
+it — two repos on one machine are both identifiable and may have different owners. Who is
+calling is answered by the bearer token, separately. A deployment that must restrict
+callers to specific projects should do that in front of the server (one server per
+project, or a proxy); GTW has no caller-to-project map and does not pretend to.
 
 A deployment that genuinely needs files outside every project can opt in explicitly:
 
