@@ -128,6 +128,53 @@ avsiktligt att den kräver ett medvetet val.
 
 ---
 
+## 2026-11-28 — den falska gröna flaggan BEVISAD LIVE: doctor ljög för mitt eget skript  ✅ åtgärdat
+
+**Påstående:** den installerade binärens färskhetskontroll kan svara "matches source" när
+källan bevisligen har ändrats.
+
+**Bevis (mätt, live, inte konstruerat):** den installerade binären (build `5445fc6`, byggd
+av `dist-rev.sh` i en sedan raderad worktree) svarade:
+
+```
+✅ [binary] freshness — binary matches source (0.26.1, build 5445fc6)
+```
+
+medan `git diff --name-only 5445fc6..HEAD -- src Cargo.toml Cargo.lock build.rs` gav
+**fyra filer**: `build.rs`, `src/core/mod.rs`, `src/mcp/mod.rs`, `src/version.rs`.
+
+Orsaken är `MANIFEST_DIR` inbäddad som `/tmp/gtw-dist-VvZUXw/src` — en katalog som inte
+finns. `src_newer_than` hittar inga filer och kan inte skilja "trädet är borta" från
+"källan är oförändrad".
+
+**Vad det gjorde med mitt eget verktyg — det viktiga fyndet:** `dist-rev.sh` frågar
+`doctor` och short-circuit:ade på det lögnaktiga svaret:
+
+```
+[dist-rev] 'doctor' reports the installed binary is CURRENT ...
+[dist-rev] RESULT ok (9a33110, no build-relevant change)
+```
+
+Alltså: **mekanismen jag byggde för att undvika onödiga ombyggnader övertog den falska
+gröna flaggan och blev en väg att aldrig distribuera.** Det syntes bara för att jag råkade
+köra den på en commit som verkligen behövde byggas.
+
+**Åtgärd (två oberoende vägar till samma svar):** `dist-rev.sh` korsar nu `doctor`s dom
+mot git själv (`git diff --quiet <build>..HEAD -- src Cargo.toml Cargo.lock build.rs`).
+Säger endera "stale" byggs det. Asymmetrin är avsiktlig: en felaktig "stale" kostar en
+ombyggnad, en felaktig "current" skeppar en gammal binär **tyst**. Vid oenighet namnges
+motsägelsen i utskriften i stället för att en av källorna tyst får rätt.
+
+**Kvar:** binären på disk bär fortfarande den gamla logiken — det är samma fix som
+`build.rs`/`version.rs` redan har i källan men som kräver den här ombyggnaden för att nå
+konsumenten. **Verifiering genom konsumentvägen är därför det som stänger posten**, inte
+testerna.
+
+**Om det är fel:** om `git diff --quiet` tolkas fel (t.ex. rangen finns inte) faller
+funktionen tillbaka på "stale" och bygger — dyrare, aldrig farligare.
+
+---
+
 ## 2026-11-28 — färskhetsbedömningen: min egen fix skapade en NY motsägelse  ⚠️ två fixar krävdes
 
 **Påstående:** att byta `unwrap_or(false)` mot `unwrap_or(true)` räddar den falska

@@ -154,6 +154,27 @@ binary_is_stale() {
         | grep -i 'freshness' | grep -qiE 'STALE|does not match'
 }
 
+# DOES THE INSTALLED BUILD PREDATE BUILD-RELEVANT SOURCE? Ask GIT, directly.
+#
+# `doctor` is the natural source and normally right — but it is only as truthful as the
+# binary, and a binary built by an earlier version of THIS script carries a
+# `MANIFEST_DIR` pointing at a deleted temporary worktree. Measured 2026-11-28, live:
+# the installed binary answered "binary matches source (build 5445fc6)" while
+# build.rs, src/core/mod.rs, src/mcp/mod.rs and src/version.rs had all changed since.
+# The short-circuit below trusted that and reported "no build-relevant change" — a
+# false green inside the very script that documents the false green.
+#
+# So the verdict is cross-checked against git: same question, independent path.
+# If EITHER says stale, we build. A wrong "stale" costs a rebuild; a wrong "current"
+# ships an old binary and is silent, so the asymmetry is deliberate.
+build_relevant_moved_since() {
+    local built="$1"
+    [[ -z "$built" ]] && return 0   # unknown build identity: cannot prove currency
+    ! git diff --quiet "$built"..HEAD -- src Cargo.toml Cargo.lock build.rs 2>/dev/null \
+        && return 0
+    return 1
+}
+
 if [[ "$MODE" != "--allow-rebuild" ]]; then
     INSTALLED_GIT="$(installed_sha || true)"
 
@@ -166,10 +187,10 @@ if [[ "$MODE" != "--allow-rebuild" ]]; then
     if [[ $REV_EXPLICIT -eq 1 && "${REV_SHA_IS_HEAD:-0}" -eq 0 ]]; then
         echo "[dist-rev] explicit revision $SHORT requested — building it regardless of" \
              "what 'doctor' says about HEAD."
-    elif ! binary_is_stale; then
-        echo "[dist-rev] 'doctor' reports the installed binary is CURRENT for the"
-        echo "[dist-rev] build-relevant source (installed build ${INSTALLED_GIT:-unknown}," \
-             "this revision is $SHORT)."
+    elif ! binary_is_stale && ! build_relevant_moved_since "$INSTALLED_GIT"; then
+        echo "[dist-rev] the installed binary is CURRENT for the build-relevant source"
+        echo "[dist-rev] — confirmed twice: by 'doctor' AND by git diff against" \
+             "${INSTALLED_GIT:-unknown}."
         echo "[dist-rev] Nothing to build. The revision is unchanged in provenance:"
         echo "[dist-rev]   installed build: ${INSTALLED_GIT:-unknown}"
         echo "[dist-rev]   HEAD now       : $SHORT"
@@ -178,7 +199,15 @@ if [[ "$MODE" != "--allow-rebuild" ]]; then
         echo "[dist-rev] RESULT ok ($SHORT, no build-relevant change)"
         exit 0
     else
-        echo "[dist-rev] 'doctor' says STALE: build-relevant source moved since build" \
+        if ! binary_is_stale && build_relevant_moved_since "$INSTALLED_GIT"; then
+            echo "[dist-rev] WARNING: 'doctor' says the binary matches source, but git" \
+                 "disagrees — build-relevant files changed since" \
+                 "${INSTALLED_GIT:-unknown}."
+            echo "[dist-rev] Trusting git: a binary whose freshness check cannot read its" \
+                 "own build tree answers 'current' no matter what changed (measured" \
+                 "2026-11-28 with a binary built in a deleted worktree)."
+        fi
+        echo "[dist-rev] STALE: build-relevant source moved since build" \
              "${INSTALLED_GIT:-unknown} — building $SHORT."
     fi
 fi

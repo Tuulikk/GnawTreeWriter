@@ -165,7 +165,32 @@ Stop starting with empty files. Use the `scaffold` command to create new files w
 # Create a new Rust module with a struct and start function
 gnawtreewriter scaffold src/network.rs --schema "rust:mod(name:server, struct:Config, fn:start)"
 ```
-This ensures your files are syntaktically correct from the very first byte.
+This ensures your files are syntactically correct from the very first byte.
+
+### 🔒 File access over HTTP (`mcp serve`)
+
+The MCP server can run over stdio (the normal case) or HTTP (`mcp serve --addr ...`).
+The two differ in who can reach it, and the file-access rule follows that difference:
+
+| Surface | Who can call it | What `file_path` may name |
+|---|---|---|
+| **stdio** | the client's own process | anything the process can read — the caller already has that authority directly |
+| **HTTP** (`serve`) | possibly someone else | a file inside the server's project root, or inside **another real project** (a directory with a project marker such as `.git`/`Cargo.toml`) |
+
+Over HTTP, `$HOME`, `/` and folders that merely *contain* several projects are refused,
+because an unrestricted `file_path` there stops being "the file I meant" and becomes an
+oracle: `search_nodes {pattern: "secret"}` can extract a secret character by character
+without knowing the filename.
+
+A deployment that genuinely needs files outside every project can opt in explicitly:
+
+```bash
+GTW_ALLOW_OUTSIDE_ROOT=1 gnawtreewriter mcp serve --addr 127.0.0.1:8080 --token "$TOKEN"
+```
+
+This is a **server-side environment variable, not a per-call flag** — a remote caller
+must not be able to grant itself access. The bearer token (`--token` / `MCP_TOKEN`) is
+separate and answers a different question: *who* is calling, not *what* they may read.
 
 ### 🛡️ TCARV Methodology Integration
 GnawTreeWriter officially supports and enforces the **TCARV 1.0 (Text-Centric Architecture & Recursive Verification)** methodology.
