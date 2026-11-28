@@ -352,6 +352,7 @@ pub fn measure_scoped(conn: &Connection, scope: Option<&str>) -> Result<Coverage
             "SELECT CASE
                 WHEN to_id IS NOT NULL THEN 'resolved'
                 WHEN to_name LIKE '%!' THEN 'unresolved_macro'
+                WHEN call_form = 'method' THEN 'unresolved_method'
                 WHEN to_name LIKE '%::%' THEN 'unresolved_qualified_path'
                 ELSE 'unresolved_plain_name'
              END AS class,

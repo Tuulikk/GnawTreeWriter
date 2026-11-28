@@ -37,6 +37,17 @@ pub struct Relation {
     pub line: usize,
     /// Source file
     pub file: String,
+    /// HOW the target was written at the call site: `identifier`, `qualified`, `method`,
+    /// `macro`, or empty for non-call relations. Additive (defaults to empty) so existing
+    /// constructors keep working.
+    ///
+    /// WHY IT IS STORED (measured 2026-11-28): a bare method name (`x.unwrap()`,
+    /// `v.iter()`) is not a project function, but once the form was dropped the classifier
+    /// could only see a plain name and counted 22 826 of them as `unresolved_plain_name`.
+    /// In a 500-edge sample, 46 % were std/library method names that can never resolve
+    /// against this repository's definitions. Storing the form turns that from an
+    /// unexplained gap into a named class.
+    pub call_form: String,
 }
 
 /// Syntax observed at a call site, independent of relation resolution.
@@ -282,6 +293,7 @@ mod resolution_guard_tests {
             relation_type: "calls".to_string(),
             line: 2,
             file: file.to_string(),
+            call_form: String::new(),
         }
     }
 
@@ -383,6 +395,7 @@ fn extract_imports(
                     relation_type: "imports".to_string(),
                     line: child.start_line,
                     file: file_path.to_string(),
+                    call_form: String::new(),
                 });
             }
             if let Some(raw) = fallback {
@@ -393,6 +406,7 @@ fn extract_imports(
                     relation_type: "imports".to_string(),
                     line: child.start_line,
                     file: file_path.to_string(),
+                    call_form: String::new(),
                 });
             }
             continue;
@@ -427,6 +441,7 @@ fn extract_imports(
                     relation_type: "imports".to_string(),
                     line: grandchild.start_line,
                     file: file_path.to_string(),
+                    call_form: String::new(),
                 });
             }
         }
@@ -659,8 +674,12 @@ fn find_calls_in_scope(
 
     if tree.node_type == "call_expression" {
         for child in &tree.children {
-            let callee: Option<String> = match child.node_type.as_str() {
-                "identifier" | "scoped_identifier" => child.get_name(),
+            // The FORM is known here and must survive into the table: a bare method name
+            // (`x.unwrap()`) is not a project function, and dropping the form forced the
+            // classifier to report 22 826 such targets as `unresolved_plain_name`.
+            let (callee, form): (Option<String>, &str) = match child.node_type.as_str() {
+                "identifier" => (child.get_name(), "identifier"),
+                "scoped_identifier" => (child.get_name(), "qualified"),
                 "field_expression" => {
                     // The method name is the LAST identifier child of the
                     // field expression (receiver first, method last).
@@ -670,9 +689,9 @@ fn find_calls_in_scope(
                             method = f.get_name().or(method);
                         }
                     }
-                    method
+                    (method, "method")
                 }
-                _ => None,
+                _ => (None, ""),
             };
             if let Some(callee) = callee {
                 let callee = callee.trim().to_string();
@@ -692,6 +711,7 @@ fn find_calls_in_scope(
                         relation_type: "calls".to_string(),
                         line: tree.start_line,
                         file: file_path.to_string(),
+                        call_form: form.to_string(),
                     });
                     if capture_observations {
                         let form = match child.node_type.as_str() {
@@ -742,6 +762,7 @@ fn find_calls_in_scope(
                     relation_type: "calls".to_string(),
                     line: tree.start_line,
                     file: file_path.to_string(),
+                    call_form: "macro".to_string(),
                 });
                 if capture_observations {
                     if let Some(bang) = tree.content.find('!') {
@@ -828,6 +849,7 @@ fn extract_type_refs(
                 relation_type: "uses".to_string(),
                 line: node.start_line,
                 file: file_path.to_string(),
+                call_form: String::new(),
             });
         }
     }
@@ -870,6 +892,7 @@ fn extract_impl_relations(
                 relation_type: "implements".to_string(),
                 line: tree.start_line,
                 file: file_path.to_string(),
+                call_form: String::new(),
             });
         }
     }

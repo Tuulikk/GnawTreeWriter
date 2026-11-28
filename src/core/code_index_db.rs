@@ -49,7 +49,12 @@ use std::time::Duration;
 /// the incremental refresh would reuse every unchanged file and the fix would be
 /// indistinguishable from no fix — measured that day: a refresh after the code change
 /// re-parsed only 3 of 217 files.
-pub const EXTRACTOR_VERSION: &str = "5";
+/// Bumped 5 → 6 (2026-11-28): relations now store `call_form` (identifier / qualified /
+/// method / macro). Without the bump the incremental refresh reuses every unchanged file
+/// and the new column stays empty, so a bare method name (`x.unwrap()`) would keep being
+/// counted as `unresolved_plain_name` — which is exactly the misclassification this bump
+/// makes visible.
+pub const EXTRACTOR_VERSION: &str = "6";
 
 const SCHEMA_VERSION: i32 = 4;
 const BUSY_TIMEOUT_MS: u64 = 5000;
@@ -108,6 +113,12 @@ CREATE TABLE IF NOT EXISTS relations (
     relation_type TEXT NOT NULL,
     line INTEGER NOT NULL,
     file TEXT NOT NULL,
+    -- HOW the callee was written: identifier | qualified | method | macro | '' (non-call).
+    -- Added 2026-11-28 because a bare METHOD name (`x.unwrap()`) is not a project
+    -- function, and classifying it as `unresolved_plain_name` inflated that class with
+    -- targets that can never resolve. The extractor already knew the form; it was thrown
+    -- away before reaching the table.
+    call_form TEXT NOT NULL DEFAULT '',
     FOREIGN KEY(to_id) REFERENCES entities(id)
 );
 CREATE INDEX IF NOT EXISTS idx_relations_file ON relations(file);
@@ -370,6 +381,21 @@ fn repair_prose_columns(conn: &Connection) -> Result<()> {
     if !cols.iter().any(|c| c == "invalid_reason") {
         conn.execute(
             "ALTER TABLE prose_annotations ADD COLUMN invalid_reason TEXT",
+            [],
+        )?;
+    }
+
+    // relations.call_form (2026-11-28): additive column for the call form. `CREATE TABLE
+    // IF NOT EXISTS` does not touch an existing table, so an existing store needs this or
+    // the insert fails with "no column named call_form" — measured on this repo's store.
+    let rel_cols: Vec<String> = {
+        let mut stmt = conn.prepare("PRAGMA table_info(relations)")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(1))?;
+        rows.flatten().collect()
+    };
+    if !rel_cols.is_empty() && !rel_cols.iter().any(|c| c == "call_form") {
+        conn.execute(
+            "ALTER TABLE relations ADD COLUMN call_form TEXT NOT NULL DEFAULT ''",
             [],
         )?;
     }
@@ -1301,8 +1327,8 @@ fn store_entities_relations(
             }
         }
         let mut rels = tx.prepare(
-            "INSERT INTO relations (from_id, to_name, to_id, relation_type, line, file)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO relations (from_id, to_name, to_id, relation_type, line, file, call_form)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         for x in relations {
             rels.execute(params![
@@ -1311,7 +1337,8 @@ fn store_entities_relations(
                 x.to_id,
                 x.relation_type,
                 x.line as i64,
-                rel
+                rel,
+                x.call_form
             ])?;
         }
     }

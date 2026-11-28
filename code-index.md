@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 43f1c7b5b18acf56fb150aaa25a24eaa
+> Body-hash: d8904c8145342edfc96c0a5a9b0d8f16
 
 ## Träd
 
@@ -104,8 +104,8 @@ src/core/
   claim_scan.rs (554 rader)
   code_graph.rs (1670 rader)
   code_index.rs (722 rader)
-  code_index_coverage.rs (715 rader)
-  code_index_db.rs (2030 rader)
+  code_index_coverage.rs (716 rader)
+  code_index_db.rs (2057 rader)
   composite.rs (205 rader)
   compress.rs (487 rader)
   create_file.rs (99 rader)
@@ -126,7 +126,7 @@ src/core/
   healer.rs (297 rader)
   index_entities.rs (1118 rader)
   index_levels.rs (313 rader)
-  index_relations.rs (1115 rader)
+  index_relations.rs (1138 rader)
   inspect.rs (514 rader)
   island_scan.rs (687 rader)
   label_manager.rs (95 rader)
@@ -976,7 +976,7 @@ _(inga toppnivå-items)_
 - `pub struct CheckResult` :556
 - `pub fn check_index(` :567
 
-### code_index_coverage.rs (715 rader)
+### code_index_coverage.rs (716 rader)
 - `pub struct TypeCoverage` :27
 - `pub struct SourceClass` :40
 - `pub struct TargetClass` :48
@@ -987,63 +987,63 @@ _(inga toppnivå-items)_
 - `fn source_coverage_for(conn: &Connection, scope: &str) -> Result<Vec<SourceClass>>` :156
 - `pub fn measure(conn: &Connection) -> Result<CoverageReport>` :193
 - `pub fn measure_scoped(conn: &Connection, scope: Option<&str>) -> Result<CoverageReport>` :197
-- `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :485
+- `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :486
 
-### code_index_db.rs (2030 rader)
-- `pub const EXTRACTOR_VERSION: &str = "5"` :52
-- `const SCHEMA_VERSION: i32 = 4` :54
-- `const BUSY_TIMEOUT_MS: u64 = 5000` :55
-- `const SCHEMA_V1: &str = r#"` :57
-- `const SCHEMA_V2: &str = r#"` :94
-- `const SCHEMA_V3: &str = r#"` :126
-- `pub(crate) const IDENTITY_SCHEME_VERSION: &str = "1"` :135
-- `const SCHEMA_V4: &str = r#"` :142
-- `pub struct RefreshStats` :208
-- `pub struct RelationDelta` :234
-- `pub struct DbRun` :250
-- `pub fn db_path(root: &Path) -> PathBuf` :260
-- `pub fn resolve_index_root(root: &Path) -> PathBuf` :267
-- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :287
-- `fn open_and_migrate(path: &Path) -> Result<Connection>` :293
-- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :305
-- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :342
-- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :381
-- `pub fn open_existing(root: &Path) -> Result<Connection>` :402
-- `pub struct StoreStatus` :425
-- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :432
-- `fn store_is_newer(store: &str, mine: &str) -> bool` :455
-- `fn generation_key(opts: &CodeIndexOptions) -> String` :462
-- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :473
-- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :482
-- `fn upsert_file(` :493
-- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :546
-- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :568
-- `fn diff_relations(` :579
-- `pub fn refresh(` :638
-- `pub(crate) fn record_revision(` :825
-- `pub fn upsert_prose(` :891
-- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :921
-- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1032
-- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1062
-- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1076
-- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1118
-- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1183
-- `pub fn render(` :1196
-- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1210
-- `fn store_entities_relations(` :1259
-- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1324
-- `pub fn mark_stale(root: &Path, file_path: &str)` :1402
-- `pub fn content_hash(path: &Path) -> Option<String>` :1424
-- `pub fn is_stale(root: &Path, file: &str) -> bool` :1433
-- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1452
-- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1473
-- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1498
-- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1524
-- `pub fn load_relations_filtered(` :1537
-- `pub fn load_symbols_filtered(` :1586
-- `pub fn load_map(` :1622
-- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1692
-- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1698
+### code_index_db.rs (2057 rader)
+- `pub const EXTRACTOR_VERSION: &str = "6"` :57
+- `const SCHEMA_VERSION: i32 = 4` :59
+- `const BUSY_TIMEOUT_MS: u64 = 5000` :60
+- `const SCHEMA_V1: &str = r#"` :62
+- `const SCHEMA_V2: &str = r#"` :99
+- `const SCHEMA_V3: &str = r#"` :137
+- `pub(crate) const IDENTITY_SCHEME_VERSION: &str = "1"` :146
+- `const SCHEMA_V4: &str = r#"` :153
+- `pub struct RefreshStats` :219
+- `pub struct RelationDelta` :245
+- `pub struct DbRun` :261
+- `pub fn db_path(root: &Path) -> PathBuf` :271
+- `pub fn resolve_index_root(root: &Path) -> PathBuf` :278
+- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :298
+- `fn open_and_migrate(path: &Path) -> Result<Connection>` :304
+- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :316
+- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :353
+- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :407
+- `pub fn open_existing(root: &Path) -> Result<Connection>` :428
+- `pub struct StoreStatus` :451
+- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :458
+- `fn store_is_newer(store: &str, mine: &str) -> bool` :481
+- `fn generation_key(opts: &CodeIndexOptions) -> String` :488
+- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :499
+- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :508
+- `fn upsert_file(` :519
+- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :572
+- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :594
+- `fn diff_relations(` :605
+- `pub fn refresh(` :664
+- `pub(crate) fn record_revision(` :851
+- `pub fn upsert_prose(` :917
+- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :947
+- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1058
+- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1088
+- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1102
+- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1144
+- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1209
+- `pub fn render(` :1222
+- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1236
+- `fn store_entities_relations(` :1285
+- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1351
+- `pub fn mark_stale(root: &Path, file_path: &str)` :1429
+- `pub fn content_hash(path: &Path) -> Option<String>` :1451
+- `pub fn is_stale(root: &Path, file: &str) -> bool` :1460
+- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1479
+- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1500
+- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1525
+- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1551
+- `pub fn load_relations_filtered(` :1564
+- `pub fn load_symbols_filtered(` :1613
+- `pub fn load_map(` :1649
+- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1719
+- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1725
 
 ### composite.rs (205 rader)
 - `pub enum CompositeVerdict` :38
@@ -1378,34 +1378,34 @@ _(inga toppnivå-items)_
 - `fn embeddings_db(root: &Path) -> std::path::PathBuf` :212
 - `fn embeddings_legacy_stores(root: &Path) -> Vec<String>` :221
 
-### index_relations.rs (1115 rader)
+### index_relations.rs (1138 rader)
 - `pub struct Relation` :14
-- `pub enum CallForm` :44
-- `pub struct SourceAnchor` :54
-- `pub struct CallObservation` :65
-- `pub struct RelationExtraction` :76
-- `pub struct RelationIndex` :84
-- `pub fn index_relations(file_path: &str) -> Result<RelationIndex>` :94
-- `pub fn index_relations_in(` :100
-- `pub fn extract_relations_from_tree(` :113
-- `pub fn extract_relations_with_observations_from_tree(` :122
-- `fn extract_relations_impl(` :130
-- `pub fn resolve_relations(relations: &mut [Relation], entities: &[Entity])` :181
-- `pub(crate) fn is_method_entity_id(id: &str) -> bool` :250
-- `fn get_line(lines: &[&str], line_num: usize) -> String` :333
-- `fn extract_imports(` :342
-- `pub fn expand_import_targets_for_test(import_line: &str) -> Vec<String>` :448
-- `fn expand_import_targets(import_line: &str) -> Vec<String>` :452
-- `fn expand_one(node: &str, prefix: &str, out: &mut Vec<String>)` :497
-- `fn split_top_level(s: &str) -> Vec<&str>` :537
-- `fn extract_import_target(import_line: &str) -> Option<String>` :560
-- `fn extract_calls(` :584
-- `fn is_function_like(node_type: &str) -> bool` :603
-- `fn find_calls_in_scope(` :610
-- `fn extract_type_usage(` :780
-- `fn extract_type_refs(` :813
-- `fn extract_impl_relations(` :839
-- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :882
+- `pub enum CallForm` :55
+- `pub struct SourceAnchor` :65
+- `pub struct CallObservation` :76
+- `pub struct RelationExtraction` :87
+- `pub struct RelationIndex` :95
+- `pub fn index_relations(file_path: &str) -> Result<RelationIndex>` :105
+- `pub fn index_relations_in(` :111
+- `pub fn extract_relations_from_tree(` :124
+- `pub fn extract_relations_with_observations_from_tree(` :133
+- `fn extract_relations_impl(` :141
+- `pub fn resolve_relations(relations: &mut [Relation], entities: &[Entity])` :192
+- `pub(crate) fn is_method_entity_id(id: &str) -> bool` :261
+- `fn get_line(lines: &[&str], line_num: usize) -> String` :345
+- `fn extract_imports(` :354
+- `pub fn expand_import_targets_for_test(import_line: &str) -> Vec<String>` :463
+- `fn expand_import_targets(import_line: &str) -> Vec<String>` :467
+- `fn expand_one(node: &str, prefix: &str, out: &mut Vec<String>)` :512
+- `fn split_top_level(s: &str) -> Vec<&str>` :552
+- `fn extract_import_target(import_line: &str) -> Option<String>` :575
+- `fn extract_calls(` :599
+- `fn is_function_like(node_type: &str) -> bool` :618
+- `fn find_calls_in_scope(` :625
+- `fn extract_type_usage(` :801
+- `fn extract_type_refs(` :834
+- `fn extract_impl_relations(` :861
+- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :905
 
 ### inspect.rs (514 rader)
 - `pub enum InspectMode` :12
