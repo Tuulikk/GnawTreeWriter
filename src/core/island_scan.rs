@@ -234,6 +234,12 @@ pub fn island_scan(
 ) -> Result<IslandScanReport> {
     let scope = prefix.unwrap_or(DEFAULT_PREFIX);
     let test_modules = test_module_paths(root, conn)?;
+    // WHAT THE SCOPE CAN SEE, stated where the conclusion is drawn (owner point
+    // 2026-11-28: the investigation's scope must carry the conclusion). The scan reads
+    // production files under `scope` ONLY — tests/, examples/, docs/ and any consumer
+    // OUTSIDE this repository are invisible to it. Measured: `Binding` was reported as
+    // having no consumer while THREE files outside src/ name it. A finding therefore
+    // says "none found in the scanned scope", never "none exists".
 
     // Source lines per file, loaded once. The store gives the POPULATION and
     // the test-scope anchors; the coupling evidence is read from the source,
@@ -475,14 +481,16 @@ pub fn island_scan(
                 severity,
                 why: format!(
                     "pub {} '{}' has no named graph edge and no verbatim mention in any \
-                     OTHER production file of the scope ({} method(s) inside). It is almost \
-                     certainly used INSIDE its own file — measured 2026-11-28: 15 of 15 \
-                     sampled findings were (2-32 mentions each) — so \"never wired\" would be \
-                     wrong; what is unproven is an EXTERNAL consumer. That is the question to \
-                     answer: a lib crate's pub surface MAY be deliberate API for downstream \
-                     users, in which case this is correct as-is, or it may be a `pub` that \
-                     nothing outside the module needs, which should be private",
-                    cand.kind, cand.name, cand.method_surface
+                     OTHER production file within the scanned scope ('{scope}') — so no \
+                     external consumer was FOUND there. The scope does not cover this \
+                     repo's tests/, examples/, docs/ or any consumer outside the \
+                     repository, and use inside the item's own file is normal and not \
+                     what this measures (measured 2026-11-28: 15 of 15 sampled findings \
+                     were used internally, 2-32 mentions each; and `Binding` was reported \
+                     with no consumer while three files outside src/ name it). A lib \
+                     crate's pub surface MAY be deliberate API for downstream users — \
+                     check the intended surface before acting",
+                    cand.kind, cand.name
                 ),
             });
         }
@@ -500,7 +508,7 @@ pub fn island_scan(
     });
 
     let note = format!(
-        "ISLAND CANDIDATES, not verdicts. Coupling is proven by a NAMED graph edge or a VERBATIM WORD mention in ANOTHER production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). NOT proven here is use INSIDE the item's own file, which is normally present — so read a finding as 'no external consumer found', not as 'unused'. Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies. Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
+        "ISLAND CANDIDATES, not verdicts — and the SCOPE bounds what was searched: production files under '{scope}' ONLY. tests/, examples/, docs/ and any consumer OUTSIDE this repository were not searched, so a finding means 'no external consumer FOUND in the scanned scope', never 'no external consumer EXISTS' (measured 2026-11-28: `Binding` was reported with no consumer while three files outside src/ name it). Coupling is proven by a NAMED graph edge or a VERBATIM WORD mention in ANOTHER production file of the scope (this subsumes imports, and catches the ones the store drops: a `use` inside a fn body is never extracted and multi-line imports are stored truncated — measured 2026-11-19). NOT proven here is use INSIDE the item's own file, which is normally present — so read a finding as 'no external consumer found', not as 'unused'. Excluded as coupling: {excluded_test_files} test-file item(s) and {excluded_test_scope} #[cfg(test)] item(s). The index sees structure, never bodies. Scope '{scope}': {population} pub surface(s), {with_external_refs} coupled, {findings_total} island candidates ({shown} shown, cap {cap}).",
         shown = findings.len(),
         cap = FINDINGS_CAP
     );
