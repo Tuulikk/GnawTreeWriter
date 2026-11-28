@@ -470,19 +470,31 @@ pub mod mcp_server {
     ///
     /// Deliberately NOT magic: if no recognized array is present, the result is
     /// returned untouched and `page` says so — never a silent no-op.
-    fn paginate_payload(mut result: Value, offset: usize) -> Value {
-        const PAGED_KEYS: &[&str] = &[
-            "nodes",
-            "items",
-            "relations",
-            "results",
-            "operations",
-            "transactions",
-            "files",
-            "matches",
-            "entries",
-        ];
+    /// Which answer arrays the shared pager knows how to slice.
+    ///
+    /// Module-level (not local to `paginate_payload`) so the gate can walk the ACTUAL
+    /// list. The previous gate hand-listed five keys under the name
+    /// "every_known_list_key", so a missing key could not fail it — measured 2026-11-28,
+    /// when `checks` was absent and doctor's 33 kB answer was not pageable.
+    const PAGED_KEYS: &[&str] = &[
+        "nodes",
+        "items",
+        "relations",
+        "results",
+        "operations",
+        "transactions",
+        "files",
+        "matches",
+        "entries",
+        // `doctor`'s full check list. Measured 2026-11-28: 10 doctor calls produced
+        // 276 KB, one answer 33 KB — and `checks` was not pageable, so an agent that
+        // wanted "the 40th check" had to receive all of them. Adding it here means the
+        // details stay on the wire until they are actually needed, which is the owner's
+        // navigable-access direction applied to the tool that needed it most.
+        "checks",
+    ];
 
+    fn paginate_payload(mut result: Value, offset: usize) -> Value {
         if offset == 0 {
             return result;
         }
@@ -1566,10 +1578,12 @@ pub mod mcp_server {
             json!({
                 "name": "doctor",
                 "title": "Health check (parsers, backups, transaction log)",
-                "description": "One-call health diagnostic: smoke-tests every parser, verifies backup integrity and the transaction log, and reports whether GnawTreeWriter is alive and sane in this project. WHEN: first contact with a repo, after a crash, or when any edit/tool behaves oddly — one call instead of guessing. RETURNS: {healthy, passed, failed, warnings, total, checks[], build{git_sha, built_at, dirty, stale}} — unhealthy or stale is data, not an error; a stale build means the source is newer than this binary (rebuild via scripts/commit-build.sh + host restart). Takes no arguments. Example: {}.",
+                "description": "One-call health diagnostic: smoke-tests every parser, verifies backup integrity and the transaction log, and reports whether GnawTreeWriter is alive and sane in this project. WHEN: first contact with a repo, after a crash, or when any edit/tool behaves oddly — one call instead of guessing. RETURNS: {healthy, passed, failed, warnings, total, checks[], build{git_sha, built_at, dirty, stale}} — unhealthy or stale is data, not an error; a stale build means the source is newer than this binary (rebuild via scripts/commit-build.sh + host restart). PAGING: `checks` is a long list (measured 33 kB in this repo); pass `offset` to read a later slice, and the answer carries a `page` block with returned/total/next_offset — the summary fields (healthy, passed, failed, warnings, total) are always included, so one call answers the health question without transferring every detail. Example: {} or {\"offset\": 20}.",
                 "inputSchema": {
                     "type": "object",
-                    "properties": {},
+                    "properties": {
+                        "offset": { "type": "integer", "description": "Skip this many rows from the front of the `checks` list (universal paging; the reply carries a `page` block with returned/total/next_offset and marks delivery as `paged`). The summary counts are unaffected." }
+                    },
                     "required": []
                 }
             }),
@@ -7420,6 +7434,40 @@ or list_nodes for a flat index of this file.",
             assert_eq!(out, original, "offset 0 must not reshape the answer");
         }
 
+        /// NAVIGABLE ACCESS (owner direction 2026-11-28): details should not have to be
+        /// transferred before they are needed.
+        ///
+        /// Measured: 10 doctor calls produced 276 kB, one answer 33 kB, and `checks` was
+        /// NOT pageable — so an agent asking about the 40th check received all of them.
+        /// `checks` is now a paged key, and the summary counts stay in every page, so the
+        /// health QUESTION is answered without paying for the detail.
+        #[test]
+        fn doctor_checks_are_pageable_and_the_summary_stays() {
+            let mut full = with_list("checks", 32);
+            full["healthy"] = json!(true);
+            full["total"] = json!(32);
+
+            let out = paginate_payload(full, 10);
+            assert_eq!(
+                out["checks"].as_array().unwrap().len(),
+                22,
+                "offset 10 of 32 leaves 22 rows"
+            );
+            assert_eq!(out["page"]["offset"], json!(10));
+            assert_eq!(out["page"]["next_offset"], json!(32));
+            assert_eq!(
+                out["delivery"]["state"],
+                json!("paged"),
+                "a paged answer must be machine-readably partial"
+            );
+            assert_eq!(
+                out["healthy"],
+                json!(true),
+                "the summary must survive paging — it is what answers the health question"
+            );
+            assert_eq!(out["total"], json!(32));
+        }
+
         /// The first page plus a next call must let a caller reach row N.
         #[test]
         fn offset_reaches_rows_past_the_first_page() {
@@ -7472,15 +7520,36 @@ or list_nodes for a flat index of this file.",
         /// tied to one tool's payload shape.
         #[test]
         fn every_known_list_key_is_paged() {
-            for key in ["nodes", "items", "relations", "results", "operations"] {
+            // M14 (AGENTS): a gate must CATCH the class it exists for. The previous
+            // version was NAMED "every_known_list_key" but hand-listed five keys, so when
+            // `checks` was missing from PAGED_KEYS it could not notice — a green gate over
+            // a real gap, measured 2026-11-28 (doctor's 33 kB answer was not pageable).
+            // It now walks the ACTUAL constant, so adding a list key to one place and
+            // forgetting the other is impossible.
+            const ASSERTED: usize = 9;
+            assert!(
+                PAGED_KEYS.len() >= ASSERTED,
+                "PAGED_KEYS shrank to {} — if a key was removed deliberately, lower \
+                 ASSERTED here so the count is a decision rather than a drift",
+                PAGED_KEYS.len()
+            );
+            for key in PAGED_KEYS.iter().copied() {
                 let out = paginate_payload(with_list(key, 6), 2);
                 assert_eq!(
                     out[key].as_array().unwrap().len(),
                     4,
-                    "key {key} must be paged"
+                    "key {key} must be paged — it is in PAGED_KEYS but paging did not apply"
                 );
                 assert_eq!(out["page"]["offset"], json!(2), "key {key}");
             }
+            // And the one that was actually missing is named, so a regression reads
+            // clearly instead of hiding behind the loop.
+            assert!(
+                PAGED_KEYS.contains(&"checks"),
+                "doctor's `checks` must stay pageable: it is the largest single answer \
+                 in this toolset (measured 33 kB) and without it an agent asking about \
+                 one row receives all of them"
+            );
         }
 
         /// No list in the payload is SAID, never silently ignored.
