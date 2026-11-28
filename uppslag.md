@@ -66,6 +66,44 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — färskhetsbedömningen: min egen fix skapade en NY motsägelse  ⚠️ två fixar krävdes
+
+**Påstående:** att byta `unwrap_or(false)` mot `unwrap_or(true)` räddar den falska
+gröna flaggan.
+
+**Bevis (mätt, och det motsäger påståendet):** `dist-rev.sh` bygger i en
+**tillfällig worktree som raderas**. Den installerade binären har alltså
+`MANIFEST_DIR = /tmp/gtw-dist-VvZUXw/src` — en katalog som inte finns
+(verifierat med `strings` + `ls`). Med `unwrap_or(true)` blir varje sådan binär
+**permanent stale**: doctor larmar alltid, och `dist-rev.sh` (som frågar doctor)
+skulle bygga om varje gång. Det är exakt den "alarm man lär sig ignorera" som
+`version.rs` egen doc varnar för — och samma motsägelse i ny skepnad.
+
+Fix 1 ensam gav falskt grönt. Fix 2 ensam gav permanent rött. **Båda krävdes.**
+
+**Lösning (mätt):** `build.rs` bäddar nu även in `GTW_SOURCE_ROOT`, härledd ur
+`--git-common-dir`. En worktree **delar** huvudrepots `.git`, så common-dirns
+förälder är den **beständiga** roten. Verifierat från en riktig worktree på en helt
+annan sökväg: den svarar huvudrepots rot, och roten är läsbar **även efter** att
+worktreen raderats (`src/` finns, `git rev-parse HEAD` fungerar).
+
+`comparison_root()` väljer den beständiga roten när den har `src/`, annars
+byggkatalogen (rätt för ett vanligt in-tree-bygge). `is_stale` behåller
+`unwrap_or(true)` för det genuint oläsbara fallet.
+
+**Kvar — ärligt:** den installerade binären är byggd **före** den här fixen, så den
+bär fortfarande den gamla `MANIFEST_DIR`-logiken. Fixen är i källan, grön i tester
+(7/7 version::tests) och clippy-ren, men **inte distribuerad** — det kräver en
+ombyggnad, som väntar på resursbokningen. Till dess är doctor:s svar om
+färskhet att betrakta som opålitligt för dist-rev-byggda binärer.
+
+**Om det är fel:** om en worktree någon gång inte delar `.git` (t.ex. `--separate-git-dir`)
+faller `GTW_SOURCE_ROOT` tillbaka på `CARGO_MANIFEST_DIR`, och då gäller det gamla
+beteendet. Kontroll: `the_comparison_root_contains_source_even_for_a_worktree_build`
+fallerar om roten saknar `src/`.
+
+---
+
 ## 2026-11-28 — dist-rev.sh: källisolering ≠ cacheisolering, och /tmp är RAM  ✅ åtgärdat
 
 **Påstående 1 (falsifierat i min egen första version):** att isolera källkoden kräver
@@ -83,7 +121,27 @@ rustc. Operatören märkte det.
 | Återanvänds våra egna crates från cachen? | Nej — cargo nycklar på path | de kompileras om från COMMITTAD källa, vilket är det korrekta |
 | Vad återanvänds? | tredjepartsberoenden | path-oberoende, rör inte vår kodidentitet |
 
-Alltså: source isoleras, cache delas. Identiteten kan inte smittas.
+Alltså: source isoleras, cache delas.
+
+**VAD DET BEVISAR — OCH INTE (ägarens precisering, 2026-11-28).** En korrekt inbäddad
+SHA verifierar **rapporterad byggidentitet**: att binären byggdes från den revision
+den påstår. Det är inte ett fullständigt bevis för **samtliga byggartefakters
+innehåll**:
+
+- SHA:n säger vilken commit som lästes, inte att varje kompilerad enhet härstammar
+  från den. En cache-post kan i princip vara byggd av annan kod med samma
+  fingeravtryck, eller så kan en miljövariabel skilja.
+- Det jag MÄTT är att worktreen rapporterar rätt sha och dirty=0 medan huvudträdet var
+  smutsigt, samt att cargos fingeravtryck nycklar på path. Att våra egna crates
+  därmed kompileras om från committad källa är en **härledning** ur cargos
+  dokumenterade beteende, inte en mätning av varje objektfil.
+- Den praktiska kontrollen (`doctor`-probe mot artefakten före installation) fångar
+  stale cache-träff och fel worktree. Den fångar inte varje tänkbar avvikelse.
+
+Formuleringen "identiteten kan inte smittas" var alltså för stark. Korrekt: *den
+rapporterade byggidentiteten är verifierad, och de kända smittvägarna är stängda.*
+Fullständigt innehållsbevis skulle kräva ett reproduerbart bygge (samma källa +
+verktygskedja → bit-identisk artefakt), vilket inte är etablerat här.
 
 **Påstående 2:** `/tmp` ligger i RAM på den här maskinen.
 

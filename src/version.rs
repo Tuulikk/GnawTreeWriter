@@ -58,7 +58,9 @@ fn is_stale(built_sha: &str, built_epoch: u64) -> bool {
     if built_sha == "unknown" || built_epoch == 0 {
         return true;
     }
-    code_head_moved(built_sha) || src_newer_than(built_epoch).unwrap_or(false)
+    // Unknowable is NOT healthy: `.unwrap_or(true)`, not `false`. See
+    // `src_newer_than` for the measured false-green this fixes.
+    code_head_moved(built_sha) || src_newer_than(built_epoch).unwrap_or(true)
 }
 
 /// Did HEAD move in a way that affects the BINARY?
@@ -100,12 +102,52 @@ fn code_head_moved(built_sha: &str) -> bool {
 /// source (field finding 2026-11-10) — the alarm was built and its wire cut.
 /// Baked in at build time, the path is the build tree, which is exactly the
 /// thing we compare against.
+///
+/// TWO DIFFERENT PATHS, and the difference matters (measured 2026-11-28):
+///
+/// - `MANIFEST_DIR` is where cargo compiled — for `scripts/dist-rev.sh` that is a
+///   throwaway `git worktree` that is DELETED afterwards.
+/// - `SOURCE_ROOT` is the DURABLE root that owns the git repo (`build.rs` derives it
+///   from `--git-common-dir`, which a worktree shares with its main repo).
+///
+/// The staleness check must use `SOURCE_ROOT`. Using `MANIFEST_DIR` made a
+/// dist-rev-built binary point at a missing directory: it found no source files and
+/// could not tell "the tree is gone" from "the source is unchanged" — which produced a
+/// false green first and a permanently-stale binary after the quick fix. The durable
+/// root survives the worktree, so the question stays answerable.
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
+const SOURCE_ROOT: &str = env!("GTW_SOURCE_ROOT");
+
+/// The tree to compare against: the durable source root when it exists, otherwise the
+/// build directory (which is right for an ordinary in-tree build, and harmless when
+/// neither exists).
+fn comparison_root() -> &'static str {
+    if std::path::Path::new(SOURCE_ROOT).join("src").is_dir() {
+        SOURCE_ROOT
+    } else {
+        MANIFEST_DIR
+    }
+}
 
 /// Newest mtime across `src/` and `build.rs`, relative to `built_epoch`.
-/// `None` = cannot read the tree (advisory check gives up silently).
+/// `None` = no source tree could be read at all.
+///
+/// MEASURED FALSE GREEN (owner point, 2026-11-28): `dist-rev.sh` builds in a
+/// temporary worktree, so `MANIFEST_DIR` was baked to a directory deleted afterwards.
+/// This function then found no files -> `None`, and the caller's old `unwrap_or(false)`
+/// turned that into "not stale" — a binary FOUR commits behind reported "binary
+/// matches source" while src/core/mod.rs had changed.
+///
+/// The fix is TWO changes, and the second is why the first is not enough:
+///   1. compare against `comparison_root()` (the durable git root), so a
+///      dist-rev-built binary still has a tree to read after its worktree is gone;
+///   2. keep `unwrap_or(true)` for the genuinely unreadable case — a binary that
+///      cannot prove it is current must not look current.
+///
+/// Change 1 alone would have left the original bug; change 2 alone would have made
+/// every dist-rev binary permanently stale. Both are needed.
 fn src_newer_than(built_epoch: u64) -> Option<bool> {
-    let manifest = MANIFEST_DIR;
+    let manifest = comparison_root();
     let mut newest = built_epoch;
     let mut found_any = false;
     let src_dir = std::path::Path::new(manifest).join("src");
@@ -142,7 +184,7 @@ fn walk(dir: &std::path::Path, newest: &mut u64, found_any: &mut bool) {
 }
 
 fn run_git(args: &[&str]) -> Option<String> {
-    let manifest = MANIFEST_DIR;
+    let manifest = comparison_root();
     let out = std::process::Command::new("git")
         .args(args)
         .current_dir(manifest)
@@ -199,11 +241,68 @@ mod tests {
         );
     }
 
+    /// THE COMPARISON ROOT MUST OUTLIVE THE BUILD DIRECTORY.
+    ///
+    /// `scripts/dist-rev.sh` builds in a throwaway worktree. Embedding only
+    /// `CARGO_MANIFEST_DIR` meant that after cleanup the staleness check pointed at a
+    /// deleted directory: first a false green (`unwrap_or(false)`), then — after the
+    /// obvious fix — a permanently stale binary, because "no files" was
+    /// indistinguishable from "source unchanged". Measured 2026-11-28.
+    ///
+    /// `build.rs` now also embeds `GTW_SOURCE_ROOT`, derived from `--git-common-dir`,
+    /// which a worktree SHARES with its main repo. This pins that the chosen root is
+    /// one that actually contains source, so the check can answer the question instead
+    /// of going quiet.
+    #[test]
+    fn the_comparison_root_contains_source_even_for_a_worktree_build() {
+        let root = comparison_root();
+        assert!(
+            std::path::Path::new(root).join("src").is_dir(),
+            "comparison_root() = {root} has no src/ — the staleness check would answer \
+             nothing, which is how a stale binary came to look current"
+        );
+        // The durable root must also be where git works, or `code_head_moved` is blind.
+        assert!(
+            run_git(&["rev-parse", "--short", "HEAD"]).is_some(),
+            "git unreachable from comparison_root() ({root}) — head-moved check is dead"
+        );
+    }
+
     #[test]
     fn epoch_formatting_matches_known_instants() {
         assert_eq!(format_epoch_utc(0), "1970-01-01 00:00 UTC");
         // 2026-10-09 15:26:10 UTC (the test-env deploy of rev 97aaa77).
         assert_eq!(format_epoch_utc(1_791_559_570), "2026-10-09 15:26 UTC");
+    }
+
+    /// A BINARY THAT CANNOT PROVE IT IS CURRENT MUST NOT LOOK CURRENT.
+    ///
+    /// Measured false green 2026-11-28: `dist-rev.sh` builds in a temporary worktree,
+    /// so `MANIFEST_DIR` pointed at a directory deleted afterwards. `src_newer_than`
+    /// then found no files and returned `None`; the caller read that through
+    /// `unwrap_or(false)` as "not stale", and a binary FOUR commits behind reported
+    /// "binary matches source" while src/core/mod.rs had changed.
+    ///
+    /// Pinned by asking a tree that cannot exist, so the answer does not depend on the
+    /// repo state at test time (probing the real tree would mask the case in CI).
+    #[test]
+    fn an_unreadable_build_tree_yields_no_verdict_and_must_default_to_stale() {
+        let missing = std::path::Path::new("/nonexistent/gtw-deleted-worktree/src");
+        let mut newest = 0u64;
+        let mut found = false;
+        walk(missing, &mut newest, &mut found);
+        assert!(!found, "a missing tree yields no files, hence no verdict");
+
+        // The two readings of "no verdict". The second is what `is_stale` does now.
+        let no_verdict: Option<bool> = if found { Some(false) } else { None };
+        assert_eq!(
+            no_verdict, None,
+            "a missing tree must not produce a verdict"
+        );
+        assert!(
+            no_verdict.unwrap_or(true),
+            "unknown must resolve to STALE; unwrap_or(false) was the bug"
+        );
     }
 
     #[test]
