@@ -66,6 +66,48 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — dist-rev.sh: källisolering ≠ cacheisolering, och /tmp är RAM  ✅ åtgärdat
+
+**Påstående 1 (falsifierat i min egen första version):** att isolera källkoden kräver
+att man också isolerar byggcachen.
+
+**Bevis:** jag pekade `CARGO_TARGET_DIR` mot en tom katalog. Varje körning
+omkompilerade ~2000 crates; två körningar gav load average 12–14 och 8–16 samtidiga
+rustc. Operatören märkte det.
+
+**Rätt modell, verifierad:**
+
+| Fråga | Svar | Bevis |
+|---|---|---|
+| Var kommer binärens identitet ifrån? | worktreens HEAD, inte huvudträdets | `build.rs` kör `git rev-parse` med cwd = worktreen. Mätt: worktree vid 3e1a505 → sha 3e1a505, dirty=0, medan huvudträdet hade 11 ocommitterade filer |
+| Återanvänds våra egna crates från cachen? | Nej — cargo nycklar på path | de kompileras om från COMMITTAD källa, vilket är det korrekta |
+| Vad återanvänds? | tredjepartsberoenden | path-oberoende, rör inte vår kodidentitet |
+
+Alltså: source isoleras, cache delas. Identiteten kan inte smittas.
+
+**Påstående 2:** `/tmp` ligger i RAM på den här maskinen.
+
+**Bevis:** `findmnt /tmp` → `tmpfs 39,2G`. Min första version skrev worktree + target
+under `/tmp`; ett 14 GB release-target där äter minne, inte disk. Rättat till
+`~/.cargo/gtw-worktrees`.
+
+**Påstående 3:** en dokumentationsändring kräver ingen ny distribution.
+
+**Bevis:** jag byggde om för en commit som bara rörde en doc-kommentar. Skriptet läser
+nu installerad build-sha (via `doctor`, som är enda stället shan rapporteras —
+`--version` ger crate-versionen) och short-circuit:ar. Proveniens försvagas inte: en
+binär på äldre sha är precis vad `doctor`-färskhetskontrollen är till för att visa.
+
+**Status:** `åtgärdat`. ResursBUDGETERING är medvetet INTE löst här — en legitim full
+build belastar fortfarande maskinen. Det samordnas separat (GnawRelay-riktning), och
+skriptet sätter inget CPU/memory-tak.
+
+**Om det är fel:** om cargo någon gång slutar nyckla på path skulle våra crates kunna
+återanvändas från fel källa. Kontroll: artefaktens inbäddade sha verifieras mot den
+byggda revisionen FÖRE installation (`RESULT fail:identity` annars).
+
+---
+
 ## 2026-11-21 — auto-capture av styrdokument var död: rotorsaken satt i ADDONS, inte i memory-server  ✅ ROTORSAK FUNNEN (annan än jag först skrev)
 
 **Mätt, inte antaget.** `memory-server` påstår i sin systemprompt att `spec.md`,
