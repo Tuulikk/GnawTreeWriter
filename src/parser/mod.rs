@@ -145,15 +145,38 @@ impl TreeNode {
             return Some(self.content.clone());
         }
 
-        // Look for identifiers in immediate children
+        // Look for identifiers in immediate children.
+        //
+        // `*_name` is a NAMING ROLE in the grammars, not a guess: bash names a
+        // command with `command_name` and an assignment with `variable_name`.
+        // `property_identifier` is the same role in JS/TS object literals —
+        // measured 2026-11-28: `method_definition` for `async setup(ctx)` was
+        // named "ctx" because the property name was not in this list and the
+        // deep fallback below found the first parameter instead.
         for child in &self.children {
             let cnt = child.node_type.to_lowercase();
             if cnt == "identifier"
                 || cnt == "name"
                 || cnt == "type_identifier"
                 || cnt == "field_identifier"
+                || cnt == "property_identifier"
+                || cnt.ends_with("_name")
             {
                 return Some(child.content.clone());
+            }
+        }
+
+        // Bash/make: the grammar declares the declaration's name as a plain
+        // `word` child (`function_definition` -> word "(" ")" body). `word` is
+        // NOT an identifier in general — inside a command it is an argument — so
+        // it only counts where the grammar defines it as this node's NAME.
+        // Measured 2026-11-28: a 341-line bash script rendered as ONE node
+        // because no bash function could be named.
+        if matches!(nt.as_str(), "function_definition" | "function") {
+            for child in &self.children {
+                if child.node_type == "word" {
+                    return Some(child.content.clone());
+                }
             }
         }
 
@@ -186,19 +209,17 @@ impl TreeNode {
             }
         }
 
-        // Look one level deeper if needed (common in some complex AST structures)
-        for child in &self.children {
-            for subchild in &child.children {
-                let scnt = subchild.node_type.to_lowercase();
-                if scnt == "identifier"
-                    || scnt == "name"
-                    || scnt == "type_identifier"
-                    || scnt == "field_identifier"
-                {
-                    return Some(subchild.content.clone());
-                }
-            }
-        }
+        // NO DEEP FALLBACK — it invented names.
+        //
+        // It used to scan grandchildren and return the first identifier-like node
+        // found. Measured 2026-11-28, two false names from that rule alone:
+        //   * Rust `block` of `fn one() { let a = 1; }` was named "a" — a block is
+        //     not called "a"; the name belonged to a local variable inside it.
+        //   * JS `method_definition` was named "ctx" — the first PARAMETER, while
+        //     the real name (`setup`) sat in a child this function did not look at.
+        // A wrong name is worse than no name: `insert_node {after_name}` and every
+        // name-addressed lookup resolve against it, so the caller silently targets
+        // a neighbouring construct. Named-or-none is the honest answer.
         None
     }
 

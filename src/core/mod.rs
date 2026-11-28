@@ -509,9 +509,16 @@ pub(crate) fn skeleton_outline(
     outline: bool,
 ) -> (String, usize, usize) {
     const NODE_LIMIT: usize = 500;
-    let mut out = String::new();
-    let mut visible = 0usize;
-    let mut collapsed = 0usize;
+
+    // The walk's mutable state, so the recursive step takes two arguments
+    // instead of eight (the renderer is the same shape in skeleton_subtree).
+    struct Walk {
+        out: String,
+        visible: usize,
+        collapsed: usize,
+        max_depth: usize,
+        outline: bool,
+    }
 
     fn is_noise(n: &TreeNode) -> bool {
         let t = n.node_type.as_str();
@@ -523,56 +530,65 @@ pub(crate) fn skeleton_outline(
             || t.contains("empty")
     }
 
-    fn build(
-        n: &TreeNode,
-        out: &mut String,
-        d: usize,
-        md: usize,
-        visible: &mut usize,
-        collapsed: &mut usize,
-        outline: bool,
-    ) {
-        if *visible >= NODE_LIMIT {
+    // OUTLINE DECIDES WHAT TO PRINT, NOT WHERE TO STOP.
+    //
+    // Measured 2026-11-28 against two independent consumers, both blocked by it:
+    //   * Motor2/scripts/commit-build-deploy.sh — 341 lines, ONE visible node.
+    //   * GnawRelay/clients/opencode/gnawrelay-client.js — 382 lines, 3 nodes; the
+    //     four functions inside `export default Plugin.define({...})` were invisible.
+    //
+    // Cause: this used to `return` for any node without a name, which also
+    // skipped its CHILDREN. Unnamed CONTAINERS therefore hid everything inside
+    // them (`export_statement`, bash `function_definition`, `declaration_list`).
+    // Scaffolding is not a leaf — collapsing it must not prune what it wraps.
+    //
+    // So: unnamed nodes are not PRINTED, but the walk continues. `d` stays the RAW
+    // depth so `max_depth` keeps the meaning the caller expects; `vd` is the
+    // VISIBLE depth, so skipping a container does not leave a phantom indent.
+    fn build(w: &mut Walk, n: &TreeNode, d: usize, vd: usize) {
+        if w.visible >= NODE_LIMIT {
             return;
         }
-        if outline && is_noise(n) {
-            *collapsed += 1;
+        if w.outline && is_noise(n) {
+            w.collapsed += 1;
             return;
         }
-        if outline && d > 0 && n.get_name().is_none() {
-            *collapsed += 1;
+        if d > w.max_depth {
+            w.collapsed += 1;
             return;
         }
-        if d > md {
-            return;
+        let printed = !w.outline || d == 0 || n.get_name().is_some();
+        if printed {
+            w.visible += 1;
+            w.out.push_str(&format!(
+                "{}{} [{}] {}\n",
+                "  ".repeat(vd),
+                n.path,
+                n.node_type,
+                n.get_name().unwrap_or_default()
+            ));
+            if w.visible >= NODE_LIMIT {
+                w.out.push_str("... (limit of 500 nodes reached)\n");
+                return;
+            }
+        } else {
+            w.collapsed += 1;
         }
-        *visible += 1;
-        out.push_str(&format!(
-            "{}{} [{}] {}\n",
-            "  ".repeat(d),
-            n.path,
-            n.node_type,
-            n.get_name().unwrap_or_default()
-        ));
-        if *visible == NODE_LIMIT {
-            out.push_str("... (limit of 500 nodes reached)\n");
-            return;
-        }
+        let child_vd = if printed { vd + 1 } else { vd };
         for c in &n.children {
-            build(c, out, d + 1, md, visible, collapsed, outline);
+            build(w, c, d + 1, child_vd);
         }
     }
 
-    build(
-        tree,
-        &mut out,
-        0,
+    let mut w = Walk {
+        out: String::new(),
+        visible: 0,
+        collapsed: 0,
         max_depth,
-        &mut visible,
-        &mut collapsed,
         outline,
-    );
-    (out, visible, collapsed)
+    };
+    build(&mut w, tree, 0, 0);
+    (w.out, w.visible, w.collapsed)
 }
 
 /// B2 (GTW_RAPPORT_2026-11-01): partial-replacement detector — if the OLD
@@ -3548,6 +3564,25 @@ mod tests {
         parser.parse_lenient(code).0.unwrap()
     }
 
+    /// Parse a snippet as a specific language, by giving the router a filename
+    /// whose extension picks that grammar. Needed because the skeleton/naming
+    /// rules are per-grammar: a bash function names itself with a `word` child
+    /// and a JS method with a `property_identifier`, and only a real file of
+    /// that language proves the rule.
+    fn parse_tree_in(code: &str, file_name: &str) -> TreeNode {
+        let parser = crate::parser::get_parser(Path::new(file_name)).unwrap();
+        parser.parse_lenient(code).0.unwrap()
+    }
+
+    /// Depth-first search for the first node of a given type — the same walk a
+    /// consumer does when it resolves a name or a path.
+    fn find_kind<'a>(n: &'a TreeNode, kind: &str) -> Option<&'a TreeNode> {
+        if n.node_type == kind {
+            return Some(n);
+        }
+        n.children.iter().find_map(|c| find_kind(c, kind))
+    }
+
     /// Field finding 2026-11-10: `--preview` for JSON rendered the raw text
     /// split while the apply went through `json_semantic_edit` — a preview of a
     /// document that would never exist. The invariant that pins the fix:
@@ -3959,6 +3994,145 @@ mod tests {
         assert!(raw_text.contains("use_declaration"));
         assert!(raw_text.contains("line_comment"));
         assert!(raw_visible > visible || raw_collapsed == 0);
+    }
+
+    /// AN UNNAMED CONTAINER MUST NOT HIDE ITS NAMED CHILDREN.
+    ///
+    /// Measured 2026-11-28 against two independent consumers, both of whom
+    /// reported it as "GTW cannot see my code":
+    ///   * Motor2, scripts/commit-build-deploy.sh (341 lines, bash) -> ONE node.
+    ///   * GnawRelay, clients/opencode/gnawrelay-client.js -> the four functions
+    ///     inside `export default Plugin.define({...})` were invisible.
+    ///
+    /// The cause was one early return: a node without a name was not printed AND
+    /// its children were skipped. Scaffolding is not a leaf.
+    ///
+    /// This test fails if that early return comes back. It also pins that
+    /// crossing a container does not invent a phantom indent level.
+    #[test]
+    fn unnamed_containers_do_not_hide_their_named_children() {
+        // The GnawRelay shape: the code lives in a CALL ARGUMENT, so it sits
+        // under export_statement -> call_expression -> arguments -> object.
+        let js = r#"import { Plugin } from "x";
+
+const DEFAULT_BASE = "http://localhost:9630";
+
+export default Plugin.define({
+  id: "relay-client",
+  async setup(ctx) {
+    function fetchInbox() {
+      return ctx.storage.get("inbox");
+    }
+    return { fetchInbox };
+  },
+});
+"#;
+        let tree = parse_tree_in(js, "x.js");
+        // max_depth counts RAW levels, by contract: a skipped container still
+        // consumes its level, so `max_depth` keeps the meaning the caller
+        // expects. `fetchInbox` is 7 raw levels down (program, export_statement,
+        // call_expression, arguments, object, method_definition, statement_block)
+        // — WITH the fix it is reachable at 7, and before it was unreachable at
+        // ANY depth because the walk stopped at export_statement.
+        let (text, _v, _c) = skeleton_outline(&tree, 7, true);
+
+        assert!(
+            text.contains("fetchInbox"),
+            "a function nested in a call argument must be visible at its raw depth:\n{text}"
+        );
+        assert!(
+            text.contains("setup"),
+            "the enclosing method must be named:\n{text}"
+        );
+        assert!(
+            text.contains("DEFAULT_BASE"),
+            "top-level declarations must stay — do not trade one blind spot for another:\n{text}"
+        );
+        // THE REGRESSION GUARD: at a depth that reaches the method but not its
+        // body, the container is crossed, not obstructive.
+        let (shallow, _v2, _c2) = skeleton_outline(&tree, 6, true);
+        assert!(
+            shallow.contains("setup"),
+            "the method itself must be visible one level shallower:\n{shallow}"
+        );
+        // Skipped containers must not contribute indentation: `setup` sits 5 raw
+        // levels deep, but only PRINTED ancestors may indent.
+        let line = text
+            .lines()
+            .find(|l| l.trim_end().ends_with("[method_definition] setup"))
+            .unwrap_or_else(|| panic!("setup not visible:\n{text}"));
+        let indent = line.len() - line.trim_start().len();
+        assert!(
+            indent <= 4,
+            "a skipped container must not indent its children (indent={indent}):\n{text}"
+        );
+    }
+
+    /// The Motor2 shape: bash declares a function's name as a plain `word`
+    /// child, and the whole body hangs off `function_definition`. Before the fix
+    /// a 341-line script rendered as a single node — in BOTH modes.
+    #[test]
+    fn bash_functions_are_named_and_their_bodies_reached() {
+        let bash = r#"#!/usr/bin/env bash
+set -euo pipefail
+
+build_release() {
+  echo building
+  cargo build --release
+}
+
+deploy() {
+  build_release
+}
+
+deploy
+"#;
+        let tree = parse_tree_in(bash, "x.sh");
+        let (text, _v, _c) = skeleton_outline(&tree, 4, true);
+
+        for name in ["build_release", "deploy"] {
+            assert!(
+                text.contains(name),
+                "a bash function must be named — {name} missing:\n{text}"
+            );
+        }
+        // More than the root: the walk went INTO the functions, it did not just
+        // print a name and stop.
+        assert!(
+            text.lines().filter(|l| l.contains('[')).count() > 3,
+            "a shell script must not collapse to one node:\n{text}"
+        );
+    }
+
+    /// A NODE'S NAME IS ITS NAME — never the first identifier found inside it.
+    ///
+    /// The old deep fallback scanned grandchildren and invented names: a Rust
+    /// `block` was called "a" (a local variable) and a JS `method_definition`
+    /// was called "ctx" (its first parameter). A wrong name is worse than no
+    /// name, because name-addressed lookups then target a neighbour.
+    #[test]
+    fn a_nodes_name_is_not_borrowed_from_a_child() {
+        let rust = "fn one() {\n    let a = 1;\n    println!(\"{a}\");\n}\n";
+        let tree = parse_tree(rust);
+        let block = find_kind(&tree, "block").expect("the fn body is a block");
+        assert_eq!(
+            block.get_name(),
+            None,
+            "a block is not named after a local variable inside it"
+        );
+        assert_eq!(
+            find_kind(&tree, "function_item")
+                .unwrap()
+                .get_name()
+                .as_deref(),
+            Some("one")
+        );
+
+        // The JS method keeps its real name, not its parameter's.
+        let js = "export default Plugin.define({ id: \"x\", async setup(ctx) { return ctx; } });\n";
+        let jt = parse_tree_in(js, "x.js");
+        let m = find_kind(&jt, "method_definition").expect("a method");
+        assert_eq!(m.get_name().as_deref(), Some("setup"), "not the parameter");
     }
 
     /// B2 detector: lines that ALREADY lived outside the node's span are
