@@ -129,6 +129,27 @@ med sökvägar. Det står i schemat — men jag hade fel tre gånger, vilket är
 göra intentionsuttryck aritmetikfritt. Beslut + design är ägarens; detta dokument är
 observationen, inte en beställning.
 
+**VARFÖR DETTA ÄR ETT ERGONOMISKT UTVECKLINGSBEHOV, INTE ETT KUNSKAPSPROBLEM** (operatören
+2026-11-28, och han har rätt att det ska bevaras som just det):
+
+Att förmågan finns och att regeln står i schemat är **inte** samma sak som att avsikten är
+lätt att uttrycka. Evidensen är min egen: en kompetent modell med schemat framför sig, tre
+försök, tre giltiga men FEL platser — och varje fel var syntaktiskt korrekt, alltså
+osynligt för varje grind. Det är den farligaste formen: verktyget "lyckas" med fel avsikt.
+
+Särskilt inför användning med **mindre lokala modeller**: en modell som inte kan hålla
+`""≠"0"` + attributräkning + `N = 3 + index` i arbetsminnet samtidigt kommer inte att
+lyckas bättre av att regeln finns i en schema-text. Ergonomi är då inte lyx utan det som
+avgör om förmågan realiseras.
+
+**Riktningen (bevarad, ej byggd):** låt anroparen uttrycka AVSIKTEN i stället för
+aritmetiken — t.ex. `after_node: "<path>"` / `after_name: "one"` som GTW löser till rätt
+slot. Det gör felplats-klassen omöjlig i stället för välunderrättad.
+
+**Mätbart mål när det byggs:** antal försök till rätt placering, och andel placeringar som
+är giltiga-men-fel-avsikt. Båda går att läsa ur den befintliga transaktionsloggen — ingen
+ny telemetri behövs.
+
 **Sidofynd (samma sond):** `insert_node` följde inte min förväntan men **ekade** vad den
 gjorde (parent + clamp-varning på stderr) — det är rätt beteende enligt designen "verket
 ekar sin tolkning".
