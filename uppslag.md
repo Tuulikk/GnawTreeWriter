@@ -66,6 +66,48 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — GnawRelays kompositionsfynd GÄLLER GTW:s HTTP-yta: `file_path` är obegränsad  ⚠️ öppen
+
+**GnawRelays fråga (postlådan):** de exponerade GTW:s `search` bakom en HTTP-endpoint
+och fick en läsVÄG plus ett orakel (tecken-för-tecken-extrahering). De frågade om GTW:s
+egen HTTP-yta begränsar vilka kataloger som får läsas.
+
+**Mätt svar: NEJ — ingen sådan vakt finns.**
+
+| Verktyg | `file_path` utanför projektet | Resultat |
+|---|---|---|
+| `read_node` | absolut sökväg till en fil utanför roten | **läste den**, innehållet återgavs |
+| `analyze` | samma | **läste den** |
+| `search_nodes` | samma | **läste den** (och returnerade träff) |
+
+`AppState.project_root` finns men används **bara för telemetri**
+(`.gnawtreewriter_tool_usage.json`) — den är inte en gräns för läsning.
+
+**Vad som faktiskt skyddar HTTP-ytan i dag:** bara bearer-token, och bara om den
+angivits (`--token` eller `MCP_TOKEN`). Utan token finns ingen autentisering alls.
+Default-bind är `127.0.0.1:8080` (loopback), vilket begränsar vem som når porten —
+men det är nätverksplacering, inte åtkomstkontroll.
+
+**Varför detta INTE är en bugg i stdio-vägen:** stdio-servern körs i samma process
+som klienten och är ingen nätverksgräns; att den läser vilken fil som helst är samma
+behörighet som agenten redan har. Skillnaden uppstår först när servern exponeras över
+HTTP för någon annan.
+
+**Status:** `obelagt` i den meningen att jag inte testat en riktig HTTP-exponering mot
+en främmande klient — men handler-koden är densamma (`serve_with_shutdown_root` →
+`rpc_handler`), så verktygens sökvägsbeteende är detsamma. Det som skiljer är bara
+token-kontrollen.
+
+**Om det är fel:** om någon kör `gnawtreewriter mcp serve --addr 0.0.0.0:8080` utan
+token på en delad maskin får vem som helst som når porten läsa vilken fil processen
+kan läsa, och `search_nodes` ger ett orakel för att hitta hemligheter utan att känna
+filnamnet. Det är exakt GnawRelays scenario.
+
+**Åtgärd krävs INNAN GTW exponeras över HTTP för någon annan.** Inte gjord — den här
+posten är en öppen tråd, inte ett löfte.
+
+---
+
 ## 2026-11-28 — färskhetsbedömningen: min egen fix skapade en NY motsägelse  ⚠️ två fixar krävdes
 
 **Påstående:** att byta `unwrap_or(false)` mot `unwrap_or(true)` räddar den falska
