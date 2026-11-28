@@ -144,7 +144,12 @@ som tyst konverterar "min sökning hittade inget" till "det finns inget".
 **Användbara förmågor för den som vill djupare (befintliga, inget nytt att bygga):**
 - `gnawdriver span` — hitta var ett namn nämns/definieras utan index, med
   certainty=definition vs candidate. Passar för att skilja en riktig referens från en
-  prosa-omnämnande i claim_scan-klasserna.
+  prosa-omnämnande i claim_scan-klasserna. **GRÄNS (mätt 2026-11-28):** certainty är en
+  radforms-heuristik, scope är src/, och den fångar inte alla definitionsformer. Mitt
+  stickprov gav "0 definitioner, allt omnämnande" för sju identifierare — korrekt läsning
+  är **"span fann ingen definition i src/ med sin heuristik"**, INTE "inga definitioner
+  existerar". `initialize` är t.ex. ett JSON-RPC-metodnamn (sträng), aldrig en Rust-fn —
+  dess avsaknad av definition säger inget om doc-påståendet.
 - `gnawdriver summarize` — gruppera och räkna poster ärligt om trunkering.
 
 **Ingen separat etapp:** detta är dokumenterat som en princip, inte en backlog. Nästa gång
