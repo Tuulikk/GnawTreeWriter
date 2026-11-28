@@ -102,6 +102,10 @@ DEREGISTER_LEFTOVER=0
 # The GnawRelay booking, if one was granted. Declared here so cleanup can test it under
 # `set -u` on every path — including the ones that never reach the booking step.
 RELAY_GROUP=""
+# Set by relay_reserve when coordination is in a state that is NOT an answer about
+# capacity (auth failure, outage, missing client). Read after the call to decide whether
+# to stop; declared here so an early exit path never trips `set -u`.
+RELAY_STOP=""
 gnawdriver_bin() {
     "${GNAWDRIVER_BIN:-$HOME/.cargo/builds/release/gnawdriver}" "$@"
 }
@@ -231,7 +235,10 @@ cleanup() {
     # IDEMPOTENT: we call this explicitly before printing RESULT, and the EXIT trap
     # calls it again. Every step tolerates "already done".
     local wt="$WT"
-    [[ -z "$wt" && -z "$TEMP_ID" ]] && return 0
+    # THE BOOKING IS PART OF THE LIFECYCLE even when no worktree was ever created
+    # (measured 2026-11-28 with a stub: a granted claim was never released because this
+    # guard returned early on "no worktree, no temp"). So the guard must also test it.
+    [[ -z "$wt" && -z "$TEMP_ID" && -z "$RELAY_GROUP" ]] && return 0
 
     # ORDER IS THE WHOLE POINT: DEREGISTER BEFORE RELEASING.
     #
@@ -342,13 +349,37 @@ git worktree add --detach "$WT" "$SHA" >/dev/null
 #   0 no_declaration     -> no booking was made (never a quiet "ok")
 #   3/4/5/6 auth/denied/unavailable/timeout -> NOT booked
 #
-# Unbooked does NOT abort the build: `heavy` still enforces the machine-wide cap, so the
-# work is bounded either way. What an unbooked build loses is the coordination that keeps
-# two agents from both taking a full slice — so it is stated, never hidden.
-RELAY_GROUP=""
+# THE FIVE FAILURE STATES DO NOT MEAN THE SAME THING, so they do not take the same path
+# (owner point 2026-11-28). Treating them alike would normalise an outage into a policy:
+#
+#   denied (4)          capacity is fine, the request was refused -> PROCEED. This is the
+#                       coordination working: someone else holds the window, and `heavy`
+#                       still caps us. Proceeding is what the booking exists to allow.
+#   timeout (6)         we asked and gave up -> PROCEED, but say we waited, because that
+#                       is a slow machine rather than a refusal.
+#   no_declaration (0)  nothing was asked -> PROCEED; there is no booking to fail.
+#   unavailable (5)     the coordinator is DOWN -> STOP by default. Not because the build
+#                       is dangerous (`heavy` still caps it), but because an outage that
+#                       silently becomes "build anyway" is how uncoordinated builds become
+#                       the norm. `GTW_ALLOW_UNCOORDINATED_BUILD=1` is the explicit,
+#                       visible override — a decision someone makes, not a default.
+#   auth_error (3)      we are not WHO WE CLAIM TO BE -> STOP. This is the one the owner
+#                       named: GnawRelay rotated the shared web key, and a script that
+#                       shrugs at 401 hides a broken credential from everyone. Fixing the
+#                       key is the answer; building through it is not.
+#
+# The policy for the two STOP cases is the CPU reviewer's and GnawRelay's to set, not
+# GTW's — asked, not decided. Until answered, this script refuses rather than decides.
+RELAY_STOP=""
 relay_reserve() {
     local bin="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
-    [[ -x "$bin" ]] || { echo "[dist-rev] booking: no relay-reserve.sh at $bin — no booking"; return 0; }
+    if [[ ! -x "$bin" ]]; then
+        # MISSING CLIENT is its own state: coordination may well be healthy, this machine
+        # just has no way to ask. Not the same as unavailable, so not the same message.
+        echo "[dist-rev] booking: NO CLIENT at $bin — coordination not attempted"
+        RELAY_STOP="missing_client"
+        return 0
+    fi
     # A NON-ZERO EXIT IS AN EXPECTED OUTCOME HERE, not a failure of this script.
     # `set -e` would abort on the command substitution before `rc` could ever be read
     # (measured 2026-11-28: the run died silently after `worktree add`, because the relay
@@ -367,19 +398,66 @@ relay_reserve() {
                 RELAY_GROUP="$(printf '%s' "$out" | sed -n 's/^RELAY_CLAIM_GROUP=//p' | head -1)"
                 echo "[dist-rev] booking: GRANTED ($RELAY_GROUP) — released in cleanup"
             else
-                echo "[dist-rev] booking: no booking made ($(printf '%s' "$out" | sed -n 's/^RELAY_RESULT=//p' | head -1))"
+                echo "[dist-rev] booking: nothing to book ($(printf '%s' "$out" | sed -n 's/^RELAY_RESULT=//p' | head -1)) — proceeding"
             fi
             ;;
-        3) echo "[dist-rev] booking: AUTH_ERROR — not booked (set GNAWRELAY_KEY)" ;;
-        4) echo "[dist-rev] booking: DENIED — no capacity, not booked" ;;
-        5) echo "[dist-rev] booking: UNAVAILABLE — GnawRelay is not answering, not booked" ;;
-        6) echo "[dist-rev] booking: TIMEOUT — gave up waiting, not booked" ;;
-        *) echo "[dist-rev] booking: unexpected exit $rc — not booked: $(printf '%s' "$out" | tail -1)" ;;
+        3)
+            echo "[dist-rev] booking: AUTH_ERROR — GnawRelay rejected our credentials." >&2
+            echo "[dist-rev]          This is NOT a capacity answer: we are not who we" >&2
+            echo "[dist-rev]          claim to be, so no coordination was attempted at all." >&2
+            echo "[dist-rev]          GnawRelay recently rotated the shared web key — the" >&2
+            echo "[dist-rev]          fix is GNAWRELAY_KEY, not a build. Coordinate with them." >&2
+            RELAY_STOP="auth_error"
+            ;;
+        4)
+            echo "[dist-rev] booking: DENIED — no capacity right now; proceeding under the" \
+                 "machine-wide cap ('heavy'), which is what the cap is for."
+            ;;
+        5)
+            echo "[dist-rev] booking: UNAVAILABLE — GnawRelay is not answering." >&2
+            echo "[dist-rev]          An outage must not silently become 'build anyway'." >&2
+            RELAY_STOP="unavailable"
+            ;;
+        6)
+            echo "[dist-rev] booking: TIMEOUT — waited and gave up; proceeding, but the" \
+                 "coordinator was slow rather than refusing."
+            ;;
+        *) echo "[dist-rev] booking: unexpected exit $rc — treating as an unknown state." >&2
+           RELAY_STOP="unexpected_$rc" ;;
     esac
-    echo "[dist-rev] booking is coordination, not enforcement: 'heavy' caps the build" \
-         "regardless, so this build stays bounded even unbooked."
 }
 relay_reserve
+
+# STOP ON THE STATES THAT MEAN SOMETHING IS BROKEN — unless a human said otherwise.
+#
+# The policy for these two is being coordinated with the CPU reviewer and GnawRelay;
+# until they answer, refusing is the honest default, because the alternative silently
+# redefines "coordinated build" to include "build nobody coordinated".
+if [[ -n "$RELAY_STOP" && "${GTW_ALLOW_UNCOORDINATED_BUILD:-0}" != "1" ]]; then
+    echo "" >&2
+    echo "STOPPAR: resurssamordningen är inte i ett användbart tillstånd ($RELAY_STOP)." >&2
+    echo "  'heavy' skulle fortfarande begränsa bygget, så detta handlar inte om" >&2
+    echo "  maskinens säkerhet — det handlar om att en trasig samordning inte ska bli" >&2
+    echo "  det nya normala." >&2
+    case "$RELAY_STOP" in
+        auth_error)
+            echo "  Åtgärd: koordinera med GnawRelay om den roterade webbnyckeln" >&2
+            echo "          (GNAWRELAY_KEY). Bygg inte förbi ett 401." ;;
+        unavailable)
+            echo "  Åtgärd: kontrollera att GnawRelay svarar på \$GNAWRELAY_BASE." ;;
+        missing_client)
+            echo "  Åtgärd: sätt GTW_RELAY_RESERVE till GnawRelays relay-reserve.sh." ;;
+        *)
+            echo "  Åtgärd: se meddelandet ovan." ;;
+    esac
+    echo "  Medvetet undantag: GTW_ALLOW_UNCOORDINATED_BUILD=1 (syns i utskriften)." >&2
+    echo "[dist-rev] RESULT fail:uncoordinated ($RELAY_STOP)" >&2
+    exit 4
+fi
+if [[ -n "$RELAY_STOP" ]]; then
+    echo "[dist-rev] booking: FORTSÄTTER trots $RELAY_STOP — medvetet undantag" \
+         "(GTW_ALLOW_UNCOORDINATED_BUILD=1)."
+fi
 
 echo "[dist-rev] building : CARGO_TARGET_DIR=$BUILD_ROOT"
 # THROUGH THE SHARED CPU BUDGET (CPU reviewer's `heavy`). Missing `heavy` is NOT a
