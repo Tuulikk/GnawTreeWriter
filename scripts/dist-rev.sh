@@ -336,47 +336,35 @@ fi
 echo "[dist-rev] worktree : $WT (isolated COMMITTED source; main tree untouched)"
 git worktree add --detach "$WT" "$SHA" >/dev/null
 
-# ASK GNAWRELAY FOR A RESOURCE WINDOW BEFORE BUILDING (owner direction 2026-11-28:
-# booking covers the WHOLE lifecycle, and coordination is not enforcement).
+# ASK GNAWRELAY FOR A RESOURCE WINDOW BEFORE BUILDING.
 #
-# The distinction matters, and `heavy` proves it: that helper has ZERO code references
-# to GnawRelay (measured — only a shared conf file), so it enforces the CPU budget with
-# GnawRelay down. Booking is therefore a separate question: "may I compete for the
-# shared capacity right now?".
+# THE DISTINCTION THAT MATTERS: booking is not a formality that `heavy` makes redundant.
+# `heavy` enforces a CEILING (this machine cannot be saturated). Booking enforces
+# ALLOCATION (this build was granted the capacity now). A ceiling without allocation lets
+# every agent run at the ceiling simultaneously — which is exactly what coordination
+# exists to prevent, and why "heavy still caps us" is NOT a reason to build unbooked.
 #
-# Every outcome is distinguished, and NONE of them silently means "booked":
-#   0 granted            -> we hold a claim group, released in cleanup
-#   0 no_declaration     -> no booking was made (never a quiet "ok")
-#   3/4/5/6 auth/denied/unavailable/timeout -> NOT booked
+# So: ONLY A GRANTED BOOKING PROCEEDS. Every other outcome means the resources were not
+# allocated to us, and building anyway would take them from whoever they were allocated
+# to. That is not a policy GTW gets to soften.
 #
-# THE FIVE FAILURE STATES DO NOT MEAN THE SAME THING, so they do not take the same path
-# (owner point 2026-11-28). Treating them alike would normalise an outage into a policy:
+#   granted    -> build, having recorded the claim group, released in cleanup.
+#   denied     -> DO NOT BUILD. Someone else holds the window; respect the allocation.
+#   timeout    -> DO NOT BUILD. We asked and were never granted.
+#   no_declaration -> DO NOT BUILD. It must not become the quiet path around coordination.
+#   unavailable -> DO NOT BUILD. The coordinator cannot be asked, so nothing was granted.
+#   auth_error -> DO NOT BUILD. We are not who we claim to be; fix the key, not the build.
 #
-#   denied (4)          capacity is fine, the request was refused -> PROCEED. This is the
-#                       coordination working: someone else holds the window, and `heavy`
-#                       still caps us. Proceeding is what the booking exists to allow.
-#   timeout (6)         we asked and gave up -> PROCEED, but say we waited, because that
-#                       is a slow machine rather than a refusal.
-#   no_declaration (0)  nothing was asked -> PROCEED; there is no booking to fail.
-#   unavailable (5)     the coordinator is DOWN -> STOP by default. Not because the build
-#                       is dangerous (`heavy` still caps it), but because an outage that
-#                       silently becomes "build anyway" is how uncoordinated builds become
-#                       the norm. `GTW_ALLOW_UNCOORDINATED_BUILD=1` is the explicit,
-#                       visible override — a decision someone makes, not a default.
-#   auth_error (3)      we are not WHO WE CLAIM TO BE -> STOP. This is the one the owner
-#                       named: GnawRelay rotated the shared web key, and a script that
-#                       shrugs at 401 hides a broken credential from everyone. Fixing the
-#                       key is the answer; building through it is not.
-#
-# The policy for the two STOP cases is the CPU reviewer's and GnawRelay's to set, not
-# GTW's — asked, not decided. Until answered, this script refuses rather than decides.
+# WHAT THE AGENT DOES INSTEAD (owner direction: do other productive work, or wait without
+# blocking the whole session) — GnawRelay's own `--async` mode exists for this and is used
+# as-is, not reimplemented: it returns immediately with a job file and polls in the
+# background, so a denied or waiting agent can carry on with plan work and check back.
 RELAY_STOP=""
+RELAY_GRANTED=0
 relay_reserve() {
     local bin="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
     if [[ ! -x "$bin" ]]; then
-        # MISSING CLIENT is its own state: coordination may well be healthy, this machine
-        # just has no way to ask. Not the same as unavailable, so not the same message.
-        echo "[dist-rev] booking: NO CLIENT at $bin — coordination not attempted"
+        echo "[dist-rev] booking: NO CLIENT at $bin — nothing can be granted" >&2
         RELAY_STOP="missing_client"
         return 0
     fi
@@ -396,67 +384,68 @@ relay_reserve() {
         0)
             if printf '%s' "$out" | grep -q 'RELAY_RESULT=granted'; then
                 RELAY_GROUP="$(printf '%s' "$out" | sed -n 's/^RELAY_CLAIM_GROUP=//p' | head -1)"
+                RELAY_GRANTED=1
                 echo "[dist-rev] booking: GRANTED ($RELAY_GROUP) — released in cleanup"
             else
-                echo "[dist-rev] booking: nothing to book ($(printf '%s' "$out" | sed -n 's/^RELAY_RESULT=//p' | head -1)) — proceeding"
+                echo "[dist-rev] booking: NOT GRANTED ($(printf '%s' "$out" | sed -n 's/^RELAY_RESULT=//p' | head -1))" >&2
+                RELAY_STOP="not_granted"
             fi
             ;;
         3)
             echo "[dist-rev] booking: AUTH_ERROR — GnawRelay rejected our credentials." >&2
-            echo "[dist-rev]          This is NOT a capacity answer: we are not who we" >&2
-            echo "[dist-rev]          claim to be, so no coordination was attempted at all." >&2
-            echo "[dist-rev]          GnawRelay recently rotated the shared web key — the" >&2
-            echo "[dist-rev]          fix is GNAWRELAY_KEY, not a build. Coordinate with them." >&2
+            echo "[dist-rev]          This is not a capacity answer: we are not who we claim" >&2
+            echo "[dist-rev]          to be, so nothing was granted. GnawRelay rotated the" >&2
+            echo "[dist-rev]          shared web key — the fix is GNAWRELAY_KEY." >&2
             RELAY_STOP="auth_error"
             ;;
         4)
-            echo "[dist-rev] booking: DENIED — no capacity right now; proceeding under the" \
-                 "machine-wide cap ('heavy'), which is what the cap is for."
+            echo "[dist-rev] booking: DENIED — the capacity was not allocated to this build." >&2
+            echo "[dist-rev]          Someone else holds the window. Proceeding would take it" >&2
+            echo "[dist-rev]          from them, so this does NOT build." >&2
+            RELAY_STOP="denied"
             ;;
         5)
-            echo "[dist-rev] booking: UNAVAILABLE — GnawRelay is not answering." >&2
-            echo "[dist-rev]          An outage must not silently become 'build anyway'." >&2
+            echo "[dist-rev] booking: UNAVAILABLE — GnawRelay is not answering, so no" >&2
+            echo "[dist-rev]          capacity could be granted." >&2
             RELAY_STOP="unavailable"
             ;;
         6)
-            echo "[dist-rev] booking: TIMEOUT — waited and gave up; proceeding, but the" \
-                 "coordinator was slow rather than refusing."
+            echo "[dist-rev] booking: TIMEOUT — asked for a window and was never granted one." >&2
+            RELAY_STOP="timeout"
             ;;
-        *) echo "[dist-rev] booking: unexpected exit $rc — treating as an unknown state." >&2
+        *) echo "[dist-rev] booking: unexpected exit $rc — nothing granted." >&2
            RELAY_STOP="unexpected_$rc" ;;
     esac
 }
 relay_reserve
 
-# STOP ON THE STATES THAT MEAN SOMETHING IS BROKEN — unless a human said otherwise.
+# NOT GRANTED MEANS NO BUILD. This is the allocation rule, not a GTW preference.
 #
-# The policy for these two is being coordinated with the CPU reviewer and GnawRelay;
-# until they answer, refusing is the honest default, because the alternative silently
-# redefines "coordinated build" to include "build nobody coordinated".
-if [[ -n "$RELAY_STOP" && "${GTW_ALLOW_UNCOORDINATED_BUILD:-0}" != "1" ]]; then
+# The next step is NOT "proceed anyway": it is to do other productive work, or wait for
+# capacity without blocking the session — using GnawRelay's own mechanism rather than
+# inventing a spinner:
+#
+#   "$RELAY_BIN" --async        # returns at once with a job file, polls in background
+#   "$RELAY_BIN" --wait         # blocks until granted or --max-wait expires
+#
+# Neither is started automatically here: choosing to wait is the agent's (or operator's)
+# decision, and a script that silently blocks for 15 minutes would be its own problem.
+if [[ "$RELAY_GRANTED" -ne 1 ]]; then
     echo "" >&2
-    echo "STOPPAR: resurssamordningen är inte i ett användbart tillstånd ($RELAY_STOP)." >&2
-    echo "  'heavy' skulle fortfarande begränsa bygget, så detta handlar inte om" >&2
-    echo "  maskinens säkerhet — det handlar om att en trasig samordning inte ska bli" >&2
-    echo "  det nya normala." >&2
-    case "$RELAY_STOP" in
-        auth_error)
-            echo "  Åtgärd: koordinera med GnawRelay om den roterade webbnyckeln" >&2
-            echo "          (GNAWRELAY_KEY). Bygg inte förbi ett 401." ;;
-        unavailable)
-            echo "  Åtgärd: kontrollera att GnawRelay svarar på \$GNAWRELAY_BASE." ;;
-        missing_client)
-            echo "  Åtgärd: sätt GTW_RELAY_RESERVE till GnawRelays relay-reserve.sh." ;;
-        *)
-            echo "  Åtgärd: se meddelandet ovan." ;;
-    esac
-    echo "  Medvetet undantag: GTW_ALLOW_UNCOORDINATED_BUILD=1 (syns i utskriften)." >&2
-    echo "[dist-rev] RESULT fail:uncoordinated ($RELAY_STOP)" >&2
+    echo "INGET BYGGE: bokningen beviljades inte ($RELAY_STOP)." >&2
+    echo "  Resurserna är inte tilldelade detta bygge. 'heavy' skulle hålla maskinen" >&2
+    echo "  under taket, men ett tak är inte en tilldelning — att bygga ändå tar" >&2
+    echo "  kapacitet från den som fick den." >&2
+    echo "" >&2
+    echo "  Gör annat produktivt arbete, eller vänta på kapacitet:" >&2
+    echo "    $RELAY_BIN --async     # återvänder direkt med en jobbfil" >&2
+    echo "    $RELAY_BIN --wait      # blockerar tills beviljad eller --max-wait" >&2
+    echo "" >&2
+    echo "  Det finns INGET env-undantag i GTW för att bygga okoordinerat: ett sådant" >&2
+    echo "  undantag måste följa en gemensamt beslutad policy, inte den här scriptens" >&2
+    echo "  eller agentens egen bedömning. Samråd pågår med CPU-granskaren och GnawRelay." >&2
+    echo "[dist-rev] RESULT no-booking ($RELAY_STOP)" >&2
     exit 4
-fi
-if [[ -n "$RELAY_STOP" ]]; then
-    echo "[dist-rev] booking: FORTSÄTTER trots $RELAY_STOP — medvetet undantag" \
-         "(GTW_ALLOW_UNCOORDINATED_BUILD=1)."
 fi
 
 echo "[dist-rev] building : CARGO_TARGET_DIR=$BUILD_ROOT"
