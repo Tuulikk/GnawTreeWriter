@@ -349,9 +349,18 @@ RELAY_GROUP=""
 relay_reserve() {
     local bin="${GTW_RELAY_RESERVE:-/mnt/secret-stash2/Drive/dev/Gnaw-Software/GnawRelay/clients/gtw/relay-reserve.sh}"
     [[ -x "$bin" ]] || { echo "[dist-rev] booking: no relay-reserve.sh at $bin — no booking"; return 0; }
+    # A NON-ZERO EXIT IS AN EXPECTED OUTCOME HERE, not a failure of this script.
+    # `set -e` would abort on the command substitution before `rc` could ever be read
+    # (measured 2026-11-28: the run died silently after `worktree add`, because the relay
+    # answered 401 with exit 3 by design). Wrapping in `if` disables `set -e` for THIS
+    # command only and captures the real status — `|| true` would have flattened it to 0
+    # and reported every auth error as success.
     local out rc
-    out="$("$bin" --declaration "${RELAY_DECLARATION:-}" --amount "${RELAY_CPU_PCT:-600}" 2>&1)"
-    rc=$?
+    if out="$("$bin" --declaration "${RELAY_DECLARATION:-}" --amount "${RELAY_CPU_PCT:-600}" 2>&1)"; then
+        rc=0
+    else
+        rc=$?
+    fi
     case "$rc" in
         0)
             if printf '%s' "$out" | grep -q 'RELAY_RESULT=granted'; then
