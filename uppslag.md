@@ -66,6 +66,41 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — PRINCIP: en sökning kan bara påstå vad dess omfattning täcker  ⚠️ gäller alla förmågor
+
+**Operatörens formulering:** skilj mellan att ingen extern konsument **hittats** och att
+ingen extern konsument **existerar**. Undersökningens omfattning behöver bära slutsatsen.
+
+**Detta är samma lärdom som stale-problematiken**, på en annan yta:
+
+| Kontroll | Beviskälla den läser | Vad den INTE ser | Fel påstående om den glöms |
+|---|---|---|---|
+| binary freshness | byggträdets `src/` | att trädet är raderat | "matches source" trots 4 ändrade filer |
+| island-scan | prod-filer under `src/` | tests/, examples/, docs/, konsumenter utanför repot | "never wired" om 15 av 15 som används internt |
+| claim-scan | storens truth sets | parametrar, env-variabler, externa projekt, prosa | "lie-candidate" om 20 av 21 som inte är lögner |
+
+**Formulering att leta efter i kod:** "no X found" utan att säga VAR. Det är en förkortning
+som tyst konverterar "min sökning hittade inget" till "det finns inget".
+
+**Rätt mönster, nu i koden:**
+- `island_scan` namnger sitt scope i vartenda fynd och i noten, och listar vad som INTE
+  täcks (`'src/'` täcker inte tests/examples/docs/utifrån).
+- `claim_scan` säger vilken KLASS frågan tillhör (store-gap / externt projekt / prosa i
+  kod-font) i stället för att leda med den inkriminerande tolkningen.
+- `doctor` skiljer stale / cannot-verify och rapporterar okunskap som stale, aldrig frisk.
+
+**Användbara förmågor för den som vill djupare (befintliga, inget nytt att bygga):**
+- `gnawdriver span` — hitta var ett namn nämns/definieras utan index, med
+  certainty=definition vs candidate. Passar för att skilja en riktig referens från en
+  prosa-omnämnande i claim_scan-klasserna.
+- `gnawdriver summarize` — gruppera och räkna poster ärligt om trunkering.
+
+**Ingen separat etapp:** detta är dokumenterat som en princip, inte en backlog. Nästa gång
+en ny förmåga skrivs ska frågan ställas vid design: *vilken beviskälla läser den, och vad
+säger den när källan är smal?*
+
+---
+
 ## 2026-11-28 — bokningspolicyn: jag implementerade och pushade ett beslut innan samrådet var klart  ⚠️ PROCESS + rättat
 
 **Vad jag gjorde fel:** jag skrev i commit-meddelandet att policyn var "frågad, inte
@@ -77,7 +112,7 @@ beslutad" — medan jag redan hade implementerat och pushat den. Att **initiera*
 
 | | Vad det gör |
 |---|---|
-| `heavy` | verkställer ett **tak** — maskinen kan inte mättas |
+| `heavy` | verkställer ett **tak** — detta arbete bidrar inte till mättnad |
 | bokningen | verkställer en **tilldelning** — det här bygget fick kapaciteten NU |
 
 Ett tak utan tilldelning låter varje agent köra vid taket samtidigt, vilket är precis vad
