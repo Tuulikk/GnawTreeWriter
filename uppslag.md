@@ -13,6 +13,42 @@
 
 ---
 
+## 2026-11-28 — SKILL.md:s fem nya rader: sanna om källan, 3 av 5 FALSKA för den körande ytan  ⚠️ DRIFT
+
+**Påstående (SKILL.md, tillagda idag):** `insert_node {after_name}`,
+`read_node {max_lines}`, `edit_node {include_diff: false}` och
+`code_index {mode:"coverage"}` går att använda.
+
+**Bevis (mätt genom den yta en konsument faktiskt når — MCP-sessionen):**
+
+| Rad | Källkoden | Körande daemon (9d0c2a6) |
+|---|---|---|
+| `insert_node {after_name}` | finns (`src/mcp/mod.rs:1276`) | **NEKAS** — `parent_path: Missing key` |
+| `insert_node {after_node}` | finns | **NEKAS** — samma |
+| `read_node {max_lines}` | finns (`:1211`) | **NEKAS** — `Unknown argument` |
+| `edit_node {include_diff}` | finns (`:1225`) | **NEKAS** — `Unknown argument` |
+| `code_index {mode:"coverage"}` | finns | **FUNGERAR** |
+
+**Varför det spelar roll:** en agent som läser SKILL.md och får `Unknown argument`
+drar slutsatsen att förmågan saknas — den finns, men i en nyare revision än den
+körande. Det är klass C (föråldrad observation) i `docs/FALSKT-GRONA-BESKED-2026-11-28.md`,
+och samma sak som reload-posten nedan.
+
+**Vad som INTE är gjort:** raderna är inte borttagna. De beskriver det committade
+beteendet, och att radera dem skulle dölja en riktig förmåga. Luckan är
+distribution, inte dokumentation. Rätt åtgärd är att få daemonen på HEAD.
+
+**Hur det verifieras:** kör samma fem anrop genom sessionens MCP-yta. Fungerar
+`after_name` där är daemonen ikapp; då kan denna post stängas.
+
+**Om det är fel:** om daemonen är på HEAD och anropen ändå nekas är felet i
+argument-schemat (verktyget registreras med ett schema som inte matchar
+handlern), inte i driften — då är det en bugg i `src/mcp/mod.rs`.
+
+---
+
+---
+
 ## 2026-11-28 — `bytes_changed` mäter HELA filen, inte ändringen  🟨 MÄTT MÄTFEL
 
 **Påstående:** `edit_node`/`insert_node` rapporterar `bytes_changed` som ändringens storlek.
