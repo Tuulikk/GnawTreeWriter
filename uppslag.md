@@ -66,6 +66,49 @@ annorlunda `Cargo.lock`-hantering) kan artefakten avvika. Kontroll: jämför
 
 ---
 
+## 2026-11-28 — bokningspolicyn: jag implementerade och pushade ett beslut innan samrådet var klart  ⚠️ PROCESS + rättat
+
+**Vad jag gjorde fel:** jag skrev i commit-meddelandet att policyn var "frågad, inte
+beslutad" — medan jag redan hade implementerat och pushat den. Att **initiera** ett samråd
+är inte att **genomföra** det. Operatören påpekade det, korrekt.
+
+**Det sakliga felet, som var värre än processfelet:** jag behandlade `denied` som "fortsätt,
+`heavy` caps ändå". Det blandar ihop två saker:
+
+| | Vad det gör |
+|---|---|
+| `heavy` | verkställer ett **tak** — maskinen kan inte mättas |
+| bokningen | verkställer en **tilldelning** — det här bygget fick kapaciteten NU |
+
+Ett tak utan tilldelning låter varje agent köra vid taket samtidigt, vilket är precis vad
+samordningen finns för att förhindra. Så taket är **inte** ett skäl att bygga obokat.
+
+**Rättat:** endast `granted` bygger. `denied` = kapaciteten tilldelades inte oss; att bygga
+ändå tar den från den som fick den. `timeout`, `no_declaration`, `unavailable`, `auth_error`
+= inget beviljades. Verifierat med stubbar: sex tillstånd, endast ett bygger.
+
+**`GTW_ALLOW_UNCOORDINATED_BUILD` är BORTTAGEN**, inte default-avstängd. Den var jag som gav
+ett skript rätt att avgöra när samordningen får kringgås. Ett undantag ska följa en
+gemensamt beslutad policy, inte agentens bedömning av vad som är bekvämt. En oanvänd
+kringgång är fortfarande en kringgång.
+
+**Agenten gör annat i stället:** vägran meddelar GnawRelays befintliga `--async` (returnerar
+direkt med jobbfil, pollar i bakgrunden) och `--wait`. Ingen av dem startas automatiskt —
+att välja att vänta är agentens eller operatörens beslut, och ett skript som tyst blockerar
+i 15 minuter vore sitt eget problem.
+
+**Kvar hos andra (inte implementerat här):**
+- underhållsläge så `unavailable` kan skilja planerat från oavsiktligt — frågat GnawRelay
+- identitet i bokningen (vem bygger, vilken revision) — frågat GnawRelay
+- om två okoordinerade byggen i samma slice kan överskrida 960% — frågat CPU-granskaren
+- vilken reservpolicy som ska gälla — CPU-granskarens och GnawRelays beslut, inte GTW:s
+
+**Om det är fel:** om en legitim distribution behöver ske medan GnawRelay är nere finns nu
+ingen väg i GTW. Det är avsiktligt: vägen ska vara en gemensamt beslutad policy, inte en
+miljövariabel jag hittade på.
+
+---
+
 ## 2026-11-28 — GnawRelays kompositionsfynd: `file_path` var obegränsad — nu gränsad på nätverksytan  ✅ åtgärdat
 
 **GnawRelays fråga (postlådan):** de exponerade GTW:s `search` bakom en HTTP-endpoint
