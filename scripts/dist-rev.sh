@@ -98,11 +98,7 @@ BUILD_ROOT="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
 # another parser (§34.5).
 WT=""
 TEMP_ID=""
-release_temp() {
-    if [[ -n "$TEMP_ID" ]]; then
-        gnawdriver_bin temp release --name "$TEMP_ID" >/dev/null 2>&1 || true
-    fi
-}
+DEREGISTER_LEFTOVER=0
 gnawdriver_bin() {
     "${GNAWDRIVER_BIN:-$HOME/.cargo/builds/release/gnawdriver}" "$@"
 }
@@ -200,16 +196,56 @@ else
 fi
 
 cleanup() {
-    git worktree remove --force "$WT" >/dev/null 2>&1 || true
+    # IDEMPOTENT: we call this explicitly before printing RESULT, and the EXIT trap
+    # calls it again. Every step tolerates "already done".
+    local wt="$WT"
+    [[ -z "$wt" && -z "$TEMP_ID" ]] && return 0
+
+    # ORDER IS THE WHOLE POINT: DEREGISTER BEFORE RELEASING.
+    #
+    # `temp release` DESTROYS the directory (measured: `"outcome": "destroyed"`). If it
+    # ran first, `git worktree remove` would find no directory and git would keep the
+    # registration in `.git/worktrees/` — an orphan entry naming a path that no longer
+    # exists. So git goes first, always.
+    #
+    # And if git STILL fails (a destroyed tree, a locked entry), `worktree prune` is the
+    # existing git mechanism for exactly that: it drops registrations whose directory is
+    # gone. Reaching for it rather than inventing bookkeeping.
+    if [[ -n "$wt" ]]; then
+        git worktree remove --force "$wt" >/dev/null 2>&1 || true
+        git worktree prune >/dev/null 2>&1 || true
+
+        # The removal is not trusted to have worked: verify that the registration is
+        # actually gone, and say so loudly if it is not. A silent leftover is the failure
+        # this whole section exists to prevent.
+        if git worktree list --porcelain 2>/dev/null | grep -qxF "worktree $wt"; then
+            echo "[dist-rev] VARNING: git worktree-registreringen finns kvar: $wt" >&2
+            echo "[dist-rev]          avregistrera med: git worktree remove --force $wt" >&2
+            DEREGISTER_LEFTOVER=1
+        fi
+    fi
+
     # A managed resource is RELEASED, not deleted by us: the lifecycle owns the tree.
     # Only the plain-directory fallback is removed here.
     if [[ -n "$TEMP_ID" ]]; then
         gnawdriver_bin temp release --name "$TEMP_ID" >/dev/null 2>&1 || true
-    else
-        rmdir "$(dirname "$WT")" >/dev/null 2>&1 || true
+    elif [[ -n "$wt" ]]; then
+        rmdir "$(dirname "$wt")" >/dev/null 2>&1 || true
     fi
+
+    # Cleared only AFTER both steps, so a rerun releases nothing and warns about nothing.
+    TEMP_ID=""
+    WT=""
 }
+
+# EXIT alone is not enough: a SIGTERM/SIGINT/SIGHUP kills bash WITHOUT running the EXIT
+# trap, so the worktree and the temp resource would both be left behind — and the temp
+# resource is exactly the kind of leftover the reaper, not us, would then have to find.
+# Each signal handler cleans up and then exits with the conventional status.
 trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+trap 'cleanup; exit 129' HUP
 
 # The dry run sits AFTER the freshness decision, so it reports what would actually
 # happen for THIS revision — including "nothing to build". Putting it first (as it was)
@@ -225,12 +261,38 @@ if [[ "$MODE" == "--dry-run" ]]; then
     exit 0
 fi
 
+# SWEEP ORPHANS FROM EARLIER HARD KILLS BEFORE ADDING OURS.
+#
+# A SIGKILL / OOM cannot be trapped, so a previous run can leave a registration whose
+# directory is gone — and Gnawdriver's reaper then destroys the directory on expiry with
+# no knowledge of git, making that registration permanent. `git worktree prune` is the
+# existing git mechanism for exactly this state, so we run it here rather than invent
+# bookkeeping: it only drops entries whose directory no longer exists, and cannot touch
+# a live worktree.
+git worktree prune >/dev/null 2>&1 || true
+
 echo "[dist-rev] worktree : $WT (isolated COMMITTED source; main tree untouched)"
 git worktree add --detach "$WT" "$SHA" >/dev/null
 
 echo "[dist-rev] building : CARGO_TARGET_DIR=$BUILD_ROOT"
-CARGO_TARGET_DIR="$BUILD_ROOT" cargo build --release --manifest-path "$WT/Cargo.toml" \
-    --features ai,mcp 2>&1 | tail -3
+# THROUGH THE SHARED CPU BUDGET (CPU reviewer's `heavy`, 2026-11-28). No local
+# threshold is invented: absent `heavy`, the build runs unchanged and says so — a
+# missing tool must never look like a budget.
+if command -v heavy >/dev/null 2>&1; then
+    CARGO_TARGET_DIR="$BUILD_ROOT" heavy build -- cargo build --release \
+        --manifest-path "$WT/Cargo.toml" --features ai,mcp 2>&1 | tail -3
+    BUILD_RC="${PIPESTATUS[0]}"
+else
+    echo "[dist-rev] VARNING: 'heavy' saknas — bygger utan gemensam CPU-budget." >&2
+    CARGO_TARGET_DIR="$BUILD_ROOT" cargo build --release \
+        --manifest-path "$WT/Cargo.toml" --features ai,mcp 2>&1 | tail -3
+    BUILD_RC="${PIPESTATUS[0]}"
+fi
+if [[ "$BUILD_RC" -ne 0 ]]; then
+    echo "FEL: bygget misslyckades (RC=$BUILD_RC)." >&2
+    echo "[dist-rev] RESULT fail:build" >&2
+    exit "$BUILD_RC"
+fi
 
 ART="$BUILD_ROOT/release/gnawtreewriter"
 [[ -x "$ART" ]] || { echo "FEL: artefakten saknas: $ART" >&2; echo "[dist-rev] RESULT fail:build"; exit 1; }
@@ -256,4 +318,14 @@ echo "[dist-rev] installing over ~/.cargo/bin/gnawtreewriter"
 install -m 755 "$ART" "$HOME/.cargo/bin/gnawtreewriter"
 
 echo "[dist-rev] installed: $("$HOME/.cargo/bin/gnawtreewriter" --version 2>/dev/null || echo '?')"
+
+# CLEAN UP BEFORE REPORTING, so `RESULT` describes the actual end state rather than
+# what we hope the EXIT trap will do after the line is printed. cleanup() is idempotent
+# (every step tolerates "already gone"), so the trap running it again is harmless.
+cleanup
+if [[ "$DEREGISTER_LEFTOVER" -eq 1 ]]; then
+    echo "[dist-rev] RESULT ok-with-warning ($SHORT) — installerad, men git-worktree-" >&2
+    echo "           registreringen kunde inte tas bort; se varningen ovan." >&2
+    exit 1
+fi
 echo "[dist-rev] RESULT ok ($SHORT)"

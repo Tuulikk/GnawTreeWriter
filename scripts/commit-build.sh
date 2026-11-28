@@ -59,8 +59,28 @@ echo "[commit-build] HEAD = $REV"
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cargo/builds}"
 
+# TUNGT ARBETE GÅR GENOM DEN GEMENSAMMA CPU-BUDGETEN (operatören 2026-11-28).
+#
+# `heavy` (CPU-granskarens helper) är den gemensamma startpunkten: den lägger
+# kommandot i rätt systemd-slice så att budgeten VERKSTÄLLS, inte bara
+# dokumenteras. Vi bygger ingen egen tröskel — saknas `heavy` körs kommandot
+# oförändrat och det sägs högt, så ett saknat verktyg aldrig ser ut som en budget.
+#
+# Nästling är säker: `heavy` inne i en agent-slice kör kommandot direkt och
+# ärver den strikta budgeten (mätt i helpern), så ett anrop härifrån kan inte
+# kringgå ett yttre tak.
+run_heavy() {
+    local kind="$1"; shift
+    if command -v heavy >/dev/null 2>&1; then
+        heavy "$kind" -- "$@"
+    else
+        echo "[commit-build] VARNING: 'heavy' saknas — kör utan gemensam CPU-budget." >&2
+        "$@"
+    fi
+}
+
 # 2. Tester (GTW:s enda gate — ingen deploy-grind finns).
-cargo test --release
+run_heavy test cargo test --release
 rc=$?
 if [[ $rc -ne 0 ]]; then
     echo "FEL: cargo test misslyckades (RC=$rc) — bygges avbruten." >&2
@@ -69,7 +89,7 @@ if [[ $rc -ne 0 ]]; then
 fi
 
 # 3. Bygg release.
-cargo build --release
+run_heavy build cargo build --release
 rc=$?
 if [[ $rc -ne 0 ]]; then
     echo "FEL: cargo build --release misslyckades (RC=$rc)." >&2
