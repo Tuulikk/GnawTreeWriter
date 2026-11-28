@@ -1771,6 +1771,25 @@ async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Er
     let rows = r["situations"].as_array().unwrap();
     assert!(rows.iter().any(|s| s["tool"] == "undo"));
 
+    // THE TEXT MUST CARRY THE GUIDANCE, NOT ONLY ITS COUNT (2026-11-28).
+    //
+    // The payload was always complete, so this suite passed while a host that
+    // renders content[0].text alone (the Code Mode wrapper does) received
+    // "6 situation(s). Pick the tool..." and nothing else. Asserting the data
+    // field alone is how that gap stayed invisible: the answer was true about
+    // its own question and useless for the one asked.
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("TOOL:") && text.contains("EXAMPLE:"),
+        "guide's TEXT must list the situations, not just count them — a host \
+         reading only content[0].text saw {} bytes: {text}",
+        text.len()
+    );
+    assert!(
+        text.contains("undo"),
+        "the matched row must appear in the text: {text}"
+    );
+
     // guide no-match: loud, not empty.
     let r = post(call("guide", json!({"situation": "zzz impossible"}))).await;
     assert_eq!(r.get("isError"), Some(&json!(true)));

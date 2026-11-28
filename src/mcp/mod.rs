@@ -6489,11 +6489,31 @@ or list_nodes for a flat index of this file.",
                 situation.unwrap_or("")
             ));
         }
+        // THE TEXT MUST CARRY THE ANSWER, NOT ONLY ITS COUNT.
+        //
+        // Measured 2026-11-28 through the MCP surface: the whole answer was
+        // "23 situation(s). Pick the tool, copy the example, then preview before
+        // writing." — the rows themselves existed only in the JSON payload. A
+        // host that renders content[0].text alone (the Code Mode wrapper does)
+        // saw a NUMBER where the guidance should be. That is the count-instead-
+        // of-content class from docs/FALSKT-GRONA-BESKED-2026-11-28.md §2c: true
+        // about its own question ("how many?") and useless for the one asked
+        // ("which tool?"). The rows were always available, so this is a
+        // presentation fix, not a capability one.
+        let mut text = format!(
+            "{} situation(s). Pick the tool, copy the example, then preview before writing.",
+            rows.len()
+        );
+        for r in &rows {
+            text.push_str(&format!(
+                "\n\n- WHEN: {}\n  TOOL: {}\n  EXAMPLE: {}",
+                r.get("when").and_then(Value::as_str).unwrap_or(""),
+                r.get("tool").and_then(Value::as_str).unwrap_or(""),
+                r.get("example").and_then(Value::as_str).unwrap_or("")
+            ));
+        }
         tool_success(
-            format!(
-                "{} situation(s). Pick the tool, copy the example, then preview before writing.",
-                rows.len()
-            ),
+            text,
             Some(json!({"situations": rows, "count": rows.len(), "source": "SKILL.md mirror"})),
         )
     }
