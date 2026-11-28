@@ -9,6 +9,38 @@
 > Format: datum | anrop (parametrar) | förväntat | faktiskt | kontext |
 > omväg som användes | bedömning (fylls vid triage).
 
+## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen
+
+**Kontext:** GTW 0.26.1 (debug, senare commit), dogfooding av `insert_node`/`edit_node` på
+`uppslag.md` och `src/core/code_index_db.rs`.
+
+| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+|---|---|---|---|
+| `insert_node` | `file_path: "uppslag.md"`, `after_node: "0.2"`, `content: <35-raders sektion>` | `bytes_changed` ≈ ändringens storlek (~2 400) | **`bytes_changed: 88052`** — filens totala storlek |
+| `edit_node` | `file_path: "src/core/code_index_db.rs"`, `node_path: "51"`, `content: 'pub const EXTRACTOR_VERSION: &str = "7";'` | `bytes_changed` ≈ 1 byte | diff-texten säger **"2058 lines, 82575 bytes"**, medan `git diff --stat` visar **1 insertion, 1 deletion** |
+
+**Verifiering att ändringen själv var korrekt:** `git diff --stat uppslag.md` → `35
+insertions(+)`, `git diff \| grep -c "^-"` → 0 borttagningar, rubrikantal 47 → 48.
+Filen var intakt; det är MÄTTET som är fel.
+
+**Omväg som användes:** ingen — ändringen gick genom GTW. Mätfelet upptäcktes genom att
+`git diff` jämfördes med svaret.
+
+**Bedömning (vid triage):**
+- [ ] Använt fel?
+- [x] Bugg — fältet mäter filstorlek, inte delta
+- [ ] Saknad funktion?
+- [ ] Under förmåga?
+
+**Varför det spelar roll:** en konsument som loggar `bytes_changed` för att upptäcka stora
+ändringar får ett tal som alltid är filstorleken. Det är samma klass som de falskt gröna
+beskeden: korrekt om sin egen fråga (filens storlek), presenterat som svar på en annan
+(ändringens storlek). Namnet lovar en sak, värdet en annan — samma sjukdom som
+`sökvägshash i en kolumn som heter file_hash` (uppslag 2026-11-11).
+
+**Möjliga rättelser:** mät faktiskt delta (before/after kalkyleras redan för diffen), eller
+döp om fältet till `file_bytes` så namnet säger vad det mäter. Det senare är billigare och
+lika ärligt.
 ---
 
 ## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade
@@ -2653,7 +2685,6 @@ attribut.
 motsvarigheten. Ett flerradsblock mot ett brett mönster borde kräva
 `unique: true` eller ett explicit antal. Klass (d): verktyget lever under vad
 det borde när mönstret är uppenbart brett.
-
 
 
 
