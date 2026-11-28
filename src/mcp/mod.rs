@@ -2538,6 +2538,37 @@ pub mod mcp_server {
         res
     }
 
+    /// Render a diff for the READABLE part of an answer, capped.
+    ///
+    /// The diff is also carried in full as `data.diff`; putting it verbatim in `text`
+    /// as well sent it TWICE. Measured 2026-11-28 on a 60-line body edit: a 5.9 kB
+    /// answer in which every diff line appeared twice, and across the session's 83
+    /// edit_node calls that is ~17 MB (one answer 877 kB).
+    ///
+    /// Nothing is lost — the field keeps the whole diff. This only stops the readable
+    /// summary from paying for it twice, and says so when it truncates, so a reader
+    /// never mistakes a shortened view for the whole change.
+    fn diff_for_text(diff: &str, limit: usize) -> String {
+        if diff.len() <= limit {
+            return format!("Diff:\n{diff}");
+        }
+        let mut head = String::new();
+        for line in diff.lines() {
+            if head.len() + line.len() + 1 > limit {
+                break;
+            }
+            head.push_str(line);
+            head.push('\n');
+        }
+        format!(
+            "Diff: {} lines, {} bytes — the FULL diff is in the `diff` field (first {} line(s) \
+             shown here):\n{head}…",
+            diff.lines().count(),
+            diff.len(),
+            head.lines().count()
+        )
+    }
+
     fn tool_success_with_pulse(msg: String, data: Option<Value>, pulse: Value) -> Value {
         let mut res = tool_success(msg, data);
         res.as_object_mut()
@@ -6654,7 +6685,7 @@ or list_nodes for a flat index of this file.",
                 };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("Node edited.\nDiff:\n{}{}", diff, note),
+                        format!("Node edited.\n{}{}", diff_for_text(&diff, 1200), note),
                         Some(json!({
                             "diff": diff,
                             "preexisting_duplicates": baseline,
@@ -6737,7 +6768,7 @@ or list_nodes for a flat index of this file.",
                 };
                 attach_impact(
                     tool_success_with_pulse(
-                        format!("{header}Diff:\n{diff}"),
+                        format!("{header}{}", diff_for_text(&diff, 1200)),
                         Some(json!({
                             "diff": diff,
                             "position_honoured": clamp_note.is_none(),
