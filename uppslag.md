@@ -13,6 +13,65 @@
 
 ---
 
+## 2026-11-28 — `bytes_changed` mäter HELA filen, inte ändringen  🟨 MÄTT MÄTFEL
+
+**Påstående:** `edit_node`/`insert_node` rapporterar `bytes_changed` som ändringens storlek.
+
+**Bevis (mätt idag):** en `insert_node` i `uppslag.md` som lade till 35 rader svarade
+`bytes_changed: 88052` — filens totala storlek, inte de ~2 400 byte som lades till.
+`git diff --stat` visar `35 insertions(+)` och `git diff | grep -c "^-"` ger **0**
+borttagningar, så ändringen var ren och liten.
+
+**Konsekvens:** ett mått som rapporterar hela filen kan inte användas för att bedöma en
+ändrings omfattning. En konsument som loggar `bytes_changed` för att upptäcka stora
+ändringar får ett tal som alltid är filstorleken — samma klass som de falskt gröna
+beskeden: **korrekt om sin egen fråga (filens storlek), presenterat som svar på en annan
+(ändringens storlek).**
+
+**Verifiering av att det inte var en oavsiktlig omskrivning:** diffen är 35 tillägg och
+0 borttagningar, rubrikantalet gick 47 → 48. Filen är intakt; det är MÄTTET som är fel.
+
+**Kvar:** antingen rätta `bytes_changed` att mäta delta, eller döp om fältet så det säger
+vad det mäter (`file_bytes`, inte `bytes_changed`). Namnet lovar en sak, värdet en annan —
+exakt den sjukdom `file_hash`-posten 2026-11-11 beskrev.
+
+**Om det är fel:** om 88052 faktiskt ÄR en delta (t.ex. räknat på en intern representation)
+säger posten fel — men `git diff` med 0 borttagningar och 35 tillägg kan inte bli 88 kB.
+## 2026-11-28 — GTW fungerar för Bash, Markdown, TOML och YAML — mitt edit-bruk var INVANT  ⚠️ PROCESS
+
+**Operatören:** GTW ska vara primärt redigeringsverktyg, även för Bash, Markdown,
+konfiguration och andra textbaserade projektfiler. Skilj mellan faktisk funktionsbrist,
+bristande tillgänglighet, bristande kunskap och invant arbetssätt.
+
+**Mätt idag, på riktiga fixturer genom GTW:s egen yta (debug-binären, som har eftermiddagens
+kod):**
+
+| Format | list ger nodstruktur | edit_node | Utfall |
+|---|---|---|---|
+| Markdown (.md) | ja — `section` per rubrik | `0.1` (paragraph) | ändrad |
+| Bash (.sh) | ja — `function_definition` | `2` (function) | ändrad |
+| TOML (.toml) | ja — `pair`/`bare_key`/`string` | `0.2` (string) | ändrad |
+| YAML (.yaml) | ja — `block_mapping` | `0` (document) | ändrad |
+
+**Klassningen är (d) INVANT ARBETSSÄTT — inte funktionsbrist.** Jag använde `edit`/`write`
+på `uppslag.md`, `README.md`, `scripts/*.sh` och `docs/ERROR_CODES.md` — alla format GTW
+parsar och redigerar. Det kostade ingenting att göra rätt; jag prövade inte.
+
+**EN RIKTIG BEGRÄNSNING SOM MÄTTES:** TOML-värden är inte adresserbara som "värdet på
+nyckeln X". Strukturen är `pair > bare_key, =, string`, så en edit på `0.1` (som är `=`)
+NEKAS korrekt av rollvakten ("turns a `=` node into `quoted_key`"). Man måste adressera
+`0.2` (strängen). Rollvakten gjorde exakt sitt jobb — men det är en **ergonomisk lucka** i
+samma klass som insert-positionen: rätt nod kräver kunskap om den interna representationen,
+och `list` är vägen dit.
+
+**ETT ANDRA MÄTT FYND, samma dag:** sessionens MCP-daemon nekade `after_node` med
+`parent_path: Missing key` medan debug-binären accepterade den. Kafka: **körande daemon ≠
+källkod**, och schemat i den körande processen är äldre än källans. Det är samma klass som
+falskt-grön-posten: en förmåga som finns i källan är inte tillgänglig förrän daemonen bytts.
+
+**Om det är fel:** om ett format visar sig ha noder men inte gå att redigera, är
+klassningen (a) funktionsbrist och ska rapporteras i `GTW_MCP_ISSUE_LOG.md` — inte lösas
+med `edit` i tysthet.
 ## 2026-11-28 — attributförlusten: belagd, förklarad, och STÄNGD i koden men inte i den körande daemonen  ✅ kod / ⚠️ drift
 
 **Påstående:** de upprepade `#[test]`-förlusterna var en verklig brist, inte bara
