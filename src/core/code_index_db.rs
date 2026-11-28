@@ -44,7 +44,12 @@ use std::time::Duration;
 /// story — more entity names also create more ambiguity, so resolution can
 /// move either way; the local-candidate denominator in `--coverage` is the
 /// number to read.
-pub const EXTRACTOR_VERSION: &str = "4";
+/// Bumped 4 → 5 (2026-11-28): import targets are now EXPANDED into names
+/// (`use a::{B, C}` -> `a::B`, `a::C`) instead of storing the raw line. Without this bump
+/// the incremental refresh would reuse every unchanged file and the fix would be
+/// indistinguishable from no fix — measured that day: a refresh after the code change
+/// re-parsed only 3 of 217 files.
+pub const EXTRACTOR_VERSION: &str = "5";
 
 const SCHEMA_VERSION: i32 = 4;
 const BUSY_TIMEOUT_MS: u64 = 5000;

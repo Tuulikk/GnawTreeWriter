@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 45dd9f419270aac67227b10288ff2fd3
+> Body-hash: 43f1c7b5b18acf56fb150aaa25a24eaa
 
 ## Träd
 
@@ -105,7 +105,7 @@ src/core/
   code_graph.rs (1670 rader)
   code_index.rs (722 rader)
   code_index_coverage.rs (715 rader)
-  code_index_db.rs (2025 rader)
+  code_index_db.rs (2030 rader)
   composite.rs (205 rader)
   compress.rs (487 rader)
   create_file.rs (99 rader)
@@ -126,12 +126,12 @@ src/core/
   healer.rs (297 rader)
   index_entities.rs (1118 rader)
   index_levels.rs (313 rader)
-  index_relations.rs (971 rader)
+  index_relations.rs (1115 rader)
   inspect.rs (514 rader)
   island_scan.rs (687 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (4812 rader)
+  mod.rs (4939 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -165,7 +165,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (8483 rader)
+  mod.rs (8654 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -229,6 +229,7 @@ tests/
   edit_node_midline_block_regression.rs (152 rader)
   gnaw_sense_integration.rs (72 rader)
   heal_advice.rs (48 rader)
+  import_targets.rs (77 rader)
   insert_position.rs (555 rader)
   insert_position_contract.rs (137 rader)
   legacy_parser_surgical_edit.rs (194 rader)
@@ -239,6 +240,7 @@ tests/
   phase3_graph.rs (106 rader)
   phase4_runners.rs (161 rader)
   relational_integration.rs (55 rader)
+  relational_placement.rs (148 rader)
   span_contract.rs (262 rader)
   t6_canonical_ids.rs (206 rader)
   undo_across_processes.rs (212 rader)
@@ -987,61 +989,61 @@ _(inga toppnivå-items)_
 - `pub fn measure_scoped(conn: &Connection, scope: Option<&str>) -> Result<CoverageReport>` :197
 - `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :485
 
-### code_index_db.rs (2025 rader)
-- `pub const EXTRACTOR_VERSION: &str = "4"` :47
-- `const SCHEMA_VERSION: i32 = 4` :49
-- `const BUSY_TIMEOUT_MS: u64 = 5000` :50
-- `const SCHEMA_V1: &str = r#"` :52
-- `const SCHEMA_V2: &str = r#"` :89
-- `const SCHEMA_V3: &str = r#"` :121
-- `pub(crate) const IDENTITY_SCHEME_VERSION: &str = "1"` :130
-- `const SCHEMA_V4: &str = r#"` :137
-- `pub struct RefreshStats` :203
-- `pub struct RelationDelta` :229
-- `pub struct DbRun` :245
-- `pub fn db_path(root: &Path) -> PathBuf` :255
-- `pub fn resolve_index_root(root: &Path) -> PathBuf` :262
-- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :282
-- `fn open_and_migrate(path: &Path) -> Result<Connection>` :288
-- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :300
-- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :337
-- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :376
-- `pub fn open_existing(root: &Path) -> Result<Connection>` :397
-- `pub struct StoreStatus` :420
-- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :427
-- `fn store_is_newer(store: &str, mine: &str) -> bool` :450
-- `fn generation_key(opts: &CodeIndexOptions) -> String` :457
-- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :468
-- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :477
-- `fn upsert_file(` :488
-- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :541
-- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :563
-- `fn diff_relations(` :574
-- `pub fn refresh(` :633
-- `pub(crate) fn record_revision(` :820
-- `pub fn upsert_prose(` :886
-- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :916
-- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1027
-- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1057
-- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1071
-- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1113
-- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1178
-- `pub fn render(` :1191
-- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1205
-- `fn store_entities_relations(` :1254
-- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1319
-- `pub fn mark_stale(root: &Path, file_path: &str)` :1397
-- `pub fn content_hash(path: &Path) -> Option<String>` :1419
-- `pub fn is_stale(root: &Path, file: &str) -> bool` :1428
-- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1447
-- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1468
-- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1493
-- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1519
-- `pub fn load_relations_filtered(` :1532
-- `pub fn load_symbols_filtered(` :1581
-- `pub fn load_map(` :1617
-- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1687
-- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1693
+### code_index_db.rs (2030 rader)
+- `pub const EXTRACTOR_VERSION: &str = "5"` :52
+- `const SCHEMA_VERSION: i32 = 4` :54
+- `const BUSY_TIMEOUT_MS: u64 = 5000` :55
+- `const SCHEMA_V1: &str = r#"` :57
+- `const SCHEMA_V2: &str = r#"` :94
+- `const SCHEMA_V3: &str = r#"` :126
+- `pub(crate) const IDENTITY_SCHEME_VERSION: &str = "1"` :135
+- `const SCHEMA_V4: &str = r#"` :142
+- `pub struct RefreshStats` :208
+- `pub struct RelationDelta` :234
+- `pub struct DbRun` :250
+- `pub fn db_path(root: &Path) -> PathBuf` :260
+- `pub fn resolve_index_root(root: &Path) -> PathBuf` :267
+- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :287
+- `fn open_and_migrate(path: &Path) -> Result<Connection>` :293
+- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :305
+- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :342
+- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :381
+- `pub fn open_existing(root: &Path) -> Result<Connection>` :402
+- `pub struct StoreStatus` :425
+- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :432
+- `fn store_is_newer(store: &str, mine: &str) -> bool` :455
+- `fn generation_key(opts: &CodeIndexOptions) -> String` :462
+- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :473
+- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :482
+- `fn upsert_file(` :493
+- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :546
+- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :568
+- `fn diff_relations(` :579
+- `pub fn refresh(` :638
+- `pub(crate) fn record_revision(` :825
+- `pub fn upsert_prose(` :891
+- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :921
+- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1032
+- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1062
+- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1076
+- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1118
+- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1183
+- `pub fn render(` :1196
+- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1210
+- `fn store_entities_relations(` :1259
+- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1324
+- `pub fn mark_stale(root: &Path, file_path: &str)` :1402
+- `pub fn content_hash(path: &Path) -> Option<String>` :1424
+- `pub fn is_stale(root: &Path, file: &str) -> bool` :1433
+- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1452
+- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1473
+- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1498
+- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1524
+- `pub fn load_relations_filtered(` :1537
+- `pub fn load_symbols_filtered(` :1586
+- `pub fn load_map(` :1622
+- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1692
+- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1698
 
 ### composite.rs (205 rader)
 - `pub enum CompositeVerdict` :38
@@ -1376,7 +1378,7 @@ _(inga toppnivå-items)_
 - `fn embeddings_db(root: &Path) -> std::path::PathBuf` :212
 - `fn embeddings_legacy_stores(root: &Path) -> Vec<String>` :221
 
-### index_relations.rs (971 rader)
+### index_relations.rs (1115 rader)
 - `pub struct Relation` :14
 - `pub enum CallForm` :44
 - `pub struct SourceAnchor` :54
@@ -1392,14 +1394,18 @@ _(inga toppnivå-items)_
 - `pub(crate) fn is_method_entity_id(id: &str) -> bool` :250
 - `fn get_line(lines: &[&str], line_num: usize) -> String` :333
 - `fn extract_imports(` :342
-- `fn extract_import_target(import_line: &str) -> Option<String>` :415
-- `fn extract_calls(` :440
-- `fn is_function_like(node_type: &str) -> bool` :459
-- `fn find_calls_in_scope(` :466
-- `fn extract_type_usage(` :636
-- `fn extract_type_refs(` :669
-- `fn extract_impl_relations(` :695
-- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :738
+- `pub fn expand_import_targets_for_test(import_line: &str) -> Vec<String>` :448
+- `fn expand_import_targets(import_line: &str) -> Vec<String>` :452
+- `fn expand_one(node: &str, prefix: &str, out: &mut Vec<String>)` :497
+- `fn split_top_level(s: &str) -> Vec<&str>` :537
+- `fn extract_import_target(import_line: &str) -> Option<String>` :560
+- `fn extract_calls(` :584
+- `fn is_function_like(node_type: &str) -> bool` :603
+- `fn find_calls_in_scope(` :610
+- `fn extract_type_usage(` :780
+- `fn extract_type_refs(` :813
+- `fn extract_impl_relations(` :839
+- `fn extract_trait_from_impl(impl_text: &str) -> Option<String>` :882
 
 ### inspect.rs (514 rader)
 - `pub enum InspectMode` :12
@@ -1471,7 +1477,7 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (4812 rader)
+### mod.rs (4939 rader)
 - `pub(crate) enum RepetitionKind` :19
 - `impl RepetitionKind` :28
   - `pub(crate) fn as_str(self) -> &'static str` :29
@@ -1481,60 +1487,62 @@ _(inga toppnivå-items)_
 - `fn can_coexist(a: &CfgCondition, b: &CfgCondition) -> Option<bool>` :104
 - `pub(crate) fn preexisting_duplicate_definitions(original_tree: &TreeNode) -> Vec<String>` :138
 - `pub(crate) fn skeleton_subtree(` :212
-- `pub struct GnawTreeWriter` :395
-- `pub enum EditOperation` :441
-- `pub struct EditReceipt` :465
-- `pub(crate) fn skeleton_outline(` :488
-- `pub(crate) fn detect_replacement_remnant(` :568
-- `pub(crate) fn check_duplicate_definitions(` :644
-- `pub(crate) fn check_duplicate_attribute_above(` :975
-- `fn flatten_comment_children(node: &mut TreeNode)` :1027
-- `fn trim_trailing_blank_lines(content: &str) -> String` :1063
-- `impl GnawTreeWriter` :1087
-  - `pub fn new(file_path: &str) -> Result<Self>` :1088
-  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :1098
-  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :1134
-  - `pub fn new_lenient_with_boundary(` :1141
-  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :1178
-  - `pub fn last_transaction_id(&self) -> Option<String>` :1184
-  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :1191
-  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :1199
-  - `fn set_verdict(` :1203
-  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :1221
-  - `pub fn last_insert_note(&self) -> Option<&str>` :1232
-  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :1246
-  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :1254
-  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :1258
-  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :1262
-  - `pub fn analyze(&self) -> &TreeNode` :1315
-  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :1345
-  - `pub fn show_node_raw(&self, node_path: &str) -> Result<String>` :1362
-  - `pub fn node_count(&self) -> usize` :1375
-  - `pub fn node_exists(&self, node_path: &str) -> bool` :1384
-  - `pub fn expect_node(` :1395
-  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :1437
-  - `fn is_json_document(&self) -> bool` :1965
-  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :1973
-  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :2017
-  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :2033
-  - `fn find_node_by_name<'a>(` :2062
-  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :2114
-  - `fn attached_block_start_line(&self, node: &TreeNode) -> usize` :2144
-  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :2197
-  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :2218
-  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :2321
-  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :2331
-  - `fn json_render(v: &serde_json::Value) -> String` :2343
-  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2358
-  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2377
-  - `fn insert_node_at_path(` :2775
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :3057
-  - `pub fn get_source(&self) -> &str` :3101
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :3108
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :3121
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :3159
-- `pub(crate) fn verdict_json(` :3171
-- `pub(crate) fn signature_impact_for(` :3190
+- `pub struct GnawTreeWriter` :403
+- `pub enum EditOperation` :449
+- `pub struct EditReceipt` :483
+- `pub(crate) fn skeleton_outline(` :506
+- `pub(crate) fn detect_replacement_remnant(` :586
+- `pub(crate) fn check_duplicate_definitions(` :662
+- `pub(crate) fn check_duplicate_attribute_above(` :993
+- `fn flatten_comment_children(node: &mut TreeNode)` :1045
+- `fn trim_trailing_blank_lines(content: &str) -> String` :1081
+- `impl GnawTreeWriter` :1105
+  - `pub fn new(file_path: &str) -> Result<Self>` :1106
+  - `pub fn new_with_boundary(file_path: &str, boundary: Option<&Path>) -> Result<Self>` :1116
+  - `pub fn new_lenient(file_path: &str) -> Result<(Self, Option<crate::parser::SyntaxError>)>` :1152
+  - `pub fn new_lenient_with_boundary(` :1159
+  - `pub fn last_backup_path(&self) -> Option<PathBuf>` :1196
+  - `pub fn last_transaction_id(&self) -> Option<String>` :1202
+  - `pub fn last_edit_receipt(&self) -> Option<&EditReceipt>` :1209
+  - `pub fn last_edit_verdict(&self) -> Option<&serde_json::Value>` :1217
+  - `fn set_verdict(` :1221
+  - `pub fn last_edit_impact(&self) -> Option<&serde_json::Value>` :1239
+  - `pub fn last_insert_note(&self) -> Option<&str>` :1250
+  - `pub(crate) fn store_content_blob(&self, content: &str) -> Result<String>` :1264
+  - `pub fn set_attribution(&mut self, attribution: crate::core::attribution::Attribution)` :1272
+  - `pub fn attribution(&self) -> &crate::core::attribution::Attribution` :1276
+  - `pub(crate) fn create_backup(&mut self) -> Result<PathBuf>` :1280
+  - `pub fn analyze(&self) -> &TreeNode` :1333
+  - `pub fn show_node(&self, node_path: &str) -> Result<String>` :1363
+  - `pub fn show_node_raw(&self, node_path: &str) -> Result<String>` :1380
+  - `pub fn node_count(&self) -> usize` :1393
+  - `pub fn node_exists(&self, node_path: &str) -> bool` :1402
+  - `pub fn expect_node(` :1413
+  - `pub fn edit(&mut self, operation: EditOperation, force: bool) -> Result<()>` :1455
+  - `fn is_json_document(&self) -> bool` :2006
+  - `pub fn preview_edit(&self, operation: EditOperation) -> Result<String>` :2014
+  - `fn resolve_path<'a>(&'a self, query: &str) -> Option<&'a TreeNode>` :2065
+  - `fn find_node_by_path<'a>(&self, tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :2081
+  - `fn find_node_by_name<'a>(` :2110
+  - `fn doc_block_start_line(&self, node: &TreeNode) -> usize` :2162
+  - `fn attached_block_start_line(&self, node: &TreeNode) -> usize` :2192
+  - `pub fn describe_node(&self, query: &str) -> Option<(String, String, Option<String>)>` :2245
+  - `fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String>` :2266
+  - `fn json_new_value(content: &str, allow_string: bool) -> Option<serde_json::Value>` :2369
+  - `fn json_content_error(content: &str, target: &str) -> anyhow::Error` :2379
+  - `fn json_render(v: &serde_json::Value) -> String` :2391
+  - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2406
+  - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2425
+  - `fn insert_node_at_path(` :2823
+  - `fn write_insert_at_line(&self, insert_pos: usize, content: &str) -> String` :3055
+  - `pub fn insert_after_node_at_path(` :3132
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :3184
+  - `pub fn get_source(&self) -> &str` :3228
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :3235
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :3248
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :3286
+- `pub(crate) fn verdict_json(` :3298
+- `pub(crate) fn signature_impact_for(` :3317
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
@@ -2177,9 +2185,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (8483 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8459
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8474
+### mod.rs (8654 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8630
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8645
 
 ## src/parser/
 
@@ -2733,6 +2741,17 @@ _(inga toppnivå-items)_
 - `fn unbalanced_braces_are_named_a_heal_case()` :16
 - `fn balanced_braces_are_explicitly_not_a_heal_case()` :36
 
+### import_targets.rs (77 rader)
+- `fn a_simple_import_names_its_path()` :12
+- `fn a_braced_import_expands_to_one_target_per_name()` :20
+- `fn nested_braces_are_expanded_with_their_full_path()` :30
+- `fn pub_use_is_handled_like_use()` :36
+- `fn a_glob_names_the_module_not_an_item()` :42
+- `fn self_inside_braces_names_the_module_itself()` :47
+- `fn python_from_import_yields_qualified_names()` :53
+- `fn a_truncated_braced_import_never_yields_a_brace_in_the_name()` :61
+- `fn a_non_import_line_yields_nothing()` :74
+
 ### insert_position.rs (555 rader)
 - `fn make_file(dir: &std::path::Path, name: &str, content: &str) -> std::path::PathBuf` :10
 - `fn read_file(path: &std::path::Path) -> String` :18
@@ -2850,6 +2869,16 @@ _(inga toppnivå-items)_
 
 ### relational_integration.rs (55 rader)
 _(inga toppnivå-items)_
+
+### relational_placement.rs (148 rader)
+- `fn write(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf` :14
+- `fn after_item(path: &std::path::Path, node_path: &str, content: &str) -> String` :20
+- `const TWO_TESTS: &str = "#[test]\nfn one() {\n 1\n}\n\n#[test]\nfn two() {\n 2\n}\n"` :33
+- `fn a_relation_places_the_item_between_its_siblings()` :38
+- `fn a_relation_after_the_last_item_lands_at_the_end()` :61
+- `fn an_attached_attribute_stays_with_its_item()` :79
+- `fn a_nested_node_can_be_the_anchor()` :102
+- `fn an_unknown_anchor_is_refused_and_writes_nothing()` :129
 
 ### span_contract.rs (262 rader)
 - `const DOC: &str = "# Plan\n\n## Alpha\n\nAlpha body.\n\n---\n\n## Beta\n\nBeta body.\n\n---\n\n## Gamma\n\nGam…` :18

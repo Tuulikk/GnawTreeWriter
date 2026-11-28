@@ -356,6 +356,14 @@ pub mod healer;
 pub mod index_entities;
 pub mod index_levels;
 pub mod index_relations;
+
+/// Test-only surface for the import expander: the function is intentionally private
+/// (one caller, no external contract), but its rules are worth pinning independently of a
+/// full index run.
+#[doc(hidden)]
+pub mod index_relations_minimal_test {
+    pub use super::index_relations::expand_import_targets_for_test;
+}
 pub mod inspect;
 pub mod label_manager;
 pub mod macro_dispatcher;
