@@ -392,14 +392,15 @@ relay_reserve() {
             fi
             ;;
         3)
-            echo "[dist-rev] booking: AUTH_ERROR — GnawRelay rejected our credentials." >&2
-            echo "[dist-rev]          This is not a capacity answer: we are not who we claim" >&2
-            echo "[dist-rev]          to be, so nothing was granted. GnawRelay rotated the" >&2
-            echo "[dist-rev]          shared web key — the fix is GNAWRELAY_WEBKEY (a" >&2
-            echo "[dist-rev]          long-lived token the OPERATOR sets with 'gnawrelay webkey" >&2
-            echo "[dist-rev]          set'; their script then logs in itself and keeps the" >&2
-            echo "[dist-rev]          session internally). Not GNAWRELAY_KEY — that is a" >&2
-            echo "[dist-rev]          session COOKIE, and a rotated key makes it invalid." >&2
+            echo "[dist-rev] booking: AUTH_ERROR — we hold no valid GnawRelay session." >&2
+            echo "[dist-rev]          This is not a capacity answer: nothing was granted." >&2
+            echo "[dist-rev]          If GNAWRELAY_WEBKEY is set, the client script logs in" >&2
+            echo "[dist-rev]          itself and holds the session internally. If not, only" >&2
+            echo "[dist-rev]          the operator can create one ('gnawrelay webkey set')." >&2
+            echo "[dist-rev]          NOTE: a GnawRelay RESTART revokes all sessions" >&2
+            echo "[dist-rev]          (in-memory store) — key rotation does NOT; an existing" >&2
+            echo "[dist-rev]          session stays valid until its TTL (verified by" >&2
+            echo "[dist-rev]          GnawRelay's investigation agent in webauth.rs/api.rs)." >&2
             RELAY_STOP="auth_error"
             ;;
         4)
