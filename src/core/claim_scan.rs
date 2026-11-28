@@ -337,16 +337,57 @@ pub fn claim_scan(conn: &Connection, root: &Path, files: &[String]) -> Result<Cl
                     verified_count += 1;
                     continue;
                 }
+                // MEASURED 2026-11-28, and it changes what a finding can claim: the sample showed
+                // three DIFFERENT classes inside "claim without fact", and a reader cannot tell them
+                // apart from the identifier alone.
+                //
+                //   STORE GAP   — the identifier exists in code (`expected_matches` is a JSON argument
+                //                 key, `initialize` a JSON-RPC method), but the store does not track
+                //                 non-item names. Not a doc lie; the truth sets are too narrow.
+                //   EXTERNAL    — the identifier names another project, not this codebase. Measured:
+                //                 code_graph.rs:5 says "CT's `find_dependency_chain` has an infinite-
+                //                 loop bug", referring to Comparative Thinker — a correct statement
+                //                 about a foreign tree, reported as a lie-candidate here.
+                //   PROSE       — an English word in a code font (`beta`, `body`, `src`, `function`).
+                //                 Not a reference at all.
+                //
+                // The old text called all of them "a doc lie-candidate". It cannot know which it is,
+                // and 20 of 21 sampled were NOT doc lies — so the kind now says which question a
+                // reader must answer, instead of implying the doc is probably wrong.
+                let claim_kind = match identifier.as_str() {
+                    id if id
+                        .chars()
+                        .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
+                        && id.len() > 3 =>
+                    {
+                        "env var or constant — a documented variable name, not a code claim"
+                    }
+                    id if id.contains('_')
+                        || id.chars().next().is_some_and(|c| c.is_ascii_uppercase()) =>
+                    {
+                        "identifier-shaped — may be a store gap (param, field, CLI arg) or an \
+                         external symbol; verify in source before judging the doc"
+                    }
+                    _ => {
+                        "single lowercase word — most often prose in a code font; backticks \
+                          do not make a word a symbol reference"
+                    }
+                };
+                let why = format!(
+                    "doc comment names '{identifier}' and no entity, item, relation type, \
+                     symbol or file in the store matches it. That can be a doc lie, a STORE \
+                     GAP (the code uses it but the store does not track this kind of name), \
+                     a reference to ANOTHER project, or prose in a code font — the classes \
+                     are not distinguishable here, so grep before judging the doc."
+                );
                 findings_total += 1;
                 let finding = ClaimFinding {
                     identifier: identifier.clone(),
                     file: rel.clone(),
                     line: idx + 1,
                     severity,
-                    claim_kind: "claim without fact",
-                    why: format!(
-                        "doc comment names '{identifier}' but no entity, item, relation type, symbol or file in the store matches it - a doc lie-candidate, a parameter name, or prose noise (grep to disambiguate)"
-                    ),
+                    claim_kind,
+                    why,
                 };
                 if findings.len() < FINDINGS_CAP {
                     findings.push(finding);
