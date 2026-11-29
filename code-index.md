@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: c6d81252792ed9ac7023c4ae6bae887a
+> Body-hash: 5b03d158f5f7aeaff096e688f15ea7c3
 
 ## Träd
 
@@ -165,7 +165,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (8754 rader)
+  mod.rs (8825 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -234,7 +234,7 @@ tests/
   insert_position_contract.rs (137 rader)
   legacy_parser_surgical_edit.rs (194 rader)
   locate_prose.rs (99 rader)
-  mcp_integration.rs (2712 rader)
+  mcp_integration.rs (2741 rader)
   mcp_parity.rs (336 rader)
   move_node_regression.rs (153 rader)
   phase3_graph.rs (106 rader)
@@ -2185,9 +2185,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (8754 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8730
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8745
+### mod.rs (8825 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8801
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8816
 
 ## src/parser/
 
@@ -2805,7 +2805,7 @@ _(inga toppnivå-items)_
 - `fn heading_is_not_the_declaration()` :66
 - `fn rust_code_resolution_is_unchanged()` :82
 
-### mcp_integration.rs (2712 rader)
+### mcp_integration.rs (2741 rader)
 - `async fn integration_mcp_auth() -> Result<(), Box<dyn std::error::Error>>` :16
 - `async fn integration_mcp_tools_list() -> Result<(), Box<dyn std::error::Error>>` :85
 - `async fn integration_mcp_tools_call_missing_args() -> Result<(), Box<dyn std::error::Error>>` :164
@@ -2827,13 +2827,13 @@ _(inga toppnivå-items)_
 - `fn integration_duplex_metrics_persist()` :1484
 - `async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::error::Error>>` :1527
 - `async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Error>>` :1680
-- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :1970
-- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2076
-- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2182
-- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2293
-- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2389
-- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2504
-- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2631
+- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :1999
+- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2105
+- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2211
+- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2322
+- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2418
+- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2533
+- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2660
 
 ### mcp_parity.rs (336 rader)
 - `enum Parity` :37
