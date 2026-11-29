@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: fa27664acf8f0eaba751ecdea5988e20
+> Body-hash: 82f5651bf125bf92284a228374da3a4d
 
 ## Träd
 
@@ -112,7 +112,7 @@ src/core/
   curator.rs (709 rader)
   daemon_identity.rs (331 rader)
   describe_queue.rs (496 rader)
-  diagnostics.rs (1727 rader)
+  diagnostics.rs (1792 rader)
   diff_parser.rs (586 rader)
   edit_delta.rs (749 rader)
   experiment.rs (556 rader)
@@ -165,7 +165,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (8932 rader)
+  mod.rs (8971 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -234,7 +234,7 @@ tests/
   insert_position_contract.rs (137 rader)
   legacy_parser_surgical_edit.rs (194 rader)
   locate_prose.rs (99 rader)
-  mcp_integration.rs (2741 rader)
+  mcp_integration.rs (2778 rader)
   mcp_parity.rs (336 rader)
   move_node_regression.rs (153 rader)
   phase3_graph.rs (106 rader)
@@ -1099,7 +1099,7 @@ _(inga toppnivå-items)_
 - `fn path_looks_like_test(path: &str) -> bool` :109
 - `pub fn describe_queue(` :120
 
-### diagnostics.rs (1727 rader)
+### diagnostics.rs (1792 rader)
 - `pub struct DiagnosticReport` :7
 - `pub struct DiagnosticError` :22
 - `pub struct VerboseTrace` :36
@@ -1146,19 +1146,19 @@ _(inga toppnivå-items)_
   - `pub fn check_semantic_model(&mut self, project_root: &std::path::Path)` :930
   - `pub fn check_knowledge_graph(&mut self, project_root: &std::path::Path)` :950
   - `pub fn check_code_index_store(&mut self, project_root: &std::path::Path)` :1025
-  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :1063
-  - `pub fn check_binary_freshness_with(` :1076
-- `fn extract_line_number(msg: &str) -> Option<usize>` :1148
-- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1170
-- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1203
-- `fn count_nodes(node: &TreeNode) -> usize` :1215
-- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1219
-- `fn is_important_node_type(ntype: String) -> bool` :1231
-- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1250
-- `fn cargo_toml_version(text: &str) -> Option<String>` :1261
-- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1288
-- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1317
-- `fn only_the_disagreement_is_established_not_its_cause()` :1409
+  - `pub fn check_binary_freshness(&mut self, project_root: &std::path::Path)` :1089
+  - `pub fn check_binary_freshness_with(` :1102
+- `fn extract_line_number(msg: &str) -> Option<usize>` :1174
+- `fn generate_suggestion(error_type: &str, language: &str, _msg: &str) -> Option<String>` :1196
+- `fn collect_node_types(node: &TreeNode) -> std::collections::HashMap<String, usize>` :1229
+- `fn count_nodes(node: &TreeNode) -> usize` :1241
+- `fn max_depth(node: &TreeNode, current: usize) -> usize` :1245
+- `fn is_important_node_type(ntype: String) -> bool` :1257
+- `fn is_gnawtreewriter_manifest(text: &str) -> bool` :1276
+- `fn cargo_toml_version(text: &str) -> Option<String>` :1287
+- `fn compare_version_triples(a: &str, b: &str) -> std::cmp::Ordering` :1314
+- `pub fn run_full_doctor(project_root: &std::path::Path) -> DoctorReport` :1343
+- `fn only_the_disagreement_is_established_not_its_cause()` :1435
 
 ### diff_parser.rs (586 rader)
 - `pub struct DiffHunk` :20
@@ -2185,9 +2185,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (8932 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8845
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8860
+### mod.rs (8971 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8884
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8899
 
 ## src/parser/
 
@@ -2805,7 +2805,7 @@ _(inga toppnivå-items)_
 - `fn heading_is_not_the_declaration()` :66
 - `fn rust_code_resolution_is_unchanged()` :82
 
-### mcp_integration.rs (2741 rader)
+### mcp_integration.rs (2778 rader)
 - `async fn integration_mcp_auth() -> Result<(), Box<dyn std::error::Error>>` :16
 - `async fn integration_mcp_tools_list() -> Result<(), Box<dyn std::error::Error>>` :85
 - `async fn integration_mcp_tools_call_missing_args() -> Result<(), Box<dyn std::error::Error>>` :164
@@ -2827,13 +2827,13 @@ _(inga toppnivå-items)_
 - `fn integration_duplex_metrics_persist()` :1484
 - `async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::error::Error>>` :1527
 - `async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Error>>` :1680
-- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :1999
-- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2105
-- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2211
-- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2322
-- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2418
-- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2533
-- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2660
+- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :2036
+- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2142
+- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2248
+- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2359
+- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2455
+- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2570
+- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2697
 
 ### mcp_parity.rs (336 rader)
 - `enum Parity` :37
