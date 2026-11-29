@@ -2880,7 +2880,52 @@ impl GnawTreeWriter {
                     // node at 0.0.1 at all, and treating a missing path as "no opinion"
                     // let the exact case this guard exists for through (rc 0).
                     let before_name = node.get_name();
-                    let after_ident = identity_at(&tree, node_path);
+                    // WHICH NODE DID THE EDIT ACTUALLY PRODUCE? Two roads, and BOTH must
+                    // be considered, because either can be right depending on what the
+                    // path addressed.
+                    //
+                    // 1. THE PATH, re-resolved in the new tree — the strict answer, and
+                    //    the one that catches a genuinely lost node.
+                    // 2. THE IDENTITY (type + name) of the edited node. Doc comments are
+                    //    SIBLING nodes in tree-sitter, so an edit that replaces a function
+                    //    TOGETHER WITH its `///` block — the documented F2 behaviour —
+                    //    legitimately removes siblings above it and SHIFTS the path.
+                    //    Measured 2026-11-29 on the F2 fixture: `@fn:till` is path 3
+                    //    before the edit and path 1 after; the function is intact and
+                    //    correctly edited, yet path 3 now lands on a `line_comment`, so the
+                    //    guard refused a documented, correct edit with "turns a
+                    //    `function_item` into NO NODE AT ALL". A false refusal is the same
+                    //    class as a missed one: it teaches callers to reach for `force`
+                    //    reflexively.
+                    //
+                    // THE EDIT PASSES IF EITHER ROAD LANDS ON THE EXPECTED TYPE. Identity
+                    // cannot simply REPLACE the path: addressing `#[derive(Clone)]` (path 1)
+                    // and sending new content legitimately turns that attribute into a
+                    // function, and the identity road would then hunt for an ATTRIBUTE that
+                    // no longer exists — refusing a correct edit. So neither road is the
+                    // answer alone; the question is "is the node the caller edited still the
+                    // type it was?", and one road proving it is enough. A rename still
+                    // passes (the type is what is compared), which is the rule the path
+                    // branch already documented.
+                    let by_path = identity_at(&tree, node_path);
+                    let mut after_ident = by_path.clone();
+                    if after_ident.as_ref().map(|(t, _)| t.as_str()) != Some(before_type.as_str()) {
+                        if let Some(name) = &before_name {
+                            fn find_named<'a>(
+                                n: &'a TreeNode,
+                                t: &str,
+                                name: &str,
+                            ) -> Option<&'a TreeNode> {
+                                if n.node_type == t && n.get_name().as_deref() == Some(name) {
+                                    return Some(n);
+                                }
+                                n.children.iter().find_map(|c| find_named(c, t, name))
+                            }
+                            if let Some(found) = find_named(&tree, &before_type, name) {
+                                after_ident = Some((found.node_type.clone(), found.get_name()));
+                            }
+                        }
+                    }
                     let after_type = after_ident.as_ref().map(|(t, _)| t.clone());
                     // A RENAME IS LEGITIMATE and must pass: measured, refusing
                     // `alpha` -> `renamed` broke ordinary work. The dangerous case is a
@@ -2895,7 +2940,25 @@ impl GnawTreeWriter {
                     // refusal message so a type change can name what was there.
                     let _ = &before_name;
                     let type_shifted = after_type.as_deref() != Some(before_type.as_str());
-                    if type_shifted && !self.role_change_allowed {
+                    // TRIVIA MAY BE REPLACED BY ANYTHING — that is a documented edit,
+                    // not a role loss.
+                    //
+                    // `#[derive(...)]` and `///` are attributes/comments: their OWN role
+                    // is to precede an item, and F2 explicitly documents replacing an
+                    // attribute with a new function carrying its own doc
+                    // (edit_node_insert_regression pins it). Refusing that turned a
+                    // supported, tested workflow into one that needs `force`, measured
+                    // 2026-11-29 when the identity road above started catching it.
+                    //
+                    // The guard exists for the opposite direction: a node that IS a
+                    // declaration losing its role (a call that is no longer a call, a
+                    // function that became a comment). Trivia has no declaration role to
+                    // lose, so it is exempt.
+                    let before_is_trivia = {
+                        let t = before_type.to_ascii_lowercase();
+                        t.contains("comment") || t.contains("attribute")
+                    };
+                    if type_shifted && !before_is_trivia && !self.role_change_allowed {
                         {
                             let after_label = after_type
                                 .as_deref()
