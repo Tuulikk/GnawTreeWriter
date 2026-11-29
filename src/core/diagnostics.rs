@@ -1030,7 +1030,13 @@ impl DoctorReport {
                     name: "store".to_string(),
                     status: "warn".to_string(),
                     message: "No code-index store — structure queries unavailable. Optional: `gnawtreewriter code-index . --db` (or the code_index tool, mode refresh) builds it incrementally.".to_string(),
-                    detail: None,
+                    // Same machine-readable shape as the PRESENT branch: a consumer
+                    // must be able to tell ABSENT from PRESENT without parsing prose.
+                    // `files=0` alone would look like an empty store, so the revision
+                    // is explicitly `none`.
+                    detail: Some(
+                        "files=0 queued=0 last_refresh_rev=none head=unknown stale=none".to_string(),
+                    ),
                 });
             }
             Some(st) => {
@@ -1040,6 +1046,26 @@ impl DoctorReport {
                     .as_deref()
                     .map(|r| r != head && head != "no-git")
                     .unwrap_or(true);
+                // THE NUMBERS BELONG IN `detail`, NOT ONLY IN THE PROSE.
+                //
+                // Measured 2026-11-29 while wiring Operation HUD: the store check
+                // carried files/queue/rev/staleness ONLY as an English sentence in
+                // `message`, with `detail: None`. A machine consumer (the HUD reads
+                // this store to raise `producer_gap`/`index_commits_behind`) would
+                // have to parse prose to learn a number GTW already had in hand —
+                // and would break on the first rewording. `detail` is the field
+                // built for exactly this; leaving it empty made the readable
+                // sentence the only machine interface.
+                //
+                // Keys are stable and ASCII so a consumer can rely on them.
+                let detail = format!(
+                    "files={} queued={} last_refresh_rev={} head={} stale={}",
+                    st.files,
+                    st.queued,
+                    st.last_refresh_rev.as_deref().unwrap_or("none"),
+                    head,
+                    stale
+                );
                 self.record_check(DoctorCheck {
                     category: "code_index".to_string(),
                     name: "store".to_string(),
@@ -1052,7 +1078,7 @@ impl DoctorReport {
                         head,
                         if stale { " — STALE, rerun refresh" } else { "" }
                     ),
-                    detail: None,
+                    detail: Some(detail),
                 });
             }
         }
@@ -1723,5 +1749,44 @@ mod binary_freshness_tests {
         let mut report2 = DoctorReport::new();
         report2.check_binary_freshness_with(&fresh(), empty.path());
         assert_eq!(report2.total_checks, 0);
+    }
+
+    /// THE STORE CHECK'S NUMBERS MUST BE MACHINE-READABLE, NOT ONLY PROSE.
+    ///
+    /// Measured 2026-11-29 while wiring Operation HUD: files/queue/rev/staleness
+    /// lived only in the English `message`, with `detail: None`. A consumer (the
+    /// HUD reads this store to raise producer_gap and index_commits_behind) would
+    /// have to parse prose for numbers GTW already held — and break on the first
+    /// rewording. `detail` is the field for this.
+    ///
+    /// The fixture is hermetic and does not need a real store: the "no store"
+    /// branch is the other half of the same contract and is asserted too, so a
+    /// consumer can tell ABSENT from PRESENT rather than reading an empty string.
+    #[test]
+    fn the_store_check_carries_its_numbers_as_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut report = DoctorReport::new();
+        report.check_code_index_store(dir.path());
+
+        let check = report
+            .checks
+            .iter()
+            .find(|c| c.category == "code_index" && c.name == "store")
+            .expect("the store check must always be recorded");
+        let detail = check
+            .detail
+            .as_deref()
+            .unwrap_or_else(|| panic!("detail must be filled, not None: {check:?}"));
+        // Stable ASCII keys a consumer can rely on — no store in this tempdir.
+        for key in ["files=", "queued=", "last_refresh_rev=", "head=", "stale="] {
+            assert!(
+                detail.contains(key),
+                "detail must carry {key} for machine consumers: {detail}"
+            );
+        }
+        assert!(
+            detail.contains("last_refresh_rev=none"),
+            "an ABSENT store must say so explicitly rather than look empty: {detail}"
+        );
     }
 }
