@@ -3689,8 +3689,47 @@ or list_nodes for a flat index of this file.",
                             })
                         })
                         .collect();
+                    // THE HITS BELONG IN THE TEXT, NOT ONLY IN THE PAYLOAD.
+                    //
+                    // Measured 2026-11-29: the whole text was
+                    // "Found 10 matches for ..." — every file, node path, score and
+                    // preview sat in the payload. Semantic search is how a model FINDS
+                    // code whose location it does not know, so a bare count leaves it
+                    // unable to open anything. Same count-instead-of-content class as
+                    // guide/history/claims/describe_queue/explore (all fixed today).
+                    let mut text = format!(
+                        "Found {} matches for \"{}\" (semantic{})",
+                        results.len(),
+                        query,
+                        if quality.answerable.unwrap_or(true) {
+                            ""
+                        } else {
+                            " — BELOW THRESHOLD: treat these as leads, not answers"
+                        }
+                    );
+                    for m in results.iter().take(10) {
+                        text.push_str(&format!(
+                            "\n- {}:{} (score {:.3}) {}",
+                            m.get("file").and_then(Value::as_str).unwrap_or("?"),
+                            m.get("node_path").and_then(Value::as_str).unwrap_or("?"),
+                            m.get("score").and_then(Value::as_f64).unwrap_or(0.0),
+                            m.get("preview")
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .chars()
+                                .take(100)
+                                .collect::<String>()
+                                .replace('\n', " ")
+                        ));
+                    }
+                    if results.len() > 10 {
+                        text.push_str(&format!(
+                            "\n... {} more in the `matches` field",
+                            results.len() - 10
+                        ));
+                    }
                     tool_success(
-                        format!("Found {} matches for \"{}\"", results.len(), query),
+                        text,
                         Some(
                             json!({"level": "semantik", "matches": results, "query": query, "mode": "satellite", "search_quality": quality}),
                         ),

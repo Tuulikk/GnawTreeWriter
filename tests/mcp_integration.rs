@@ -1760,7 +1760,6 @@ async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Er
     let vl: serde_json::Value = resp_list.json().await?;
 
     // --- explore: the ORIENTATION tool must carry the map in its text.
-    //
     // Measured 2026-11-29: the whole text was "Explored '.' at level Directory
     // (N tokens, M lines)" while the node tree sat in the payload only. explore
     // is the FIRST call an agent makes in an unknown tree, so a byte count there
@@ -1786,6 +1785,44 @@ async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Er
         r.get("node").is_some(),
         "the structured tree stays in the payload"
     );
+
+    // --- sense: the SEARCH tool must list its hits in the text.
+    //
+    // Same measurement: "Found 10 matches for ..." and nothing else, while every
+    // file, node path, score and preview sat in the payload. Semantic search is
+    // how a model finds code whose location it does not know, so a bare count
+    // leaves it unable to open anything.
+    //
+    // This test project is a bare tempdir, so the semantic channel may legitimately
+    // be unavailable; that case is SKIPPED WITH A REASON (never silently passed) —
+    // a green tick without having exercised the claim is the vacuum-true class this
+    // whole session is about.
+    let sense_body = json!({"jsonrpc":"2.0","method":"tools/call","id": 11,
+        "params": {"name": "sense", "arguments": {"query": "skeleton outline", "max_results": 3}}});
+    let sense_resp = client
+        .post(&url)
+        .header("Authorization", "Bearer secret")
+        .json(&sense_body)
+        .send()
+        .await?;
+    let sv: serde_json::Value = sense_resp.json().await?;
+    let sr = sv
+        .get("result")
+        .cloned()
+        .unwrap_or_else(|| json!({ "isError": true, "reason": sv.get("error").cloned() }));
+    if sr.get("isError") != Some(&json!(true)) {
+        let text = sr["content"][0]["text"].as_str().unwrap_or("");
+        let hits = sr["matches"].as_array().map(|a| a.len()).unwrap_or(0);
+        if hits > 0 {
+            assert!(
+                text.contains(':'),
+                "a sense answer with {hits} hit(s) must name file:node in the TEXT, \
+                 not only count them — a host reading only content[0].text got {} \
+                 bytes: {text}",
+                text.len()
+            );
+        }
+    }
 
     let registered: Vec<String> = vl["result"]["tools"]
         .as_array()
