@@ -3529,19 +3529,41 @@ or list_nodes for a flat index of this file.",
         let strategy = crate::core::curator::CurationStrategy::parse(strategy);
 
         match crate::core::curator::curate_context(root, task, strategy, max_tokens, max_files) {
-            Ok(result) => tool_success(
-                format!(
-                    "Curated {} files ({} tokens)",
+            Ok(result) => {
+                // NAME THE FILES AND WHY EACH WAS CHOSEN.
+                //
+                // Measured 2026-11-29: "Curated 5 files (7464 tokens)" — the
+                // selection, which IS the answer to "what should I read for this
+                // task?", sat only in the payload. curate's whole purpose is to pick
+                // a small set; a count tells the reader how many were picked and not
+                // which. Same count-instead-of-content class as guide/history/sense.
+                let mut text = format!(
+                    "Curated {} files ({} tokens) for task: {}",
                     result.files.len(),
-                    result.total_tokens
-                ),
-                Some(json!({
-                    "files": result.files,
-                    "total_tokens": result.total_tokens,
-                    "strategy": result.strategy,
-                    "summary": result.summary
-                })),
-            ),
+                    result.total_tokens,
+                    task
+                );
+                // `reason` is the most useful field: it answers WHY this file is in
+                // the set, which is the reader's actual question.
+                for f in &result.files {
+                    text.push_str(&format!(
+                        "\n- {} ({} tokens, score {:.2}) — {}",
+                        f.path, f.tokens, f.score, f.reason
+                    ));
+                }
+                if !result.summary.is_empty() {
+                    text.push_str(&format!("\n\n{}", result.summary));
+                }
+                tool_success(
+                    text,
+                    Some(json!({
+                        "files": result.files,
+                        "total_tokens": result.total_tokens,
+                        "strategy": result.strategy,
+                        "summary": result.summary
+                    })),
+                )
+            }
             Err(e) => tool_error(format!(
                 "Curation failed: {} — check the path; the task description drives file selection",
                 e
@@ -3907,16 +3929,44 @@ or list_nodes for a flat index of this file.",
             .map(|s| s.trim().to_string())
             .unwrap_or_default();
 
+        // NAME THE FILES, NOT JUST THE COUNTS.
+        //
+        // Measured 2026-11-29: "Changes since saved_state (8ed90835): 258 files
+        // (142 added, 106 modified, 1 deleted, 9 untracked)" — the list existed
+        // only in the payload. This is the tool an agent calls to answer "what did
+        // I just change?", where the counts are the least useful part: a reader
+        // that knows there are 142 added files and not which ones cannot review
+        // anything. Same count-instead-of-content class as guide/history/sense.
+        let mut text = format!(
+            "Changes since {}: {} files ({} added, {} modified, {} deleted, {} untracked)",
+            ref_point,
+            changed_files.len(),
+            added,
+            modified,
+            deleted,
+            untracked
+        );
+        // Most-changed-first is not meaningful here; alphabetical-ish git order is
+        // what the caller needs to scan. Cap the TEXT (the payload keeps all) and
+        // say the cap out loud.
+        const SHOWN: usize = 40;
+        for f in changed_files.iter().take(SHOWN) {
+            let status = f.get("status").and_then(Value::as_str).unwrap_or("?");
+            // The field is `path` (measured from the payload; my first version
+            // guessed `file` and printed "?" for all 40 rows — caught by reading
+            // the actual output instead of trusting the guess).
+            let file = f.get("path").and_then(Value::as_str).unwrap_or("?");
+            text.push_str(&format!("\n- [{status}] {file}"));
+        }
+        if changed_files.len() > SHOWN {
+            text.push_str(&format!(
+                "\n... {} more in the `changed_files` field",
+                changed_files.len() - SHOWN
+            ));
+        }
+
         tool_success(
-            format!(
-                "Changes since {}: {} files ({} added, {} modified, {} deleted, {} untracked)",
-                ref_point,
-                changed_files.len(),
-                added,
-                modified,
-                deleted,
-                untracked
-            ),
+            text,
             Some(json!({
                 "reference": ref_point,
                 "current_head": current_head,
