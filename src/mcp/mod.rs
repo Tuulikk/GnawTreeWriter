@@ -4187,19 +4187,90 @@ or list_nodes for a flat index of this file.",
         let level = crate::core::explore::ZoomLevel::parse(level_str);
 
         match crate::core::explore::explore(&root, target, level) {
-            Ok(result) => tool_success(
-                format!(
+            Ok(result) => {
+                // THE ORIENTATION TOOL MUST CARRY THE MAP IN ITS TEXT.
+                //
+                // Measured 2026-11-29 over stdio: the whole answer was
+                // "Explored 'src/core' at level Directory (322094 tokens, 36790
+                // lines)" — while the node tree, with every child's name, path,
+                // kind, size and drill-down hint, sat in the payload only. explore
+                // is the FIRST call an agent makes in an unknown tree, so giving it
+                // a byte count there is the worst possible place for the
+                // count-instead-of-content class (guide/history/claims/
+                // describe_queue, all fixed today).
+                //
+                // Rendered as an indented outline with each child's own size, so a
+                // reader can choose where to drill down without a second call.
+                // Depth and width are capped: this is orientation, not a dump — the
+                // structured node stays in the payload for callers wanting all.
+                const DEPTH: usize = 2;
+                const MAX_ROWS: usize = 60;
+                fn render(
+                    out: &mut String,
+                    n: &Value,
+                    d: usize,
+                    rows: &mut usize,
+                    max_depth: usize,
+                ) {
+                    if *rows >= MAX_ROWS {
+                        return;
+                    }
+                    let name = n.get("name").and_then(Value::as_str).unwrap_or("?");
+                    let kind = n.get("node_type").and_then(Value::as_str).unwrap_or("?");
+                    let path = n.get("path").and_then(Value::as_str).unwrap_or("");
+                    let tokens = n.get("tokens").and_then(Value::as_u64).unwrap_or(0);
+                    let lines = n.get("lines").and_then(Value::as_u64).unwrap_or(0);
+                    *rows += 1;
+                    out.push_str(&format!(
+                        "\n{}- {} [{}] {} lines, {} tokens  path: {}",
+                        "  ".repeat(d),
+                        name,
+                        kind,
+                        lines,
+                        tokens,
+                        path
+                    ));
+                    if d >= max_depth {
+                        return;
+                    }
+                    if let Some(kids) = n.get("children").and_then(Value::as_array) {
+                        for c in kids {
+                            render(out, c, d + 1, rows, max_depth);
+                        }
+                    }
+                }
+                let mut text = format!(
                     "Explored '{}' at level {:?} ({} tokens, {} lines)",
                     result.path, result.level, result.node.tokens, result.node.lines
-                ),
-                Some(json!({
-                    "path": result.path,
-                    "level": format!("{:?}", result.level),
-                    "node": result.node,
-                    "available_levels": result.available_levels.iter()
-                        .map(|l| format!("{:?}", l)).collect::<Vec<_>>(),
-                })),
-            ),
+                );
+                if !result.node.children.is_empty() {
+                    text.push_str(&format!(
+                        "\n{} child(ren) — names/sizes below so you can pick where to \
+drill down (deeper: level \"file\" or read_node on a path):",
+                        result.node.children.len()
+                    ));
+                }
+                let node_json = serde_json::to_value(&result.node).unwrap_or(Value::Null);
+                let mut rows = 0usize;
+                render(&mut text, &node_json, 0, &mut rows, DEPTH);
+                if rows >= MAX_ROWS {
+                    text.push_str(&format!(
+                        "\n... capped at {} rows — narrow the target, or read the \
+structured \"node\" field for the whole tree",
+                        MAX_ROWS
+                    ));
+                }
+                tool_success(
+                    text,
+                    Some(json!({
+                        "path": result.path,
+                        "level": format!("{:?}", result.level),
+                        "node": result.node,
+                        "available_levels": result.available_levels.iter()
+                            .map(|l| format!("{:?}", l)).collect::<Vec<_>>(),
+                    })),
+                )
+            }
             Err(e) => tool_error(format!(
                 "Explore failed: {} — check the target path (defaults to the project root)",
                 e

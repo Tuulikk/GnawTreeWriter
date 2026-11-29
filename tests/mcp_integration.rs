@@ -1758,6 +1758,35 @@ async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Er
         .send()
         .await?;
     let vl: serde_json::Value = resp_list.json().await?;
+
+    // --- explore: the ORIENTATION tool must carry the map in its text.
+    //
+    // Measured 2026-11-29: the whole text was "Explored '.' at level Directory
+    // (N tokens, M lines)" while the node tree sat in the payload only. explore
+    // is the FIRST call an agent makes in an unknown tree, so a byte count there
+    // is the worst place for the count-instead-of-content class.
+    let r = post(call(
+        "explore",
+        json!({"target": ".", "level": "directory"}),
+    ))
+    .await;
+    assert_ne!(
+        r.get("isError"),
+        Some(&json!(true)),
+        "explore must work: {r:?}"
+    );
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("path:"),
+        "explore's TEXT must list the children (name/kind/size/path), not just \
+         totals — a host reading only content[0].text got {} bytes: {text}",
+        text.len()
+    );
+    assert!(
+        r.get("node").is_some(),
+        "the structured tree stays in the payload"
+    );
+
     let registered: Vec<String> = vl["result"]["tools"]
         .as_array()
         .unwrap()
