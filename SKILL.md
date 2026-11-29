@@ -107,6 +107,19 @@ column is the fallback when the MCP namespace is missing.
 | Write a rule | `add_rule` (pattern + optional `fix`) | `add_rule {"id": "proj_no_todo", "language": "rust", "pattern": "todo!()", "severity": "warning", "message": "..."}` |
 | Is GTW alive/sane here? | `doctor` → `gnawtreewriter doctor` | `doctor {}` → `{healthy, passed, failed, checks[]}` |
 | Build/refresh the search index satellite sense needs | `index_project` → `gnawtreewriter ai index` | `index_project {"action": "start"}` → poll `{"action": "status"}` (background, GPU gate applies) |
+| **Append AFTER a named function/struct** | `insert_node {after_name}` or `{after_node}` | `insert_node {"file_path": "a.rs", "after_name": "one", "content": "fn two() {}"}` — GTW computes the line; do NOT guess a `position` (it can silently append) |
+| Read a huge node, need only its start | `read_node {max_lines}` | `read_node {"file_path": "a.rs", "node_path": "1", "max_lines": 40}` → `body_truncated:true` + total |
+| Large-file edit: skip the megabyte diff | `edit_node`/`insert_node` `{include_diff: false}` | `edit_node {"file_path": "big.rs", "node_path": "1", "content": "...", "include_diff": false}` |
+| **Editing Bash / Markdown / TOML / YAML** | the SAME tools — these are parsed formats | `edit_node {"file_path": "scripts/x.sh", "node_path": "2", "content": "..."}`; get paths with `list` |
+| Measure the graph's honesty | `code_index {mode:"coverage"}` | `code_index {"mode": "coverage"}` → resolution per relation type + target classes (method/variant/macro are NOT project names) |
+
+> **Verified on the live MCP surface 2026-11-29** (build `3c8a2ba`): all five rows
+> above were accepted and did what they say — `after_name`, `after_node`,
+> `max_lines`, `include_diff:false`, `coverage`, and `edit_node` on a `.sh` file.
+> They were NOT reachable the day before, because the daemon ran an older build;
+> that was a distribution gap, not a capability gap (closed entry in `uppslag.md`).
+> If any of them answers `Unknown argument`, check the RUNNING build
+> (`doctor` → `build`), not this table.
 | "What did GTW change just now?" | `history` → `gnawtreewriter history` | `history {"limit": 5}` → transactions, newest first, stable ids for undo |
 | "How big is this codebase?" | `stats` → `gnawtreewriter stats` | `stats {}` → files/lines/tokens/languages + largest files |
 | Plain-language explanation | `explain` / `investigate` (mamba build) | `explain {"file_path": "src/core/batch.rs", "node": "1.2"}` |
