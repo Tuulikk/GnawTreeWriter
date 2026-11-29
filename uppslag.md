@@ -13,37 +13,52 @@
 
 ---
 
-## 2026-11-28 — SKILL.md:s fem nya rader: sanna om källan, 3 av 5 FALSKA för den körande ytan  ⚠️ DRIFT
+## 2026-11-28 — SKILL.md:s fem nya rader: sanna om källan, 3 av 5 FALSKA för den körande ytan  ✅ STÄNGD 2026-11-29
 
-**Påstående (SKILL.md, tillagda idag):** `insert_node {after_name}`,
+**Påstående (SKILL.md, tillagda 2026-11-28):** `insert_node {after_name}`,
 `read_node {max_lines}`, `edit_node {include_diff: false}` och
 `code_index {mode:"coverage"}` går att använda.
 
-**Bevis (mätt genom den yta en konsument faktiskt når — MCP-sessionen):**
+**Bevis 2026-11-28 (då):** mätt genom MCP-ytan nekades 3 av 5 — `after_name`
+och `after_node` med `parent_path: Missing key`, `max_lines` och
+`include_diff` med `Unknown argument`. Alla fanns i källan. Orsaken var att
+den körande daemonen körde build `9d0c2a6` medan HEAD låg ~25 commits före:
+klass C (föråldrad observation) i `docs/FALSKT-GRONA-BESKED-2026-11-28.md`.
 
-| Rad | Källkoden | Körande daemon (9d0c2a6) |
+**Postens eget stängningsvillkor:** "kör samma fem anrop genom sessionens
+MCP-yta. Fungerar `after_name` där är daemonen ikapp."
+
+**Bevis 2026-11-29 (stängning), samma fem anrop, samma yta:**
+
+| Anrop | 2026-11-28 | 2026-11-29 |
 |---|---|---|
-| `insert_node {after_name}` | finns (`src/mcp/mod.rs:1276`) | **NEKAS** — `parent_path: Missing key` |
-| `insert_node {after_node}` | finns | **NEKAS** — samma |
-| `read_node {max_lines}` | finns (`:1211`) | **NEKAS** — `Unknown argument` |
-| `edit_node {include_diff}` | finns (`:1225`) | **NEKAS** — `Unknown argument` |
-| `code_index {mode:"coverage"}` | finns | **FUNGERAR** |
+| `insert_node {after_name}` | NEKAS | **OK** |
+| `insert_node {after_node}` | NEKAS | **OK** |
+| `read_node {max_lines}` | NEKAS | **OK** |
+| `edit_node {include_diff}` | NEKAS | **OK** |
+| `code_index {mode:"coverage"}` | OK | OK |
 
-**Varför det spelar roll:** en agent som läser SKILL.md och får `Unknown argument`
-drar slutsatsen att förmågan saknas — den finns, men i en nyare revision än den
-körande. Det är klass C (föråldrad observation) i `docs/FALSKT-GRONA-BESKED-2026-11-28.md`,
-och samma sak som reload-posten nedan.
+Distributionen gick via den etablerade vägen: GnawRelays projektnyckel →
+`dist-rev.sh HEAD` → bokning GRANTED `rcg_1a2291b63c4e0d154ce7c066ebf` →
+isolerad worktree → installerad `3c8a2ba` → released →
+`RESULT ok (3c8a2ba)`. `doctor` svarar `binary matches source (0.26.1,
+build 3c8a2ba)`.
 
-**Vad som INTE är gjort:** raderna är inte borttagna. De beskriver det committade
-beteendet, och att radera dem skulle dölja en riktig förmåga. Luckan är
-distribution, inte dokumentation. Rätt åtgärd är att få daemonen på HEAD.
+**Samtidigt verifierat på den levande ytan** (samma klass, samma fråga — "ser
+konsumenten innehållet eller bara räkningen?"): `guide` 77→858 byte,
+`history` 97→293, `claims` 64→1859, `describe_queue` 97→2265,
+`explore` 67→4171, `curate` 29→484, `diff_since` 97→1583. Bash-skelettet
+för Motor2:s 341-radersskript: 1→45 noder. Identiska syskon komprimeras
+("more identical"). `code_index` `index_stale: false`.
 
-**Hur det verifieras:** kör samma fem anrop genom sessionens MCP-yta. Fungerar
-`after_name` där är daemonen ikapp; då kan denna post stängas.
+**Vad posten lärde:** raderna togs aldrig bort, eftersom de beskrev en riktig
+förmåga och luckan var distribution, inte dokumentation. Att stänga den krävde
+att daemonen kom ikapp — inte att texten ändrades.
 
-**Om det är fel:** om daemonen är på HEAD och anropen ändå nekas är felet i
-argument-schemat (verktyget registreras med ett schema som inte matchar
-handlern), inte i driften — då är det en bugg i `src/mcp/mod.rs`.
+**Kvarstående, separat:** den underliggande frågan "hur vet en konsument vilken
+revision den faktiskt når?" är inte löst, bara hanterad. `doctor`/`initialize`
+bär `_build_warning`; detta var första gången hela kedjan (bokning → bygge →
+installation → omladdning → konsument) mättes i en följd.
 
 ---
 
