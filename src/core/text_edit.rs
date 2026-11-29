@@ -369,6 +369,19 @@ pub fn apply_line_insert(
     let re = Regex::new(anchor_regex)
         .map_err(|e| TextEditError::Other(format!("invalid anchor pattern: {e}")))?;
 
+    // Universal-match guard (2026-11-29, live incident): a pattern with an
+    // EMPTY ALTERNATION BRANCH (e.g. a literal "foo | bar |" whose trailing
+    // `|` regex-parses as an empty third branch) matches EVERY line. On a
+    // 15 774-line file that produced 15 774 inserts (1.0 MB → 39.5 MB) in a
+    // single call. The empty-pattern check above only catches explicit
+    // emptiness; this catches the implicit equivalent. Escape metacharacters
+    // or add `unique:true` with a precise anchor.
+    if re.is_match("") {
+        return Err(TextEditError::Other(format!(
+            "anchor pattern '{anchor_regex}' matches the empty string — it would match every line and insert everywhere. Escape regex metacharacters (backtick pipes etc.) or use a precise anchor with unique:true"
+        )));
+    }
+
     let path = Path::new(file_path);
     let before_src = std::fs::read_to_string(path)
         .map_err(|e| TextEditError::Other(format!("failed to read {file_path}: {e}")))?;

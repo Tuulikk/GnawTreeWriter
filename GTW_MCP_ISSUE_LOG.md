@@ -2686,6 +2686,53 @@ motsvarigheten. Ett flerradsblock mot ett brett mönster borde kräva
 `unique: true` eller ett explicit antal. Klass (d): verktyget lever under vad
 det borde när mönstret är uppenbart brett.
 
+## 2026-11-29 — quick_insert: tom alternativgren matchade VARJE rad — 15 774 inserts på en fil, 1,0→39,5 MB (Motor2). VAKT FIXAD (följd till 11-28-posten)
+
+**Kontext:** Motor2-sessionen (agent, GLM-5.3-flash) skulle lägga ett entry i
+Motor2:s `docs/VERIFIERING.md` (markdown-prosa, 15 774 rader, 1,0 MB) via MCP
+`quick_insert`. Ankaret var en literal tabellrad med råa pipes:
+`Test-binär | \`dd8bd6e1\` (= HEAD) |`. Inget schema-läst innan anropet; ingen
+`unique:true`. Anropet "hängde" från agentens sikt och avbröts — men
+MCP-daemonen körde klart: filen växte till 39,5 MB (836 022 rader) i arbetsytan.
+`gtw undo` återställde byte-exakt mot HEAD (1 038 294 byte, tomt git diff) —
+noll förlust.
+
+| # | Anrop | Parametrar | Resultat |
+|---|---|---|---|
+| 1 | quick_insert | file=docs/VERIFIERING.md, after=`Test-binär \| \`dd8bd6e1\` (= HEAD) \|`, content=53-raders block, unique=false | "hang" ur agentsyn; arbetsytan +833 477 rader, −13 229; 15 774 kopior av blocket |
+| 2 | undo | — | "Reverted … (15774 occurrence(s))" — byte-exakt återställning |
+
+**Rotorsak (belagd i källan):** `apply_line_insert` matchar ankaret som REGEX
+mot varje rad (src/core/text_edit.rs, "every LINE matching `anchor_regex`").
+Den avslutande råa `|` regex-parsas som en TOM alternativgren → mönstret
+matchar tomma strängen → varje rad träffas. Den befintliga vakten nekar bara
+EXPLICIT tomma mönster (`anchor_regex.is_empty()`), inte det implicita
+motsvarigheten. Schemat varnar ("escape metacharacters", `unique:true`
+"so a bulk insert cannot silently land in the wrong place") — men vakten
+saknades, och detta är samma klass som 11-28-posten ovan (`^$` → 459 inserts,
+då klassad (d)). Nu är roten stängd, inte bara noterad.
+
+**Förväntat:** ett ankare som matchar (nästan) varje rad ska NEKAS före skrivning,
+med felmeddelande som namnger mekanismen och vägen ut.
+
+**Faktiskt:** 15 774 insättningar genomfördes i en enda operation utan grind
+(reparerat 2026-11-29: `apply_line_insert` nekar nu `re.is_match("")`-mönster;
+regressionstester i `tests/quick_insert_universal_anchor.rs` 3/3 — refusering +
+att escapeat ankare fortfarande infogar exakt en gång + explicit-tom-klassen;
+negativ kontroll: utan vakten faller testet. lib text_edit 6/6,
+relational_placement 4/4, mcp_parity 5/5 gröna).
+
+**Omväg som användes:** GTW:s egen `undo` (byte-exakt); sedan edit-verktyget för
+prosan (den sanktionerade vägen per GTW_INSTRUCTIONS-tabellen — prosa behöver
+inte AST-verktyget).
+
+**Bedömning:** (b) bugg — vakten för implicit universell matchning saknades
+(klass (d) från 11-28 uppgraderad till bugg med teeth, nu FIXAD). Delvis också
+(a) använt fel: anroparen läste inte schemats regex-varning och valde
+quick_insert för prosa där edit räcker — båda delarna rättade: vakt i koden +
+GTW_INSTRUCTIONS-tabellen skiljer nu quick_replace (literal) från quick_insert
+(regex per rad, escape + unique:true).
+
 
 
 
