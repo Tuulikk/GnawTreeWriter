@@ -1103,6 +1103,24 @@ async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn 
         "truncated flag must be explicit"
     );
 
+    // A COLLAPSED COUNT MUST NAME HOW TO REACH THE NODES (2026-11-29).
+    //
+    // GnawRelay and Motor2 both reported the same conclusion, independently:
+    // "N node(s) collapsed (named_only=true)" read as "those nodes are
+    // unavailable", so they fell back to plain text editing. The nodes were
+    // reachable the whole time (search_nodes by content, locate by name/line,
+    // list_nodes for every path). The header is where that must be said —
+    // whoever needs it is reading that line.
+    if r.get("collapsed").and_then(|c| c.as_u64()).unwrap_or(0) > 0 {
+        for hint in ["search_nodes", "locate", "list_nodes"] {
+            assert!(
+                text.contains(hint),
+                "a collapsed-count header must name {hint} as the way to reach \
+                 those nodes, otherwise the answer reads as 'unavailable': {text}"
+            );
+        }
+    }
+
     let _ = tx.send(());
     server_handle.await?;
 

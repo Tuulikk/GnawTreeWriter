@@ -3196,8 +3196,13 @@ fi
         let (text, visible, collapsed) = crate::core::skeleton_outline(tree, max_depth, outline);
         print!("{}", text);
         if outline && collapsed > 0 {
+            // Same recovery hint as the MCP header, measured 2026-11-29: two
+            // consumers read "N node(s) collapsed" and concluded the nodes were
+            // unavailable. They were reachable all along — say how.
             println!(
-                "... {} unnamed/comment/attribute node(s) collapsed (pass --raw to include)",
+                "... {} unnamed/comment/attribute node(s) collapsed — NOT hidden: \
+                 search_nodes {{pattern}}, locate {{name|line}}, or list_nodes lists \
+                 every path (--raw includes them in this view)",
                 collapsed
             );
         }

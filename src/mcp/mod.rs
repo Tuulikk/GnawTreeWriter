@@ -3344,8 +3344,21 @@ or list_nodes for a flat index of this file.",
                     count,
                     if truncated { ", truncated at 500 — raise max_depth only after list_nodes" } else { "" },
                     if named_only && collapsed > 0 {
+                        // NAME THE RECOVERY PATH, NOT ONLY THE COUNT.
+                        //
+                        // Measured 2026-11-29, reported independently by GnawRelay
+                        // and Motor2: the header said "N node(s) collapsed
+                        // (named_only=true)" and stopped. A reader — especially a
+                        // small model — concluded the hidden nodes were
+                        // UNAVAILABLE and fell back to plain text editing. They
+                        // were never unavailable: search_nodes finds them by
+                        // content, locate by name or line, and read_node reads
+                        // any of them by path. The header now says so, because the
+                        // reader who needs it is reading THIS line.
                         format!(
-                            " — {} unnamed/comment/attribute node(s) collapsed (named_only=true)",
+                            " — {} unnamed/comment/attribute node(s) collapsed. \
+                             NOT hidden: reach them with search_nodes {{pattern}}, \
+                             locate {{name|line}}, or list_nodes (all paths, flat)",
                             collapsed
                         )
                     } else {
