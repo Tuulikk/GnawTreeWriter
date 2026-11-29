@@ -2838,11 +2838,31 @@ pub mod mcp_server {
         None
     }
 
-    fn tool_success(msg: String, data: Option<Value>) -> Value {
+    pub(crate) fn tool_success(msg: String, data: Option<Value>) -> Value {
         let mut res = json!({"content": [{ "type": "text", "text": msg }]});
         if let Some(d) = data {
             if let Some(obj) = d.as_object() {
-                res.as_object_mut().unwrap().extend(obj.clone());
+                for (k, v) in obj {
+                    // NEVER overwrite the MCP envelope's own `content` array.
+                    //
+                    // Measured 2026-11-29 through a client: `pack` returned
+                    // `{"content": "<project text>"}` — a STRING where MCP requires an
+                    // array of content items — so the whole tools/call result was
+                    // rejected as an invalid type and the tool appeared broken. The
+                    // cause was here, not in pack: flat-extending the data object let a
+                    // payload key named `content` clobber the envelope. Any future tool
+                    // whose data carries `content` would have broken the same way.
+                    //
+                    // A colliding key is preserved under `payload_<key>` instead of
+                    // being dropped, so nothing is lost and the envelope stays valid.
+                    if k == "content" {
+                        res.as_object_mut()
+                            .unwrap()
+                            .insert("payload_content".to_string(), v.clone());
+                    } else {
+                        res.as_object_mut().unwrap().insert(k.clone(), v.clone());
+                    }
+                }
             }
         }
         res
@@ -3450,19 +3470,43 @@ or list_nodes for a flat index of this file.",
         };
 
         match crate::core::pack::pack_project(root, &options) {
-            Ok(result) => tool_success(
-                format!(
-                    "Packed {} files ({} tokens)",
-                    result.file_count, result.total_tokens
-                ),
-                Some(json!({
-                    "content": result.content,
-                    "file_count": result.file_count,
-                    "total_tokens": result.total_tokens,
-                    "compressed_tokens": result.compressed_tokens,
-                    "files": result.files
-                })),
-            ),
+            Ok(result) => {
+                // THE TEXT MUST CARRY A USABLE SAMPLE OF WHAT WAS PACKED.
+                //
+                // Measured 2026-11-29: the text was "Packed N files (M tokens)" and
+                // the project content existed only in the payload — which a host
+                // rendering content[0].text alone never sees. pack exists to hand a
+                // model the project; a file count is not that. The full text stays in
+                // the payload (renamed `payload_content` by tool_success, because MCP
+                // owns `content`), and the visible answer gets the structure plus the
+                // opening lines so the reader can judge relevance immediately.
+                let preview: String = result.content.chars().take(1200).collect();
+                let truncated = result.content.chars().count() > 1200;
+                tool_success(
+                    format!(
+                        "Packed {} files ({} tokens, {} compressed)\n\
+                         The full project text is in the `payload_content` field \
+                         ({}{} chars). First part:\n\n{}",
+                        result.file_count,
+                        result.total_tokens,
+                        result.compressed_tokens,
+                        result.content.chars().count(),
+                        if truncated {
+                            ", truncated below — read payload_content for all"
+                        } else {
+                            ""
+                        },
+                        preview
+                    ),
+                    Some(json!({
+                        "content": result.content,
+                        "file_count": result.file_count,
+                        "total_tokens": result.total_tokens,
+                        "compressed_tokens": result.compressed_tokens,
+                        "files": result.files
+                    })),
+                )
+            }
             Err(e) => tool_error(format!(
                 "Pack failed: {} — check the path and the include/ignore patterns",
                 e
@@ -8821,5 +8865,68 @@ pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String> {
     #[cfg(not(feature = "mcp"))]
     {
         std::collections::BTreeSet::new()
+    }
+}
+
+/// THE MCP ENVELOPE IS NOT A PAYLOAD NAMESPACE.
+///
+/// MCP requires `content` to be an ARRAY of content items. `tool_success` used to
+/// flat-extend the data object onto the answer, so any payload key named `content`
+/// silently replaced that array with whatever the tool produced. Measured
+/// 2026-11-29: `pack` returned `{"content": "<2.8 MB project text>"}` — a string —
+/// and the client rejected the whole tools/call result as an invalid type, so the
+/// tool looked broken rather than mis-shaped.
+///
+/// The fix must preserve the payload AND the envelope, and it must be structural:
+/// the next tool whose data carries `content` gets the same protection without
+/// anyone remembering this rule.
+#[cfg(test)]
+mod envelope_tests {
+    use super::mcp_server::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_payload_content_key_never_replaces_the_mcp_content_array() {
+        let res = tool_success(
+            "Packed 3 files".to_string(),
+            Some(json!({
+                "content": "# Project Context\n...",
+                "file_count": 3,
+            })),
+        );
+
+        // The envelope stays valid: an ARRAY of content items.
+        assert!(
+            res["content"].is_array(),
+            "content must remain the MCP content array, got: {}",
+            serde_json::to_string(&res["content"]).unwrap_or_default()
+        );
+        assert!(
+            res["content"][0]["text"].is_string(),
+            "the text item survives"
+        );
+        // Nothing is lost: the tool's own content is preserved under a name that
+        // cannot collide with the protocol.
+        assert_eq!(
+            res["payload_content"], "# Project Context\n...",
+            "the payload's content must be preserved, not dropped"
+        );
+        // And ordinary data fields still land flat, as every tool expects.
+        assert_eq!(res["file_count"], 3);
+    }
+
+    #[test]
+    fn ordinary_payloads_are_unchanged() {
+        let res = tool_success(
+            "ok".to_string(),
+            Some(json!({"transactions": [], "count": 0})),
+        );
+        assert!(res["content"].is_array());
+        assert_eq!(res["count"], 0);
+        assert!(res["transactions"].is_array());
+        assert!(
+            res.get("payload_content").is_none(),
+            "a payload without a content key must not gain one"
+        );
     }
 }
