@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 2dcbd0fc63af1073ad61396929aa4474
+> Body-hash: c6d81252792ed9ac7023c4ae6bae887a
 
 ## Träd
 
@@ -131,7 +131,7 @@ src/core/
   island_scan.rs (687 rader)
   label_manager.rs (95 rader)
   macro_dispatcher.rs (249 rader)
-  mod.rs (5282 rader)
+  mod.rs (5345 rader)
   pack.rs (749 rader)
   parse_cache.rs (119 rader)
   project_root.rs (186 rader)
@@ -225,7 +225,7 @@ tests/
   code_index_fixtures.rs (563 rader)
   doc_comment_handling.rs (123 rader)
   edit_multibyte_regression.rs (113 rader)
-  edit_node_insert_regression.rs (99 rader)
+  edit_node_insert_regression.rs (180 rader)
   edit_node_midline_block_regression.rs (152 rader)
   gnaw_sense_integration.rs (72 rader)
   heal_advice.rs (48 rader)
@@ -1477,7 +1477,7 @@ _(inga toppnivå-items)_
 - `pub fn is_token_tree(node: &TreeNode) -> bool` :147
 - `pub fn try_expand_macro(` :152
 
-### mod.rs (5282 rader)
+### mod.rs (5345 rader)
 - `pub(crate) enum RepetitionKind` :19
 - `impl RepetitionKind` :28
   - `pub(crate) fn as_str(self) -> &'static str` :29
@@ -1533,16 +1533,16 @@ _(inga toppnivå-items)_
   - `fn json_render(v: &serde_json::Value) -> String` :2494
   - `fn join_preserving_newline<S: AsRef<str>>(lines: &[S], source: &str) -> String` :2509
   - `fn edit_node_at_path(&self, node_path: &str, new_content: &str) -> Result<String>` :2528
-  - `fn insert_node_at_path(` :2926
-  - `fn write_insert_at_line(&self, insert_pos: usize, content: &str) -> String` :3158
-  - `pub fn insert_after_node_at_path(` :3235
-  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :3287
-  - `pub fn get_source(&self) -> &str` :3331
-- `pub fn find_project_root(start_path: &Path) -> PathBuf` :3338
-- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :3351
-- `fn count_changed_bytes(before: &str, after: &str) -> usize` :3389
-- `pub(crate) fn verdict_json(` :3401
-- `pub(crate) fn signature_impact_for(` :3420
+  - `fn insert_node_at_path(` :2989
+  - `fn write_insert_at_line(&self, insert_pos: usize, content: &str) -> String` :3221
+  - `pub fn insert_after_node_at_path(` :3298
+  - `fn delete_node_at_path(&self, node_path: &str) -> Result<String>` :3350
+  - `pub fn get_source(&self) -> &str` :3394
+- `pub fn find_project_root(start_path: &Path) -> PathBuf` :3401
+- `pub fn find_project_root_in(start_path: &Path, boundary: Option<&Path>) -> PathBuf` :3414
+- `fn count_changed_bytes(before: &str, after: &str) -> usize` :3452
+- `pub(crate) fn verdict_json(` :3464
+- `pub(crate) fn signature_impact_for(` :3483
 
 ### pack.rs (749 rader)
 - `pub enum PackFormat` :15
@@ -2721,12 +2721,14 @@ _(inga toppnivå-items)_
 - `fn find_export_block_path(w: &gnawtreewriter::GnawTreeWriter) -> Option<String>` :68
 - `fn edit_node_on_multibyte_js_file_does_not_panic()` :81
 
-### edit_node_insert_regression.rs (99 rader)
+### edit_node_insert_regression.rs (180 rader)
 - `const SOURCE: &str = "/// Doc for alpha.\n#[derive(Clone)]\nfn alpha() -> u8 { 1 }\n\n/// Doc for beta.\nfn be…` :21
 - `fn edit(path: &str, content: &str, dir: &tempfile::TempDir) -> String` :23
 - `fn attribute_path_replaces_attribute_only_and_f2_swallows_doc()` :39
 - `fn function_path_replaces_function_only_and_keeps_doc_and_attribute()` :63
 - `fn struct_style_multi_item_content_replaces_exactly_the_addressed_node()` :78
+- `fn a_function_replaced_together_with_its_doc_block_is_not_a_role_loss()` :123
+- `fn a_declaration_that_loses_its_role_is_still_refused()` :148
 
 ### edit_node_midline_block_regression.rs (152 rader)
 - `const JS_FILE: &str = r#"// Åäö + emoji i prefixet — kolumnräkningen ska vara tecken-baserad 🌲` :20
