@@ -509,6 +509,9 @@ pub(crate) fn skeleton_outline(
     outline: bool,
 ) -> (String, usize, usize) {
     const NODE_LIMIT: usize = 500;
+    // Consecutive siblings that render IDENTICALLY (same type + same name) are
+    // shown as a range once the run reaches this length.
+    const REPEAT_RUN: usize = 3;
 
     // The walk's mutable state, so the recursive step takes two arguments
     // instead of eight (the renderer is the same shape in skeleton_subtree).
@@ -530,6 +533,28 @@ pub(crate) fn skeleton_outline(
             || t.contains("empty")
     }
 
+    /// Will this node be PRINTED in outline mode at this depth?
+    fn printed_at(n: &TreeNode, d: usize, outline: bool) -> bool {
+        !outline || d == 0 || n.get_name().is_some()
+    }
+
+    /// The rendering key: two siblings with the same (type, name) produce the
+    /// same line, so a run of them carries no extra information.
+    fn render_key(n: &TreeNode) -> (String, Option<String>) {
+        (n.node_type.clone(), n.get_name())
+    }
+
+    fn emit(w: &mut Walk, n: &TreeNode, vd: usize) {
+        w.visible += 1;
+        w.out.push_str(&format!(
+            "{}{} [{}] {}\n",
+            "  ".repeat(vd),
+            n.path,
+            n.node_type,
+            n.get_name().unwrap_or_default()
+        ));
+    }
+
     // OUTLINE DECIDES WHAT TO PRINT, NOT WHERE TO STOP.
     //
     // Measured 2026-11-28 against two independent consumers, both blocked by it:
@@ -545,6 +570,15 @@ pub(crate) fn skeleton_outline(
     // So: unnamed nodes are not PRINTED, but the walk continues. `d` stays the RAW
     // depth so `max_depth` keeps the meaning the caller expects; `vd` is the
     // VISIBLE depth, so skipping a container does not leave a phantom indent.
+    //
+    // AND: a run of IDENTICAL siblings is one fact, not N.
+    //
+    // Measured 2026-11-29 on real files: 47 % of commit-build-deploy.sh's rows and
+    // 46 % of verify-real-session.sh's were runs of >= 3 identical siblings
+    // (`[command] say` 32 times, `[command] die` 11 times). Every row costs the
+    // reader's context and adds nothing after the first. The range keeps BOTH
+    // ENDPOINTS, so every path stays known and any middle node is still reachable
+    // with read_node — nothing becomes unreachable, only unlisted.
     fn build(w: &mut Walk, n: &TreeNode, d: usize, vd: usize) {
         if w.visible >= NODE_LIMIT {
             return;
@@ -557,16 +591,9 @@ pub(crate) fn skeleton_outline(
             w.collapsed += 1;
             return;
         }
-        let printed = !w.outline || d == 0 || n.get_name().is_some();
+        let printed = printed_at(n, d, w.outline);
         if printed {
-            w.visible += 1;
-            w.out.push_str(&format!(
-                "{}{} [{}] {}\n",
-                "  ".repeat(vd),
-                n.path,
-                n.node_type,
-                n.get_name().unwrap_or_default()
-            ));
+            emit(w, n, vd);
             if w.visible >= NODE_LIMIT {
                 w.out.push_str("... (limit of 500 nodes reached)\n");
                 return;
@@ -575,8 +602,68 @@ pub(crate) fn skeleton_outline(
             w.collapsed += 1;
         }
         let child_vd = if printed { vd + 1 } else { vd };
-        for c in &n.children {
-            build(w, c, d + 1, child_vd);
+        let child_d = d + 1;
+
+        // Group the children into runs of identical, printable siblings.
+        //
+        // ONLY IN OUTLINE MODE. `--raw` / `named_only: false` promises the whole
+        // dump; summarising there would be a silent lie about what was asked for
+        // (the raw_mode_never_compresses_runs test caught that, because the
+        // grouping first ran unconditionally). Raw still HAS to walk the
+        // children — it just must not group them.
+        if !w.outline {
+            for c in &n.children {
+                build(w, c, child_d, child_vd);
+            }
+            return;
+        }
+        let mut i = 0;
+        while i < n.children.len() {
+            if w.visible >= NODE_LIMIT {
+                return;
+            }
+            let first = &n.children[i];
+            let groupable = printed_at(first, child_d, w.outline)
+                && child_d <= w.max_depth
+                && !(w.outline && is_noise(first));
+            let mut end = i + 1;
+            if groupable {
+                let key = render_key(first);
+                while end < n.children.len() {
+                    let c = &n.children[end];
+                    if !printed_at(c, child_d, w.outline)
+                        || child_d > w.max_depth
+                        || (w.outline && is_noise(c))
+                        || render_key(c) != key
+                    {
+                        break;
+                    }
+                    end += 1;
+                }
+            }
+            let run = end - i;
+            if groupable && run >= REPEAT_RUN {
+                let last = &n.children[end - 1];
+                emit(w, first, child_vd);
+                w.out.push_str(&format!(
+                    "{}... {} more identical [{}] {} ({}..{}) — every address is valid; \
+read_node any of them\n",
+                    "  ".repeat(child_vd),
+                    run - 2,
+                    first.node_type,
+                    first.get_name().unwrap_or_default(),
+                    first.path,
+                    last.path
+                ));
+                emit(w, last, child_vd);
+                w.collapsed += run - 2;
+                i = end;
+                continue;
+            }
+            for c in &n.children[i..end] {
+                build(w, c, child_d, child_vd);
+            }
+            i = end;
         }
     }
 
@@ -4133,6 +4220,88 @@ deploy
         let jt = parse_tree_in(js, "x.js");
         let m = find_kind(&jt, "method_definition").expect("a method");
         assert_eq!(m.get_name().as_deref(), Some("setup"), "not the parameter");
+    }
+
+    /// A RUN OF IDENTICAL SIBLINGS IS ONE FACT, NOT N — and the range must keep
+    /// every address usable.
+    ///
+    /// Measured 2026-11-29 on real consumer files: 47 % of
+    /// Motor2/scripts/commit-build-deploy.sh's skeleton rows and 46 % of
+    /// GnawRelay's verify-real-session.sh were runs of >= 3 identical siblings
+    /// (`[command] say` 32 times, `[command] die` 11 times). Every repeated row
+    /// costs the reader's context and says nothing new after the first, which is
+    /// exactly what a small model cannot afford.
+    ///
+    /// The compression must NOT trade context for reachability: both endpoints
+    /// stay, so every path is still known and a middle node is still addressable.
+    /// The second half of this test proves that claim instead of asserting it.
+    #[test]
+    fn identical_sibling_runs_are_a_range_but_stay_addressable() {
+        let bash = r#"#!/usr/bin/env bash
+set -euo pipefail
+say one
+say two
+say three
+say four
+say five
+say six
+echo distinct-a
+echo distinct-b
+"#;
+        let tree = parse_tree_in(bash, "x.sh");
+        let (text, _v, _c) = skeleton_outline(&tree, 2, true);
+
+        // The run is summarised...
+        assert!(
+            text.contains("more identical [command] say"),
+            "a 6-long identical run must be summarised, not repeated:\n{text}"
+        );
+        // ...as at most the endpoints plus the note.
+        assert!(
+            text.matches("[command] say").count() <= 3,
+            "the six `say` rows must collapse to at most endpoints + note:\n{text}"
+        );
+        // ...and DISTINCT siblings next to them are untouched: two \`echo\` calls
+        // are below the threshold and carry different content, so they stay.
+        assert_eq!(
+            text.matches("[command] echo").count(),
+            2,
+            "siblings that are NOT identical must not be merged:\n{text}"
+        );
+
+        // REACHABILITY IS THE POINT: the endpoints are printed, and a node in
+        // the MIDDLE of the hidden range is still a valid address.
+        assert!(
+            text.contains("2..7"),
+            "the range names both endpoints:\n{text}"
+        );
+        let middle = tree
+            .find_path("5")
+            .expect("a middle node of the range must still exist in the tree");
+        assert_eq!(middle.node_type, "command");
+        assert!(
+            middle.content.contains("say four"),
+            "the middle node is intact: {:?}",
+            middle.content
+        );
+    }
+
+    /// The compression must never fire in RAW mode — `--raw` promises the whole
+    /// dump, and a summary there would be a silent lie about what was asked for.
+    #[test]
+    fn raw_mode_never_compresses_runs() {
+        let bash = "say one\nsay two\nsay three\nsay four\n";
+        let tree = parse_tree_in(bash, "x.sh");
+        let (text, _v, _c) = skeleton_outline(&tree, 3, false);
+        assert!(
+            !text.contains("more identical"),
+            "raw mode must not summarise anything:\n{text}"
+        );
+        assert_eq!(
+            text.matches("[command] say").count(),
+            4,
+            "raw mode lists every node:\n{text}"
+        );
     }
 
     /// B2 detector: lines that ALREADY lived outside the node's span are
