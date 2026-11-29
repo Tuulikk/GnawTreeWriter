@@ -425,11 +425,32 @@ pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)> {
 
 /// Open an EXISTING store — never creates it (decision #8: only refresh
 /// may create). For query/doctor paths.
+/// Open an EXISTING store — never creates it (decision #8: only refresh
+/// may create). For query/doctor paths.
 pub fn open_existing(root: &Path) -> Result<Connection> {
     let path = db_path(root);
     if !path.exists() {
+        // NAME THE CALLER'S OWN TOOL, NOT ONLY THE CLI.
+        //
+        // Measured 2026-11-29 through the MCP surface: this said "run
+        // `code-index --db` (refresh) first". A consumer that reached it over MCP
+        // does have a way to fix it without leaving the session —
+        // `code_index {"mode":"refresh"}` — but the error named only the CLI, so
+        // both GnawRelay and Motor2 concluded that structure search was
+        // UNAVAILABLE to them until someone rebuilt the binary. It was available;
+        // the recovery hint was pointed at the wrong surface.
+        //
+        // An error is read by whoever hit it, so it must offer the recovery path
+        // on the surface they are actually using, and say which of the two
+        // surfaces the store belongs to (it is per-clone, not global).
         anyhow::bail!(
-            "no code-index store at {} — run `code-index --db` (refresh) first",
+            "no code-index store at {} — create it first:\n  \
+             MCP:  code_index {{\"mode\":\"refresh\"}}\n  \
+             CLI:  gnawtreewriter code-index --db\n\
+             The store is PER CLONE (under .gnawtreewriter_ai/), so an index built \
+             in another checkout does not answer here. Read-only tools that need no \
+             store and work right now: get_skeleton, list_nodes, locate, read_node, \
+             search_nodes.",
             path.display()
         );
     }
@@ -2053,5 +2074,47 @@ mod prose_state_tests {
             )
             .unwrap();
         assert_eq!(reason.as_deref(), Some("anchor_removed"));
+    }
+}
+
+/// AN ERROR MUST NAME THE CALLER'S OWN RECOVERY PATH.
+///
+/// Measured 2026-11-29 through the MCP surface: `open_existing` said
+/// "run `code-index --db` (refresh) first" — a CLI instruction — while MCP has
+/// `code_index {"mode":"refresh"}` right there. Two consumers (GnawRelay,
+/// Motor2) concluded structure search was UNAVAILABLE to them; it was available.
+/// They read the error on the surface they use and were pointed at another one.
+#[cfg(test)]
+mod no_store_message_tests {
+    use super::*;
+
+    #[test]
+    fn the_no_store_error_names_the_mcp_recovery_path_too() {
+        let dir = tempfile::tempdir().unwrap();
+        // A fresh dir has no store; open_existing must refuse AND guide.
+        let err = open_existing(dir.path()).unwrap_err().to_string();
+
+        assert!(
+            err.contains("no code-index store"),
+            "the error must still name the missing store: {err}"
+        );
+        assert!(
+            err.contains("mode"),
+            "an MCP consumer must be told code_index {{mode:\"refresh\"}} exists — \
+             otherwise the only recovery this error names is the CLI: {err}"
+        );
+        assert!(
+            err.contains("gnawtreewriter code-index"),
+            "the CLI path stays for terminal users: {err}"
+        );
+        // "No store" must never read as "structure search is impossible": the
+        // tools that need no store must be named.
+        for tool in ["get_skeleton", "list_nodes", "locate", "read_node"] {
+            assert!(
+                err.contains(tool),
+                "the error must name {tool} as working without a store — this is \
+                 what both consumers got wrong: {err}"
+            );
+        }
     }
 }
