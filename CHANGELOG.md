@@ -1,5 +1,42 @@
 ## [Unreleased]
 
+### BREAKING (lib)
+
+`apply_line_insert` tar nu EN `LineInsertArgs`-struct i stället för åtta
+positionella parametrar (`file_path`, `anchor`, `literal`, `content`,
+`unique`, `before`, `preview`, `filter`) — samma mönster som `CodeIndexArgs`
+(clippy too_many_arguments). Positionella anropare i lib-konsumenter måste
+uppdateras; MCP- och CLI-ytorna ändras endast med nyckeln `literal` (nedan).
+
+### Added — quick_insert `literal:true` (gnawdriver dogfooding 2026-11-30)
+
+Ankaret i `quick_insert` var REGEX-per-rad medan `quick_replace.old_string`
+är LITERAL — asymmetrin fångade agenter som skrev vanlig text med metatecken
+(`mod tests {` krävde `mod tests \{`; råa `|` lästes som alternering). Ny
+valfri `literal: true` (CLI `--literal`) escapar hela ankaret EN gång i den
+delade kärnan, så CLI och MCP håller samma semantik och universal-match-
+vakten gäller den escapade formen. Tester: `tests/quick_insert_literal.rs`
+(3 gröna), `quick_insert_universal_anchor` (3 gröna, uppdaterad signatur).
+
+### Changed — self-teaching unknown-argument errors + guide chooser-rader
+
+* Felmeddelandet vid okända argument bär nu verktygets korrekta
+  parameteruppsättning I message-texten (`Unknown argument(s) [...] for
+  'quick_insert' — this tool takes: file_path, after, content, ...`). Data-
+  payloaden fanns redan men hostar som bara renderar meddelandet tappade den
+  — mätt av gnawdriver (förslag 1+3): agenten såg en generisk text medan
+  svaret den behövde redan skickades.
+* `guide` har fyra nya rader: `quick_replace`, `quick_insert`,
+  `preview_edit` och en "Edit-method chooser" som namnger gränsen (exakt
+  textbyte → quick_replace; radinsättning → quick_insert; namngiven nod →
+  edit_node; avsikt utan sökväg → semantic_edit; flera filer → batch).
+  guide saknade quick-familjen HELT — mätt: frågan "quick_replace or
+  edit_node?" besvarades med en lista utan någon av dem, i båda riktningar.
+  Pin-loopen i `integration_mcp_phase10_surfaces` låser att raderna pekar på
+  registrerade verktyg; nya `integration_mcp_edit_method_guidance` bevisar
+  alla tre beteendena över riktig HTTP-MCP, hermetiskt (tempdir + .git-
+  markör + ephemeral port).
+
 ### Fixed — `claim_scan`/`island_scan` över MCP tappade hela fyndlistan
 
 Verktygens report mergearades på TOPPNIVÅ i MCP-resultatobjektet, men

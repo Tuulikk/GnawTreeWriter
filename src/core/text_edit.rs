@@ -329,6 +329,22 @@ pub fn render_replacement_diff(rep: &TextReplacement) -> String {
     out
 }
 
+/// The arguments of ONE line insert, so the shared core takes a struct instead
+/// of eight positional parameters (clippy too_many_arguments — the same
+/// pattern as `CodeIndexArgs` for the code-index handler on 2026-11-30).
+pub struct LineInsertArgs<'a> {
+    pub file_path: &'a str,
+    pub anchor: &'a str,
+    /// Treat `anchor` as LITERAL text: escaped once here, so plain text with
+    /// regex metacharacters matches as typed (gnawdriver suggestion 2).
+    pub literal: bool,
+    pub content: &'a str,
+    pub unique: bool,
+    pub before: bool,
+    pub preview: bool,
+    pub filter: Option<&'a str>,
+}
+
 /// Insert `content` after (or before) every LINE matching `anchor_regex`.
 ///
 /// WHY THIS LIVES HERE (owner directive 2026-11-27): the CLI's `quick-insert`
@@ -343,15 +359,17 @@ pub fn render_replacement_diff(rep: &TextReplacement) -> String {
 ///   * `unique` requires exactly ONE match and refuses otherwise, so a bulk
 ///     insert cannot silently land in the wrong place;
 ///   * the result must parse before anything is written.
-pub fn apply_line_insert(
-    file_path: &str,
-    anchor_regex: &str,
-    content: &str,
-    unique: bool,
-    before: bool,
-    preview: bool,
-    filter: Option<&str>,
-) -> Result<TextReplacement, TextEditError> {
+pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError> {
+    let LineInsertArgs {
+        file_path,
+        anchor: anchor_regex,
+        literal,
+        content,
+        unique,
+        before,
+        preview,
+        filter,
+    } = args;
     use regex::Regex;
 
     if anchor_regex.is_empty() {
@@ -366,6 +384,19 @@ pub fn apply_line_insert(
         ));
     }
 
+    // LITERAL ANCHORS (gnawdriver dogfooding 2026-11-30, suggestion 2): the
+    // regex-per-line anchor is the power path, but agents writing plain text
+    // with metacharacters (`mod tests {`, raw pipes) hit refusals or wrong
+    // matches before they find the escaping rule. `literal: true` escapes the
+    // whole anchor ONCE, here, so CLI and MCP share the semantics and the
+    // universal-match guard below still applies to the escaped form.
+    let anchor_owned;
+    let anchor_regex: &str = if literal {
+        anchor_owned = regex::escape(anchor_regex);
+        anchor_owned.as_str()
+    } else {
+        anchor_regex
+    };
     let re = Regex::new(anchor_regex)
         .map_err(|e| TextEditError::Other(format!("invalid anchor pattern: {e}")))?;
 

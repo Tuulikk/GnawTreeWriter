@@ -549,6 +549,8 @@ enum Commands {
         preview: bool,
         #[arg(long)]
         unique: bool,
+        #[arg(long)]
+        literal: bool,
     },
     /// AST-aware renaming
     Rename {
@@ -1445,6 +1447,7 @@ impl Cli {
                 content,
                 preview,
                 unique,
+                literal,
             } => {
                 let preview = preview || global_dry_run;
                 Self::handle_quick_insert(
@@ -1454,6 +1457,7 @@ impl Cli {
                     &content,
                     preview,
                     unique,
+                    literal,
                 )?;
             }
             Commands::Rename {
@@ -6151,6 +6155,7 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         content: &str,
         preview: bool,
         unique: bool,
+        literal: bool,
     ) -> Result<()> {
         // ONE shared core with the MCP `quick_insert` tool (core::text_edit) so
         // the two surfaces cannot diverge in no-op refusal, syntax gating, or
@@ -6164,15 +6169,17 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
             content.to_string()
         };
 
-        let result = crate::core::text_edit::apply_line_insert(
-            file,
-            after,
-            &insert_content,
-            unique,
-            false, // CLI's flag is --after; before-insert is the MCP-side option
-            preview,
-            filter,
-        );
+        let result =
+            crate::core::text_edit::apply_line_insert(crate::core::text_edit::LineInsertArgs {
+                file_path: file,
+                anchor: after,
+                literal,
+                content: &insert_content,
+                unique,
+                before: false, // CLI's flag is --after; before-insert is the MCP-side option
+                preview,
+                filter,
+            });
 
         match result {
             Ok(rep) => {
@@ -8063,6 +8070,7 @@ mod tests {
             "### Fixed\n- new fix\n",
             false,
             false,
+            false,
         )
         .expect_err("0 insertions must fail, not fake success");
         let msg = format!("{:#}", err);
@@ -8083,6 +8091,7 @@ mod tests {
             "^## \\[Unreleased\\]$",
             None,
             "### Fixed\n- new fix\n",
+            false,
             false,
             false,
         )?;

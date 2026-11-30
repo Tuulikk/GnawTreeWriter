@@ -689,10 +689,21 @@ pub mod mcp_server {
                                 .and_then(Value::as_object)
                                 .map(|p| p.keys().cloned().collect())
                                 .unwrap_or_default();
+                            // THE MESSAGE MUST CARRY THE ANSWER (gnawdriver
+                            // dogfooding 2026-11-30, suggestions 1+3): hosts
+                            // that render only the message text dropped the
+                            // data payload, so the agent saw a generic
+                            // "Unknown argument" while the parameter set rode
+                            // in `data`. The sharp "Missing key" errors set the
+                            // standard: name the tool, state what it takes.
+                            let known_list = known.join(", ");
                             let err = build_jsonrpc_error(
                                 req.id.clone(),
                                 INVALID_PARAMS_CODE,
-                                "Unknown argument",
+                                &format!(
+                                    "Unknown argument(s) {unknown:?} for '{name}' — this tool takes: {known_list}. \
+                                     Fix the name or call tools/list to read the schema."
+                                ),
                                 Some(json!({
                                     "tool": name,
                                     "unknown": unknown,
@@ -1387,8 +1398,12 @@ pub mod mcp_server {
                             .get("preview")
                             .and_then(Value::as_bool)
                             .unwrap_or(false);
+                        let literal = arguments
+                            .get("literal")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
                         Ok(handle_quick_insert_mcp(
-                            fp, after, content, unique, before, preview,
+                            fp, after, content, unique, before, preview, literal,
                         ))
                     }
                     "quick_replace" => {
@@ -2024,7 +2039,7 @@ pub mod mcp_server {
             json!({
                 "name": "quick_insert",
                 "title": "Insert text after a matched line",
-                "description": "Insert content immediately AFTER (or before) the lines matching an anchor, without hunting for a node path — the insertion counterpart to quick_replace. WHAT: the anchor is a REGULAR EXPRESSION matched against ONE line at a time (it is NOT a literal string): escape metacharacters (`Vec::new(),` → `Vec::new\\(\\),`, `^…$` for a whole-line match) and note that a multi-line anchor can never match. `unique:true` requires the anchor to match exactly one line and refuses otherwise, so a bulk insert cannot silently land in the wrong place; the file is parsed BEFORE writing. WHEN: adding an import to a block, inserting a statement after a known line, or stamping the same line into several spots. For a structurally positioned insert, insert_node is safer. ANCHOR PLACEMENT TRAP (measured 2026-11-28): the content goes after the MATCHED LINE, so anchoring on an item's signature line (`^fn alpha`) puts it INSIDE that item — valid syntax, so no gate fires, and a test inserted that way is nested and silently not discovered by the test harness. To append a SIBLING item, anchor on the closing line (`^}` with a nearby unique anchor) or use insert_node. CONTENT ALSO TAKES '-' (STDIN): pipe the block in instead of building an inline string or a python heredoc. RETURNS: {inserted, diff, transaction_id}. Refuses when the anchor matches nothing (or, with unique, more than once) or when the result would not parse. Example: {\"file_path\": \"a.rs\", \"after\": \"^use std::fmt;$\", \"content\": \"use std::io;\", \"unique\": true}.",
+                "description": "Insert content immediately AFTER (or before) the lines matching an anchor, without hunting for a node path — the insertion counterpart to quick_replace. WHAT: the anchor is a REGULAR EXPRESSION matched against ONE line at a time (it is NOT a literal string — set literal:true for exact-text matching): escape metacharacters (`Vec::new(),` → `Vec::new\\(\\),`, `^…$` for a whole-line match) and note that a multi-line anchor can never match. `unique:true` requires the anchor to match exactly one line and refuses otherwise, so a bulk insert cannot silently land in the wrong place; the file is parsed BEFORE writing. WHEN: adding an import to a block, inserting a statement after a known line, or stamping the same line into several spots. For a structurally positioned insert, insert_node is safer. ANCHOR PLACEMENT TRAP (measured 2026-11-28): the content goes after the MATCHED LINE, so anchoring on an item's signature line (`^fn alpha`) puts it INSIDE that item — valid syntax, so no gate fires, and a test inserted that way is nested and silently not discovered by the test harness. To append a SIBLING item, anchor on the closing line (`^}` with a nearby unique anchor) or use insert_node. CONTENT ALSO TAKES '-' (STDIN): pipe the block in instead of building an inline string or a python heredoc. RETURNS: {inserted, diff, transaction_id}. Refuses when the anchor matches nothing (or, with unique, more than once) or when the result would not parse. Example: {\"file_path\": \"a.rs\", \"after\": \"^use std::fmt;$\", \"content\": \"use std::io;\", \"unique\": true}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2032,6 +2047,7 @@ pub mod mcp_server {
                         "after": { "type": "string", "description": "Anchor pattern — a REGULAR EXPRESSION matched against ONE line at a time (`^…$` for a whole-line match). Escape metacharacters: `Vec::new(),` must be written `Vec::new\\(\\),`; `{`/`(`/`)` are groups/quantifiers, not literals. A multi-line anchor never matches (matching is per line). Every matching line gets the insertion, unless unique is set" },
                         "content": { "type": "string", "description": "Text to insert" },
                         "unique": { "type": "boolean", "description": "Require exactly one matching line; more than one is an error instead of a bulk insert (default false)" },
+                        "literal": { "type": "boolean", "description": "Treat `after` as LITERAL text instead of a regex: the whole anchor is escaped once, so `mod tests {`, raw pipes and parentheses match exactly as typed (default false). For regex anchors leave it unset" },
                         "before": { "type": "boolean", "description": "Insert BEFORE the matched line instead of after (default false)" },
                         "preview": { "type": "boolean", "description": "true = compute and validate, write nothing (default false)" }
                     },
@@ -5073,13 +5089,20 @@ structured \"node\" field for the whole tree",
         unique: bool,
         before: bool,
         preview: bool,
+        literal: bool,
     ) -> Value {
-        match crate::core::text_edit::apply_line_insert(
-            file_path, anchor, content, unique, before, preview,
+        match crate::core::text_edit::apply_line_insert(crate::core::text_edit::LineInsertArgs {
+            file_path,
+            anchor,
+            literal,
+            content,
+            unique,
+            before,
+            preview,
             // `filter` is a CLI-only refinement; the MCP schema stays small
             // and an absent filter means "every matching line".
-            None,
-        ) {
+            filter: None,
+        }) {
             Ok(rep) => {
                 let diff = crate::core::text_edit::render_replacement_diff(&rep);
                 let verb = if preview { "would insert" } else { "inserted" };
@@ -6726,6 +6749,10 @@ structured \"node\" field for the whole tree",
         ("Read exactly one block of code", "read_node", "read_node {\"file_path\": \"a.rs\", \"node_path\": \"35.2.105\"}"),
         ("Change a function/struct you located", "edit_node", "edit_node {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn x() {}\"}"),
         ("Change X without knowing the node", "semantic_edit", "semantic_edit {\"file_path\": \"a.rs\", \"query\": \"the backup init\", \"content\": \"...\"}"),
+        ("Replace exact literal text in one file (text-level edit; node path NOT needed)", "quick_replace", "quick_replace {\"file_path\": \"a.rs\", \"old_string\": \"old_line();\", \"new_string\": \"new_line();\", \"expected_matches\": 1}"),
+        ("Insert lines after a matched line (text-level edit; regex anchor — escape metacharacters, or literal:true)", "quick_insert", "quick_insert {\"file_path\": \"a.rs\", \"after\": \"^use std::fmt;$\", \"content\": \"use std::io;\", \"unique\": true}"),
+        ("Preview any edit without writing", "preview_edit", "preview_edit {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn x() {}\"}"),
+        ("Edit-method chooser: exact-text swap = quick_replace; line insertion = quick_insert; named node (fn/struct/class) = edit_node; intent without a path = semantic_edit; several files atomically = batch", "guide", "guide {\"situation\": \"edit method\"}"),
         ("Add code at a structural spot", "insert_node", "insert_node {\"file_path\": \"a.rs\", \"parent_path\": \"35.2\", \"position\": 1, \"content\": \"...\"}"),
         ("Move/rename across locations", "move_node", "move_node {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_path\": \"0\"}"),
         ("Multi-file coordinated change (one transaction)", "batch", "batch {\"file\": \"spec.json\", \"preview\": true}"),

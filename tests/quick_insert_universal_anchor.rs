@@ -27,13 +27,16 @@ fn anchor_with_empty_alternation_branch_is_refused() {
     // Literal text with raw pipes: regex-parses as "Test-binär | `x` (= HEAD) | <empty>"
     let anchor = "Test-binär | `dd8bd6e1` (= HEAD) |";
     let res = gnawtreewriter::core::text_edit::apply_line_insert(
-        &p,
-        anchor,
-        "inserted\n",
-        false,
-        false,
-        false,
-        None,
+        gnawtreewriter::core::text_edit::LineInsertArgs {
+            file_path: &p,
+            anchor,
+            literal: false,
+            content: "inserted\n",
+            unique: false,
+            before: false,
+            preview: false,
+            filter: None,
+        },
     );
     let err = res.expect_err(
         "an anchor that matches the empty string must be refused, not insert everywhere",
@@ -62,13 +65,16 @@ fn escaped_literal_anchor_still_inserts_once() {
     let p = write(dir.path(), "doc.md", MD);
     let anchor = r"Test-binär \| `dd8bd6e1` \(= HEAD\) \|";
     let rep = gnawtreewriter::core::text_edit::apply_line_insert(
-        &p,
-        anchor,
-        "inserted\n",
-        false,
-        false,
-        false,
-        None,
+        gnawtreewriter::core::text_edit::LineInsertArgs {
+            file_path: &p,
+            anchor,
+            literal: false,
+            content: "inserted\n",
+            unique: false,
+            before: false,
+            preview: false,
+            filter: None,
+        },
     )
     .expect("an escaped literal anchor matching one line must insert normally");
     assert_eq!(rep.occurrences, 1, "one matching line = one insert");
@@ -90,13 +96,16 @@ fn explicitly_empty_anchor_is_still_refused() {
     let dir = tempfile::tempdir().unwrap();
     let p = write(dir.path(), "doc.md", MD);
     let res = gnawtreewriter::core::text_edit::apply_line_insert(
-        &p,
-        "",
-        "inserted\n",
-        false,
-        false,
-        false,
-        None,
+        gnawtreewriter::core::text_edit::LineInsertArgs {
+            file_path: &p,
+            anchor: "",
+            literal: false,
+            content: "inserted\n",
+            unique: false,
+            before: false,
+            preview: false,
+            filter: None,
+        },
     );
     assert!(res.is_err(), "empty anchor must stay refused");
 }

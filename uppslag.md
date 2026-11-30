@@ -13,6 +13,45 @@
 
 ---
 
+## 2026-11-30 — M13-disposition: tre vågor committade; Gnawdriver-återkoppling genomförd  ✅ kod / ⚠️ drift
+
+**Vågorna (förstådda, bedömda, verifierade, committade med ärlig härkomst):**
+- `dd1cfbe` — span-contract-vågan (11-27/28): `probe_*` → riktiga
+  contract-tester (`span_contract` 8, `insert_position_contract` 4,
+  `locate_prose` 4), SPAN_CONTRACT §6, AGENTS lärdom 0, fmt-normalisering.
+- `e535ec5` — de sex samarbetsdokumenten (11-28) arkiverade i repot. DETTA
+  VAR INTE FRIVILLIGT: underlagsfilen `UNDERLAG-gemensam-regelkarna` från
+  samma samordningsvåga låg i /tmp och är nu BORTA (tmpfs) — handover-posten
+  i memory varnar om det sedan 11-28.
+- `f0ff28f` — GnawRelays två rapporter från IDAG (`--json` no-op för hela
+  code-index-subkommandot; read path healar nu gammal store i stället för
+  "no such column"). Okommitterat arbete från morgonsessionen, verifierat
+  och fastställt: 21 tester gröna före commit.
+
+**Gnawdriver-återkopplingen (dogfooding 2026-11-30, anslag seq 138):**
+guide saknade quick-familjen HELT — mätt före fixen: frågan "quick_replace
+or edit_node?" besvarades med en lista utan någon av dem, i båda
+riktningarna. Genomfört: fyra guide-rader (quick_replace, quick_insert,
+preview_edit, Edit-method chooser); unknown-argument-felmeddelandet bär nu
+verktygets korrekta parameteruppsättning i MESSAGE-texten (data-payloaden
+fanns men hostar som bara renderar meddelandet tappade den — förslag 1+3);
+`quick_insert literal: true` tillagd på båda ytorna (förslag 2). Bevis:
+`integration_mcp_edit_method_guidance` (riktig HTTP-MCP, hermetisk:
+tempdir + .git-markör + ephemeral port) + `quick_insert_literal` (3) —
+gröna; clippy `-D warnings` ren; fmt grön.
+
+**Kvar (dokumenterat, inte gömt):**
+- Den körande MCP-daemonen kör fortfarande den gamla binären — nya
+  beteenden når konsumenter först via den etablerade kedjan install →
+  omstart → verifiera. Distribution sker genom `commit-build --skip-commit`
+  (installerar på PATH); daemon-omstarten är en driftåtgärd.
+- gnawdriver förslag 4 (syntaxgrindens rad/col i felet) EJ byggd — bedömt
+  som eget arbete, inte en del av dialektbytet.
+- De 45+ temp-git-repona under /tmp/opencode är ORÖRDA — operatörens
+  beslut: kontrollerad hantering, inte ännu en adhoc- Städning.
+
+---
+
 ## 2026-11-28 — SKILL.md:s fem nya rader: sanna om källan, 3 av 5 FALSKA för den körande ytan  ✅ STÄNGD 2026-11-29
 
 **Påstående (SKILL.md, tillagda 2026-11-28):** `insert_node {after_name}`,

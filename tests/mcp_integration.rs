@@ -2776,3 +2776,185 @@ async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(
     server_handle.await?;
     Ok(())
 }
+
+/// THE EDIT-METHOD GUIDANCE CONTRACT (gnawdriver dogfooding 2026-11-30).
+///
+/// An agent that asks the surface "which edit method?" must get an answer that
+/// names the quick-family AND the structural alternative — the measured gap
+/// was that `guide` omitted quick_replace/quick_insert entirely, so the
+/// method-choice question returned only structural rows. Three claims, all
+/// pinned over the real HTTP surface, hermetic (tempdir, ephemeral port):
+///   1. guide("edit method") surfaces quick_replace/quick_insert and the
+///      structural rows, and the TEXT carries the boundary;
+///   2. a wrong parameter name is refused with a MESSAGE that states the
+///      tool's real parameter set (hosts drop the data payload; the message
+///      is the channel that always reaches the model);
+///   3. quick_insert literal:true inserts exactly once with a plain-text
+///      anchor containing regex metacharacters.
+#[tokio::test]
+async fn integration_mcp_edit_method_guidance() -> Result<(), Box<dyn std::error::Error>> {
+    // Bind to ephemeral port
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+
+    // oneshot channel to signal server shutdown
+    let (tx, rx) = oneshot::channel::<()>();
+    let token = Some("secret".to_string());
+
+    // Spawn the server; it will run until we send on `tx`
+    let server_handle = tokio::spawn(async move {
+        let shutdown_fut = async move {
+            let _ = rx.await;
+        };
+        gnawtreewriter::mcp::mcp_server::serve_with_shutdown(listener, token, shutdown_fut)
+            .await
+            .unwrap();
+    });
+
+    let url = format!("http://{}/", addr);
+    let client = Client::new();
+
+    // Wait for server to become available (connection retries)
+    let mut ready = false;
+    for _ in 0..40 {
+        match client
+            .post(&url)
+            .json(&json!({"jsonrpc":"2.0","method":"initialize","id":1}))
+            .send()
+            .await
+        {
+            Ok(_) => {
+                ready = true;
+                break;
+            }
+            Err(e) => {
+                if e.is_connect() {
+                    sleep(Duration::from_millis(50)).await;
+                    continue;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(ready, "server did not become ready in time");
+
+    // Isolated project (hermetic — never operate on repo root state): the .git
+    // marker makes the project-root resolution stop HERE, so the write path's
+    // boundary check accepts the tempdir file.
+    let dir = tempfile::tempdir()?;
+    std::fs::create_dir(dir.path().join(".git"))?;
+    let lib = dir.path().join("lib.rs");
+    std::fs::write(
+        &lib,
+        "mod other;\n\nmod tests {\n    #[test]\n    fn one() {}\n}\n",
+    )?;
+
+    async fn call(
+        client: &Client,
+        url: &str,
+        name: &str,
+        args: serde_json::Value,
+    ) -> reqwest::Result<serde_json::Value> {
+        client
+            .post(url)
+            .header("Authorization", "Bearer secret")
+            .json(&json!({"jsonrpc":"2.0","method":"tools/call","id":7,
+                "params": {"name": name, "arguments": args}}))
+            .send()
+            .await?
+            .json::<serde_json::Value>()
+            .await
+    }
+
+    // 1) The method-choice question returns the quick-family AND the
+    //    structural rows — the chooser must not hide either direction.
+    let v = call(&client, &url, "guide", json!({"situation": "edit method"})).await?;
+    let r = v.get("result").cloned().expect("guide must answer");
+    assert_ne!(
+        r.get("isError"),
+        Some(&json!(true)),
+        "guide must hit rows: {r:?}"
+    );
+    let situations = r["situations"].as_array().expect("catalog");
+    for wanted in [
+        "quick_replace",
+        "quick_insert",
+        "edit_node",
+        "semantic_edit",
+    ] {
+        assert!(
+            situations.iter().any(|s| s["tool"] == wanted),
+            "guide('edit method') must surface {wanted}: {situations:?}"
+        );
+    }
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("quick_replace") && text.contains("edit_node"),
+        "the TEXT must carry the method boundary, not only the payload: {text}"
+    );
+
+    // 2) A wrong parameter name is refused with a message that NAMES the set.
+    //    Measured gnawdriver friction: the agent saw only "Unknown argument"
+    //    while the correct set rode in the dropped data payload.
+    let v = call(
+        &client,
+        &url,
+        "quick_insert",
+        json!({"file_path": lib.to_string_lossy(), "anchor": "mod other;", "replacement": "x"}),
+    )
+    .await?;
+    let error = v
+        .get("error")
+        .expect("an unknown argument must come back as a JSON-RPC error");
+    assert_eq!(error["code"], -32602, "INVALID_PARAMS code: {error}");
+    let msg = error["message"].as_str().expect("message string");
+    assert!(
+        msg.contains("this tool takes"),
+        "the refusal message must carry the parameter set itself: {msg}"
+    );
+    for param in [
+        "file_path",
+        "after",
+        "content",
+        "unique",
+        "literal",
+        "preview",
+    ] {
+        assert!(
+            msg.contains(param),
+            "the message must list '{param}' so the error teaches the call: {msg}"
+        );
+    }
+
+    // 3) literal:true — plain text with metacharacters inserts exactly once.
+    let v = call(
+        &client,
+        &url,
+        "quick_insert",
+        json!({"file_path": lib.to_string_lossy(), "after": "mod tests {",
+               "content": "    use std::io;\n", "literal": true}),
+    )
+    .await?;
+    let r = v.get("result").cloned().expect("quick_insert must answer");
+    assert_ne!(
+        r.get("isError"),
+        Some(&json!(true)),
+        "literal:true must treat the anchor as text, not regex: {r:?}"
+    );
+    assert_eq!(
+        r["inserted"],
+        json!(1),
+        "one matching line = one insert: {r:?}"
+    );
+    let after = std::fs::read_to_string(&lib)?;
+    assert_eq!(
+        after.matches("use std::io;").count(),
+        1,
+        "exactly one insertion in the file"
+    );
+
+    let _ = tx.send(());
+    server_handle.await?;
+    Ok(())
+}
