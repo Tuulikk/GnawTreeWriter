@@ -106,6 +106,20 @@ pub struct Cli {
     task_id: Option<String>,
 }
 
+/// The flags of ONE `code-index` invocation, so the handler takes a struct
+/// instead of eight arguments (clippy too_many_arguments — the flag count grew
+/// with `--json` on 2026-11-30).
+struct CodeIndexArgs<'a> {
+    path: &'a str,
+    output: Option<&'a str>,
+    opts: crate::core::code_index::CodeIndexOptions,
+    db: bool,
+    check: bool,
+    fix: bool,
+    to_stdout: bool,
+    json: bool,
+}
+
 impl Cli {
     /// Turn the global flags into declared attribution. Empty flags produce an
     /// EMPTY attribution (no keys written), which is the honest default.
@@ -1786,15 +1800,16 @@ impl Cli {
                         depth,
                     )?;
                 } else {
-                    Self::handle_code_index(
-                        &path,
-                        output.as_deref(),
+                    Self::handle_code_index(CodeIndexArgs {
+                        path: &path,
+                        output: output.as_deref(),
                         opts,
                         db,
                         check,
                         fix,
-                        stdout,
-                    )?;
+                        to_stdout: stdout,
+                        json,
+                    })?;
                 }
             }
             Commands::Compress {
@@ -2938,15 +2953,17 @@ Use --no-preview to write batch file"
         Ok(())
     }
 
-    fn handle_code_index(
-        path: &str,
-        output: Option<&str>,
-        opts: crate::core::code_index::CodeIndexOptions,
-        db: bool,
-        check: bool,
-        fix: bool,
-        to_stdout: bool,
-    ) -> Result<()> {
+    fn handle_code_index(args: CodeIndexArgs) -> Result<()> {
+        let CodeIndexArgs {
+            path,
+            output,
+            opts,
+            db,
+            check,
+            fix,
+            to_stdout,
+            json,
+        } = args;
         if check {
             // P6: the gate is DB-free — always the direct render.
             let committed = output
@@ -2977,7 +2994,7 @@ Use --no-preview to write batch file"
                 res.failures.join("; ")
             ));
         }
-        let doc = if db {
+        let (doc, run_stats, notices) = if db {
             match crate::core::code_index_db::generate_with_db(Path::new(path), &opts) {
                 Ok(run) => {
                     let s = &run.stats;
@@ -2996,17 +3013,25 @@ Use --no-preview to write batch file"
                     for n in &run.notices {
                         eprintln!("notis: {n}");
                     }
-                    run.doc
+                    (run.doc, Some(run.stats), run.notices)
                 }
                 Err(e) if crate::core::code_index_db::is_busy_error(&e) => {
                     // P5: contend, degrade — the operation must still succeed.
                     eprintln!("varning: code-index-databasen upptagen — kör direktläget utan DB");
-                    crate::core::code_index::generate_index(Path::new(path), &opts)?
+                    (
+                        crate::core::code_index::generate_index(Path::new(path), &opts)?,
+                        None,
+                        Vec::new(),
+                    )
                 }
                 Err(e) => return Err(e),
             }
         } else {
-            crate::core::code_index::generate_index(Path::new(path), &opts)?
+            (
+                crate::core::code_index::generate_index(Path::new(path), &opts)?,
+                None,
+                Vec::new(),
+            )
         };
         // Destination resolution (2026-11-10):
         //   -o <path>            explicit file, wins
@@ -3014,9 +3039,41 @@ Use --no-preview to write batch file"
         //                        and the SAME default `--check` already uses
         //   --db --stdout        print (the pre-0.25.1 behaviour)
         //   no --db              print (unchanged: the plain renderer pipes)
-        // Before this, `code-index . --db` printed ~2 300 lines of markdown as a
-        // side effect of refreshing the store, and the hook had to repeat the
-        // path — three places knowing the filename, one making it a default.
+        //
+        // 2026-11-30, reported by GnawRelay: `--json --db` wrote the artifact and
+        // printed three status lines. The help promises "Machine-readable JSON
+        // output" — but `json` was never passed into this handler, so the flag was
+        // a NO-OP for the whole code-index subcommand. A consumer cannot tell
+        // "the flag is unimplemented" from "the flag worked" when the promise sits
+        // in --help.
+        //
+        // --json now means: no artifact side effect (machine-readable output must
+        // not also write a 480 kB file), and a JSON object on stdout carrying what
+        // actually happened. --json "ignores --output" is honoured literally.
+        if json {
+            let artifact = Path::new(path).join("code-index.md");
+            let mut payload = serde_json::json!({
+                "path": path,
+                "db": db,
+                "artifact_would_be": artifact.to_string_lossy(),
+                "doc_lines": doc.lines().count(),
+                "doc_chars": doc.chars().count(),
+            });
+            if let Some(stats) = run_stats {
+                let s = &stats;
+                payload["refresh"] = serde_json::json!({
+                    "files_total": s.files_total,
+                    "files_parsed": s.files_parsed,
+                    "files_reused": s.files_reused,
+                    "files_removed": s.files_removed,
+                    "full_rebuild": s.full_rebuild,
+                    "notices": notices,
+                });
+            }
+            payload["doc"] = serde_json::Value::String(doc.clone());
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+            return Ok(());
+        }
         let dest: Option<PathBuf> = match output {
             Some(file) => Some(PathBuf::from(file)),
             None if db && !to_stdout => Some(Path::new(path).join("code-index.md")),

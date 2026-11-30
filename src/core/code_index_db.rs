@@ -427,6 +427,19 @@ pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)> {
 /// may create). For query/doctor paths.
 /// Open an EXISTING store — never creates it (decision #8: only refresh
 /// may create). For query/doctor paths.
+///
+/// HEALS, TOO. A store written by an older binary can predate an additive column
+/// the current queries require (`relations.call_form`, added 2026-11-28). The
+/// write path healed such a store via [`migrate_connection`]; the read path did
+/// not, so a plain `--coverage` answered with the raw SQL error
+/// "no such column: call_form" instead of data — reported 2026-11-30 by
+/// GnawRelay after direct CLI use on their own repo.
+///
+/// Healing an EXISTING store's schema is not "creating" — decision #8 governs
+/// creating the FILE, which `path.exists()` above still guards. And the project
+/// already heals on every open (SCHEMA_V4 is idempotent and runs unconditionally
+/// in [`migrate_connection`]); this only makes the read path agree with the
+/// write path, so no tool answers with an SQL fragment.
 pub fn open_existing(root: &Path) -> Result<Connection> {
     let path = db_path(root);
     if !path.exists() {
@@ -464,6 +477,10 @@ pub fn open_existing(root: &Path) -> Result<Connection> {
             SCHEMA_VERSION
         );
     }
+    // Same migration the write path runs. Idempotent (version-gated batches plus
+    // additive-column repair), so a current store is untouched and an older one
+    // catches up instead of failing mid-query.
+    migrate_connection(&conn)?;
     Ok(conn)
 }
 
@@ -2116,5 +2133,58 @@ mod no_store_message_tests {
                  what both consumers got wrong: {err}"
             );
         }
+    }
+
+    /// AN OLD-SHAPED STORE MUST HEAL ON THE READ PATH, NOT FAIL MID-QUERY.
+    ///
+    /// Reported 2026-11-30 by GnawRelay after direct CLI use on their own repo:
+    /// `code-index --coverage` without `--db` answered
+    ///   Error: no such column: call_form in SELECT CASE ...
+    /// The write path heals an older store (additive-column repair), the read
+    /// path did not — so the same file gave data under `--db` and an SQL fragment
+    /// under `--coverage`. A consumer cannot tell "the store is old" from "the
+    /// tool is broken" when the answer is an SQL fragment.
+    #[test]
+    fn an_older_store_heals_on_the_read_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(".gnawtreewriter_ai");
+        std::fs::create_dir_all(&path).unwrap();
+        let conn = Connection::open(path.join("code_index.db")).unwrap();
+        // The shape a store had BEFORE `relations.call_form` existed (v4), with
+        // the one table this test exercises. A raw connection, so nothing heals
+        // during construction.
+        conn.execute_batch(
+            "CREATE TABLE relations (
+                from_id TEXT, to_name TEXT, to_id TEXT, relation_type TEXT,
+                line INTEGER, file TEXT);
+             CREATE TABLE entities (
+                id TEXT, name TEXT, kind TEXT, file TEXT, line INTEGER);
+             INSERT INTO relations
+                VALUES ('a','alpha',NULL,'calls',2,'lib.rs');
+             PRAGMA user_version = 4;",
+        )
+        .unwrap();
+        drop(conn);
+
+        // THE READ PATH MUST HEAL, NOT FAIL: open_existing now runs the same
+        // migration the write path runs.
+        let healed = open_existing(dir.path()).expect("read path must heal an older store");
+        let has_col: bool = healed
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('relations') WHERE name='call_form'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|n| n > 0)
+            .unwrap_or(false);
+        assert!(
+            has_col,
+            "call_form must exist after the read path heals the store"
+        );
+        // The version is stamped forward, so the next open does not re-migrate.
+        let v: i32 = healed
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, SCHEMA_VERSION, "healed store must be stamped current");
     }
 }
