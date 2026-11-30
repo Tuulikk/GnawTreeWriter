@@ -111,8 +111,34 @@ användaren ville behålla. Kontraktet säger att operationen tar bort nodens
 spann — inte att den städar markdown-estetik. En framtida operation får göra
 städningen explicit och namnmärkt, aldrig som tyst bieffekt.
 
-## 6. Var detta mäts
+## 6. Samma princip i `insert_node`: positionen är ett KONTRAKT, inte ett index
+
+Ägarens precisering gäller inte bara separatorer. Samma fråga — "vad betyder en
+gräns?" — avgör `insert_node`s `position`:
+
+- `N >= 3` adresserar **sloten före barn N-3**, så giltiga N är `3 ..= len+2`.
+- Vakten nekar allt över `len`, så de **två sista slotsen är oåtkomliga**.
+  Det ser ut som en off-by-2 och "borde" vara `idx > len + 2`.
+- **Det får det inte vara.** Position `len+1` är *samtidigt* Motor2-bryggans
+  dokumenterade append-kodning (`children.len() + 1`). För 5 barn är position 6
+  både "append" och "före barn 3" — **ett heltal, två betydelser**. Att lätta på
+  vakten skulle tyst göra Motor2:s append till en insättning före barn 3.
+
+Beslutet: två oåtkomliga slots är det billigare felet, och det **rapporteras
+nu** (`last_insert_note` → `insert_note` + `position_honoured: false` i
+verktygssvaret) i stället för att bara gå till `eprintln`. En ärlig fix är en
+**ny parameter** för "infoga efter barn N", inte en omtolkning av ett heltal ett
+annat system redan förlitar sig på.
+
+Samma regel som §4: en operation får inte ändra betydelsen av en gräns som en
+annan konsument redan har avtalat om.
+
+## 7. Var detta mäts
 
 - `tests/span_contract.rs` — låser läs/skriv-symmetrin och `move_node`-regeln.
+- `tests/insert_position_contract.rs` — låser att en klampad position rapporteras
+  och att de två sista slotsen förblir oåtkomliga med flit.
+- `tests/locate_prose.rs` — låser att en Markdown-sektion är en deklaration
+  (namngiven av sin rubrik) och att `locate` inte returnerar `##`-token.
 - `src/core/text_edit.rs` — `TextReplacement::lines_removed` / `bytes_changed_delta`
   gör textankrade ändringars storlek synlig i svaret.

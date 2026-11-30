@@ -35,7 +35,9 @@ fn anchor_with_empty_alternation_branch_is_refused() {
         false,
         None,
     );
-    let err = res.expect_err("an anchor that matches the empty string must be refused, not insert everywhere");
+    let err = res.expect_err(
+        "an anchor that matches the empty string must be refused, not insert everywhere",
+    );
     let msg = match err {
         gnawtreewriter::core::text_edit::TextEditError::Other(m) => m,
         other => panic!("expected Other(universal-match guard), got: {other:?}"),
@@ -45,7 +47,11 @@ fn anchor_with_empty_alternation_branch_is_refused() {
         "refusal must name the mechanism so the fix is obvious: {msg}"
     );
     // Nothing may have been written.
-    assert_eq!(fs::read_to_string(&p).unwrap(), MD, "refused insert must not write");
+    assert_eq!(
+        fs::read_to_string(&p).unwrap(),
+        MD,
+        "refused insert must not write"
+    );
 }
 
 /// The gate must not break legitimate inserts: an ESCAPED anchor matching one
@@ -67,8 +73,15 @@ fn escaped_literal_anchor_still_inserts_once() {
     .expect("an escaped literal anchor matching one line must insert normally");
     assert_eq!(rep.occurrences, 1, "one matching line = one insert");
     let after = fs::read_to_string(&p).unwrap();
-    assert!(after.contains("inserted\n"), "inserted text must be present");
-    assert_eq!(after.matches("inserted").count(), 1, "exactly one insertion");
+    assert!(
+        after.contains("inserted\n"),
+        "inserted text must be present"
+    );
+    assert_eq!(
+        after.matches("inserted").count(),
+        1,
+        "exactly one insertion"
+    );
 }
 
 /// The explicit empty-pattern gate (pre-existing) stays covered.

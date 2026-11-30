@@ -138,6 +138,15 @@ availability issue. After any write, re-read the node or inspect `git diff`.
 Dessa är icke-uppenbara fakta som orsakat riktiga problem under
 sessioner. De gäller oavsett vilket verktyg du använder.
 
+0. **Spann-kontraktet är bindande: `docs/SPAN_CONTRACT.md`.** En nods text är
+   dess INNEHÅLL; avslutande blankrader är BOUNDARY till nästa nod. Därför
+   exkluderar `read_node`/`show` dem (så `read_node → quick_replace` inte äter
+   separatorn) medan `show_node_raw` behåller dem (för återinsättning — trimmat
+   block klistrar ihop rubriker). Samma fråga avgör `insert_node`s `position`:
+   `len+1` betyder APPEND för Motor2, så de två sista slotsen är oåtkomliga med
+   flit. **Läs dokumentet innan du ändrar en gräns** — kontraktet finns för att
+   två operationer inte ska vara oense om var en nod slutar.
+
 1. **Verifiera ALLTID GTW-skrivningar efteråt** (grep/omläs noden).
    `quick-replace` har en gång rapporterat "✓ applied" utan att ändra
    ett enda byte (fynd #14 — gardet finns nu i binären, men vanan är
@@ -316,7 +325,6 @@ sessioner. De gäller oavsett vilket verktyg du använder.
     du också medägare till diagnoserna om det.
 
 ### OpenCode 2.x — arkitektur, MCP-livscykel, binär-pickup (2026-11-10)
-
 Grovmodellen (OpenCode V2-dokumentationen, verifierad live i daemn-trädet
 2026-11-10):
 
