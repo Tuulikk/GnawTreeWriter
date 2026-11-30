@@ -127,7 +127,7 @@ column is the fallback when the MCP namespace is missing.
 | Snappy text replace (not AST) | (CLI) `quick-replace` — FAILS LOUD on no-match | `gnawtreewriter quick-replace f.rs 'old' 'new' --preview` |
 | Which tool fits this situation? (no skill loaded) | `guide` | `guide {"situation": "undo a bad edit"}` → {when, tool, example} |
 | Is this file safe to edit? (syntax gate) | `validate` → `gnawtreewriter validate <file>` | `validate {"file_path": "src/main.rs"}` → {valid, nodes} eller E_STRICT_PARSE |
-| Verify exactly what changed after a write | `diff` (samma kärna som `gnaw-diff`) | `diff {"old_file": "/tmp/before.rs", "new_file": "src/lib.rs"}` |
+| Verify exactly what changed after a write | `diff` (samma kärna som `gnaw-diff`) | `diff {"old_file": "before.rs", "new_file": "src/lib.rs"}` |
 | Show what undo WOULD revert first | `undo {preview: true}` | `undo {"steps": 1, "preview": true}` → operations-lista, noll ändringar |
 | **"Where does code sit?"** / what's in this module | `code_index` (query) → `code-index <root>` | `code_index {"mode": "query", "kind": "items", "path_prefix": "src/core"}` |
 | **"What breaks if I change X?"** | `code_index kind=impact` → `code-index <root> --impact <name>` | `code_index {"mode": "query", "kind": "impact", "symbol": "parse_file", "depth": 3}` |

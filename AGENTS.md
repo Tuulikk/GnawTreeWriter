@@ -26,7 +26,7 @@ ett resultat.**
 | **M9** | `heal` lagar **balans**, inte **struktur** | bevisa struktur med `cargo check`, inte med `heal` |
 | **M10** | Sparad patch är inte giltig patch | `git apply --check` **och** filen parsar efteråt |
 | **M11** | Lång session = avtagande observation; minnet är inte en källa | läs om `git status`, `git diff`, senaste testloggen, `uppslag.md` |
-| **M12** | Mät ytan innan du rör den | `--help`, `doctor`, ett litet prov i en temp-katalog |
+| **M12** | Mät ytan innan du rör den | `--help`, `doctor`, repots testsvit (hermetiska fixtures). Prober skrivs som riktiga tester — aldrig som filer eller arbetsytor i temp-ytor (gem. regelkärnan regl 2–3; Motor2 §57.1) |
 | **M13** | Repots hela tillstånd är vårt att äga — även okommittat arbete från tidigare sessioner | påträffade ändringar utreds (diff, mtimes, `history`), bevisas sammanhängande (bygg + test) och committas med ärlig härkomst — eller dokumenteras med motivering i `uppslag.md`; "någon annans WIP" är ingen disposition |
 | **M14** | Ett verktyg som ingen använder, eller som inte **läser problem**, är inte klart | bevisa båda: en **trigger** (CI-grind, agent-pekare, session-default) OCH att det **fångar klassen det ämnar fånga** (kör det på en känd dålig indata); plus att **default-ytan inte kan vara tom** — 0 träffar som ser friskt ut är ett fel, inte ett resultat |
 
@@ -246,11 +246,18 @@ sessioner. De gäller oavsett vilket verktyg du använder.
     modell**, och `doctor`s nivå gör detsamma (den buggen levde kvar i
     `diagnostics.rs` till i dag). Mät i stället: `sense` med
     topp-poäng under ~0.5 är oanvändbar oavsett grön bock.
-15. **Bevisa MCP-beteende utan att starta om daemoner.** Pipa JSON-RPC
-    (`initialize` → `notifications/initialized` → `tools/call`) in i
-    `gnawtreewriter mcp stdio` — det kör den *nya* binären direkt. Så bevisades
-    rotvakten i båda riktningar (från `$HOME` = avslag, från repot = träffar)
-    medan de åtta daemonerna fortfarande körde gammal kod.
+15. **Bevisa MCP-beteende utan att starta om daemoner — och historik är inte tillstånd.**
+    En daemon kör binären den startade med; den installerade binären kan köras
+    direkt, och stdio-verifiering i sig är inte förbjudet. Historiskt resultat
+    (2026-11-10): JSON-RPC-pipen (`initialize` → `notifications/initialized` →
+    `tools/call`) mot `gnawtreewriter mcp stdio` bevisade rotvakten i båda
+    riktningar (från `$HOME` = avslag, från repot = träffar) medan åtta
+    daemoner fortfarande körde gammal kod. MEN: att en metod använts,
+    verifierats eller dokumenterats av en tidigare agent är inte operatörens
+    godkännande — inte heller den här lärdomen är det. Varaktig form: prober
+    skrivs som riktiga tester i repots svit (hermetiska fixtures); inga filer,
+    skript eller arbetsytor i temp-ytor (gem. regelkärnan regl 2–3;
+    Motor2 §57.1–57.2).
 16. **Skillen har en källa och två genererade ytor.** Redigera bara rotens
     `SKILL.md`: `.agents/skills/gnawtreewriter/SKILL.md` är en symlink och
     `gnawtreewriter-crush.skill` är ett zip-paket som `scripts/pack-skill.sh`

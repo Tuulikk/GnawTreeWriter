@@ -264,9 +264,12 @@ tagen nu, så nästa avläsning kan visa delta:
 | GTW | 498 | 20,3 MB | 856 kB | 4 kB |
 | Jobseeker | 2 | 0,1 MB | — | — |
 
-**Skript:** `/tmp/opencode/telemetry-followup.sh` läser projektenas egna
-`.gnawtreewriter_tool_usage.json` (read-only), sparar baseline och rapporterar DELTA per
-verktyg vid nästa körning. Ingen ny telemetri byggdes — filerna finns redan.
+**Skript (HISTORISKT):** `telemetry-followup.sh` låg som improvisation i
+/tmp/opencode — en arbetsyta som är förbjuden sedan gem. regelkärnan regl 2
+(2026-11-28) — och är numera borta med tmpfs. Den läste projektenas egna
+`.gnawtreewriter_tool_usage.json` (read-only) och rapporterade DELTA per
+verktyg. Baseline-talen nedan är bevarade faktum; skriptet är det inte — en
+varaktig mätväg hör i repots testsvit, inte i en temp-yta.
 
 **FALSIFIERAT 2026-11-28 — min hypotes "filstorlek" höll inte.** Operatören varnade för
 att fördelningen mellan verktyg och operationer måste beaktas innan orsak fastställs, och
@@ -297,8 +300,10 @@ sitter i **NODENS storlek vid det enskilda anropet**. Samma verktyg i samma proj
 6–25× mellan sina egna anrop. Det bekräftar att `include_diff` är rätt reglage (den gör just
 den stora noden valfri) — men av en annan anledning än jag först skrev.
 
-**Mätmetod bevarad:** `/tmp/opencode/analyze-cost.py` (fördelning per verktyg) och
-`/tmp/opencode/refine-cost.py` (max/medel per verktyg).
+**Mätmetod (HISTORISK):** två improviserade /tmp-skript (`analyze-cost.py`,
+`refine-cost.py`) mätte fördelning resp. max/medel per verktyg. De är borta
+med tmpfs och var aldrig en godkänd standardväg — resultaten ovan är det
+bevarade.
 
 **Öppen fråga till mätningen:** telemetrin mäter BYTES, som är en PROXY för tokens — det
 står explicit i koden. En verklig kontextmätning skulle kräva att man räknar tokens i det
@@ -893,7 +898,7 @@ att den egna grinden inte kan läsa den som en lögn igen.
 `scripts/claim-scan-gate.sh` + CI-steg i `validate.yml` — HIGH-severity
 kandidater failar bygget, MEDIUM rapporteras (parameternamn, env-vars och
 testfixturer är legitim prosa). **Bevisat båda riktningarna:** känd dålig
-indata (`/tmp`-probe med `Nonexistent::qualified_thing`) → exit 1 med
+indata (`Nonexistent::qualified_thing`) → exit 1 med
 fil:rad-ankare; verkligt repo (192 MEDIUM, 0 HIGH) → exit 0 med ärlig
 sammanfattning.
 
