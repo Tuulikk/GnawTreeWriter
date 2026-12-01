@@ -13,6 +13,43 @@
 
 ---
 
+## 2026-12-02 — Markdown-adoptionen: genomförd, fyra trådar kvar (belagt, medvetet deferat)
+
+**Påstående:** Markdown täcker nu orientering/navigering/sökning/redigering/
+verifiering på alla ytor (parser, code_index-items, vektorindex, curate,
+explore, state, stats, guide, beskrivningar, SKILL, AGENTS, nudge) — men fyra
+saker är MEDVETET inte gjorda, så nästa agent ska inte "fixa" dem utan att mäta:
+
+1. **Kunskapsgrafen har inga prose-entiteter.** `index_entities::collect_from`
+   känner bara kod-deklarationer, så `section` blir ingen entity —
+   `--impact`/`--cycles`/`claim_scan`/`island_scan`-populationen är därför
+   fortfarande kod-only. Bevis: källan (index_entities.rs:212 ff). När det
+   behöver fixas: mät först om sektioner som graph-noder ger någon upplöst
+   kant alls (prosa har sällan calls/imports — risken är döda noder).
+2. **sense-svar bär ingen query-time populationsblock** — ärlig täckning för
+   vektorindexet ligger vid build (`read_nothing` i status) och i
+   `excluded_files_by_extension` (code_index), inte i sense-svaret. Bevis:
+   sense-handlern oförändrad. Fix när mätt behov finns.
+3. **skeleton citerar inte namn** (`0 [section] [Unreleased]` — klamrar är
+   både visning och namn). Papercut täcks i stället av locate:s namnförslag
+   (mindre blast radius: skeleton-formatet äts av hostar/tester — Motor2
+   parsa'r radformatet).
+4. **gnaw_find/inspect/blast/gnaw_refactor har egna kodlistor** — medvetet:
+   de är kodbaserade funktioner (anropsgraf/refactor). Utöka först med mätt
+   användning, inte av symmetriskhet.
+
+**Verifiering:** lib 523 / hel svit 692 gröna; clippy `-D warnings` ren;
+no-default-features grön; CLI-verifierad sektionsextraktion (list README.md
+--filter-type section); MCP-ytan verifierad via stdio mot installerad binär
+(se sessionens verifieringslog). Spontant verktygsval hos modeller mäts INTE
+förrän eval-uppgifterna körts: `docs/EVAL-MARKDOWN-VAL-2026-12-02.md`.
+
+**Om fel:** registrets driftvakt (`caps::tests`) är grinden — den faller om en
+lista och parser-registret går isär igen; dölj aldrig den testens fel med
+`#[ignore]`.
+
+---
+
 ## 2026-11-30 — M13-disposition: tre vågor committade; Gnawdriver-återkoppling genomförd  ✅ kod / ⚠️ drift
 
 **Vågorna (förstådda, bedömda, verifierade, committade med ärlig härkomst):**

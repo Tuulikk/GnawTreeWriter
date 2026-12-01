@@ -79,9 +79,10 @@ pub fn curate_context(
 ) -> Result<CuratedContext> {
     let files = walk_source_files_filtered(
         root,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
 
     let mut scored_files = match strategy {

@@ -144,6 +144,41 @@ fn is_declaration_like(t: &str) -> bool {
         || t == "section"
 }
 
+/// Closest declared names to a missed lookup, for the ERROR MESSAGE.
+///
+/// WHY (P3 of the markdown adoption report, 2026-12-02): skeleton renders a
+/// name as `0 [section] [Unreleased]` where the brackets are DISPLAY
+/// formatting AND the heading's actual text - an agent that copies
+/// "Unreleased" without them got a bare "no declaration named" and read it
+/// as "name lookup does not work on prose", then fell back to text tools.
+/// Suggesting the nearest real names turns the dead end into the next step.
+/// Ordered: prefix matches first, then substring matches, then (stable) by
+/// position; capped so the error stays one readable line.
+pub fn suggest_names(root: &TreeNode, query: &str, cap: usize) -> Vec<(String, usize)> {
+    let q = query.to_lowercase();
+    let mut hits: Vec<(String, usize)> = Vec::new();
+    fn walk(n: &TreeNode, q: &str, hits: &mut Vec<(String, usize)>, seen: &mut Vec<String>) {
+        if let Some(name) = n.get_name() {
+            let lower = name.to_lowercase();
+            if lower.contains(q) && !seen.contains(&name) {
+                seen.push(name.clone());
+                hits.push((name, n.start_line));
+            }
+        }
+        for c in &n.children {
+            walk(c, q, hits, seen);
+        }
+    }
+    let mut seen = Vec::new();
+    walk(root, &q, &mut hits, &mut seen);
+    hits.sort_by_key(|(name, line)| {
+        let starts = name.to_lowercase().starts_with(&q);
+        (!starts, name.chars().count(), *line)
+    });
+    hits.truncate(cap);
+    hits
+}
+
 /// Resolve a 1-based line to the deepest node, with its ancestry.
 ///
 /// Returns `None` for a line outside the file — never the root as a silent
@@ -571,6 +606,41 @@ mod tests {
                 .map(|r| r.path.is_empty())
                 .unwrap_or(false),
             "the outermost container must be the file root"
+        );
+    }
+
+    /// The skeleton-vs-locate papercut (adoption report 2026-12-02): a name
+    /// copied without its heading punctuation must produce a SUGGESTION in
+    /// the error, not a bare "no declaration named".
+    #[test]
+    fn suggest_names_finds_heading_substrings_ordered() {
+        let md = "# Install\n\nbody.\n\n## Installation Guide\n\nbody.\n\n## Unreleased\n\nbody.\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.md");
+        std::fs::write(&path, md).unwrap();
+        let parser = crate::parser::get_parser(&path).unwrap();
+        let tree = parser.parse(md).unwrap();
+
+        let hits = suggest_names(&tree, "Unreleased", 3);
+        assert_eq!(
+            hits.first().map(|(n, _)| n.as_str()),
+            Some("Unreleased"),
+            "the exact name is the top suggestion"
+        );
+
+        let hits = suggest_names(&tree, "install", 3);
+        assert!(
+            hits.iter().any(|(n, _)| n == "Install"),
+            "case-insensitive substring matches suggested: {hits:?}"
+        );
+        assert!(
+            hits.iter().any(|(n, _)| n == "Installation Guide"),
+            "prefix and substring hits both appear: {hits:?}"
+        );
+
+        assert!(
+            suggest_names(&tree, "zzz-nothing", 3).is_empty(),
+            "no false suggestions for a name nothing contains"
         );
     }
 }

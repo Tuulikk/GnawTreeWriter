@@ -1581,7 +1581,7 @@ pub mod mcp_server {
             json!({
                 "name": "analyze",
                 "title": "Analyze file structure",
-                "description": "Parse a file and return its full AST (abstract syntax tree) as typed nodes. WHAT: the structural map every GTW edit addresses. WHEN: first, before any edit — node paths found here are how edit_node/read_node target code, and unlike line numbers they survive edits elsewhere in the file. RETURNS: nested nodes with a dot-path, type and name each. Example: {\"file_path\": \"src/main.rs\"}.",
+                "description": "Parse a file and return its full AST (abstract syntax tree) as typed nodes. WHAT: the structural map every GTW edit addresses - works for code AND parsed documents (Markdown sections, TOML, YAML, shell). WHEN: first, before any edit — node paths found here are how edit_node/read_node target code, and unlike line numbers they survive edits elsewhere in the file. RETURNS: nested nodes with a dot-path, type and name each. Example: {\"file_path\": \"src/main.rs\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1672,7 +1672,7 @@ pub mod mcp_server {
             json!({
                 "name": "get_skeleton",
                 "title": "Get skeletal view (optionally scoped to one node)",
-                "description": "Hierarchical outline of a file's definitions (functions, structs, impls) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
+                "description": "Hierarchical outline of a file's definitions (functions, structs, impls - Markdown: sections named by their heading text) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -1993,7 +1993,7 @@ pub mod mcp_server {
             json!({
                 "name": "edit_node",
                 "title": "Edit node content",
-                "description": "Replace the content of ONE AST node (by dot-path) with new code — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. WHEN: changing a function/struct/impl you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. DIFF TRANSFER: `include_diff` (default true) — set false to OMIT the diff from the answer entirely (text says the size, `diff_omitted` is set) for large-file edits where a >1 MB diff would dominate the context; use the `diff` tool or read the file when you need it. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
+                "description": "Replace the content of ONE AST node (by dot-path) with new code or document content — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. Every parsed format works the same way: in Markdown a node_path addresses a SECTION (its name is the heading text - locate it by name first). WHEN: changing a function/struct/impl/section you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. DIFF TRANSFER: `include_diff` (default true) — set false to OMIT the diff from the answer entirely (text says the size, `diff_omitted` is set) for large-file edits where a >1 MB diff would dominate the context; use the `diff` tool or read the file when you need it. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2104,7 +2104,7 @@ pub mod mcp_server {
             json!({
                 "name": "sense",
                 "title": "Semantic Search (GnawSense)",
-                "description": "Search for code semantically using AI — satellite (whole project) or zoom (one file, pass file_path). Returns matches with score + cosine + preview, plus search_quality {prior_failures, suspect_reason, answerable, cosine_threshold, expansion}: suspect flags results the ranker distrusts (no lexical overlap with the query) and prior_failures says how often this exact query failed before (logged in .gnawtreewriter_search_log.jsonl). answerable=false means the best match scored below cosine_threshold — treat those hits as unverified leads, not as answers (cosine cannot separate a near-miss from an absent concept, so it is reported, not enforced). WHEN: 'where/how is X implemented' without knowing file names; prefer over grep for meaning, verify with read_node. expand=true adds an LFM2.5 query-expansion channel (mamba builds; skipped with a note otherwise). First call after server start may take 20-30 s (model load) — raise the host MCP timeout if the first call fails.",
+                "description": "Search code and indexed docs semantically using AI — satellite (whole project) or zoom (one file, pass file_path). Returns matches with score + cosine + preview, plus search_quality {prior_failures, suspect_reason, answerable, cosine_threshold, expansion}: suspect flags results the ranker distrusts (no lexical overlap with the query) and prior_failures says how often this exact query failed before (logged in .gnawtreewriter_search_log.jsonl). answerable=false means the best match scored below cosine_threshold — treat those hits as unverified leads, not as answers (cosine cannot separate a near-miss from an absent concept, so it is reported, not enforced). WHEN: 'where/how is X implemented' without knowing file names; prefer over grep for meaning, verify with read_node. expand=true adds an LFM2.5 query-expansion channel (mamba builds; skipped with a note otherwise). First call after server start may take 20-30 s (model load) — raise the host MCP timeout if the first call fails.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2178,7 +2178,7 @@ pub mod mcp_server {
         tools.push(json!({
             "name": "quick_replace",
             "title": "Replace text without sending the whole node",
-            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, or when the result would not parse — nothing is written in any of those cases. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
+            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. It is the text-level FLOOR, not the default: for named work (a function; a Markdown SECTION) prefer locate-by-name + edit_node - smaller validated units, and the answer carries the fresh node path. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, or when the result would not parse — nothing is written in any of those cases. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2226,7 +2226,7 @@ pub mod mcp_server {
         tools.push(json!({
             "name": "validate",
             "title": "Syntax-check a file (no writes)",
-            "description": "Strict-parse one file and report whether it is safe to edit — the pre-edit gate for agent workflows: writes NOTHING. WHEN: before edit_node/insert on a file you have not just parsed, in CI-style verify steps, or when a previous edit errored (is the file broken?). RETURNS: {valid: true, nodes} on success; an E_STRICT_PARSE error with the position on failure — read paths (analyze/get_skeleton) still answer partially either way. Example: {\"file_path\": \"src/main.rs\"}.",
+            "description": "Strict-parse one file and report whether it is safe to edit (code and parsed documents alike) — the pre-edit gate for agent workflows: writes NOTHING. WHEN: before edit_node/insert on a file you have not just parsed, in CI-style verify steps, or when a previous edit errored (is the file broken?). RETURNS: {valid: true, nodes} on success; an E_STRICT_PARSE error with the position on failure — read paths (analyze/get_skeleton) still answer partially either way. Example: {\"file_path\": \"src/main.rs\"}.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -4165,9 +4165,21 @@ or list_nodes for a flat index of this file.",
                     let t0 = std::time::Instant::now();
                     let outcome: Result<usize, String> =
                         match crate::llm::ProjectIndexer::new(&root) {
-                            Ok(indexer) => {
-                                indexer.index_all(&root).await.map_err(|e| e.to_string())
-                            }
+                            Ok(indexer) => indexer
+                                .index_all_report(&root)
+                                .await
+                                .map(|r| {
+                                    if r.read_nothing > 0 {
+                                        // Honest walk: files read but contributing
+                                        // nothing are reported, never silently dropped.
+                                        eprintln!(
+                                            "index: {} file(s) read but contributed no embeddable units",
+                                            r.read_nothing
+                                        );
+                                    }
+                                    r.visited
+                                })
+                                .map_err(|e| e.to_string()),
                             Err(e) => Err(e.to_string()),
                         };
                     let report = match outcome {
@@ -4175,7 +4187,7 @@ or list_nodes for a flat index of this file.",
                             "ok": true,
                             "files": files,
                             "seconds": t0.elapsed().as_secs_f32().round(),
-                            "message": format!("Indexed {} files — satellite sense now searches them", files),
+                            "message": format!("Indexed {} files — satellite sense now searches them (Markdown sections included; run status for numbers)", files),
                         }),
                         Err(e) => json!({
                             "ok": false,
@@ -5162,11 +5174,46 @@ structured \"node\" field for the whole tree",
                     added,
                     delta
                 );
+                // CONTINUED NAVIGATION (2026-12-02): a text-anchored edit
+                // answers "what changed" but leaves "where am I now" to grep.
+                // Resolve the first changed line against the AFTER tree and
+                // name the enclosing declared node, so the next step is
+                // read_node/edit_node on a fresh path instead of a grep. Best
+                // effort: an unparseable result simply omits the field.
+                let navigation = if rep.changed() && !preview {
+                    crate::core::text_edit::first_changed_line(&rep.before, &rep.after)
+                        .and_then(|line| {
+                            let w = GnawTreeWriter::new(file_path).ok()?;
+                            let addr = crate::core::address::at_line(w.analyze(), line)?;
+                            crate::core::address::enclosing_declaration(&addr).cloned()
+                        })
+                        .map(|d| {
+                            json!({
+                                "enclosing_node": {
+                                    "node_path": d.path,
+                                    "name": d.name,
+                                    "node_type": d.node_type,
+                                },
+                                "hint": "node paths are FRESH as of this write - edit_node {file_path, node_path} for the next change; verify with read_node, not grep",
+                            })
+                        })
+                } else {
+                    None
+                };
                 let text = format!(
-                    "quick_replace: {} occurrence(s) {verb} in {file_path} — {size}{}.\n\n{diff}",
+                    "quick_replace: {} occurrence(s) {verb} in {file_path} — {size}{}.\n\n{diff}{}",
                     rep.occurrences,
                     match &rep.transaction_id {
                         Some(id) => format!(" (txn {id})"),
+                        None => String::new(),
+                    },
+                    match &navigation {
+                        Some(nav) => format!(
+                            "\nInside: {} {} (fresh node path {}) — continue with edit_node/read_node, not grep.",
+                            nav["enclosing_node"]["name"].as_str().unwrap_or("(unnamed)"),
+                            nav["enclosing_node"]["node_type"].as_str().unwrap_or(""),
+                            nav["enclosing_node"]["node_path"].as_str().unwrap_or("?")
+                        ),
                         None => String::new(),
                     }
                 );
@@ -5181,6 +5228,7 @@ structured \"node\" field for the whole tree",
                         "transaction_id": rep.transaction_id,
                         "preview": preview,
                         "diff": diff,
+                        "navigation": navigation,
                     })),
                 )
             }
@@ -5451,15 +5499,25 @@ structured \"node\" field for the whole tree",
         denominator: String,
         resolved_only: bool,
         next_checks: Vec<String>,
+        excluded: Option<Value>,
     ) -> Value {
-        json!({
+        let mut v = json!({
             "completeness": completeness,
             "denominator": denominator,
             "index_stale": stale,
             "next_checks": next_checks,
             "resolved_edges_only": resolved_only,
             "scope": prefix,
-        })
+        });
+        // HONEST COVERAGE (T2 addition, 2026-12-02): "complete" names its
+        // population. Files the walk saw but the structural registry leaves
+        // out (config/doc formats) are stated per extension - a 0-hit answer
+        // next to "excluded: {toml: 4, yaml: 2}" reads as a scope statement,
+        // not as a healthy empty result (M14).
+        if let Some(excluded) = excluded {
+            v["excluded_files_by_extension"] = excluded;
+        }
+        v
     }
 
     /// Per-kind status: the numbers are read FROM the answer itself (one
@@ -6045,6 +6103,14 @@ structured \"node\" field for the whole tree",
                             if stale {
                                 next.insert(0, "mode=refresh".to_string());
                             }
+                            let excluded = crate::core::code_index_db::open_existing(root_path)
+                                .ok()
+                                .and_then(|conn| {
+                                    crate::core::code_index_db::excluded_by_extension(&conn)
+                                        .ok()
+                                        .flatten()
+                                        .and_then(|s| serde_json::from_str(&s).ok())
+                                });
                             result["query_status"] = query_status_json(
                                 prefix,
                                 stale,
@@ -6052,6 +6118,7 @@ structured \"node\" field for the whole tree",
                                 denominator,
                                 resolved_only,
                                 next,
+                                excluded,
                             );
                         }
                         result
@@ -6752,7 +6819,10 @@ structured \"node\" field for the whole tree",
         ("Replace exact literal text in one file (text-level edit; node path NOT needed)", "quick_replace", "quick_replace {\"file_path\": \"a.rs\", \"old_string\": \"old_line();\", \"new_string\": \"new_line();\", \"expected_matches\": 1}"),
         ("Insert lines after a matched line (text-level edit; regex anchor — escape metacharacters, or literal:true)", "quick_insert", "quick_insert {\"file_path\": \"a.rs\", \"after\": \"^use std::fmt;$\", \"content\": \"use std::io;\", \"unique\": true}"),
         ("Preview any edit without writing", "preview_edit", "preview_edit {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn x() {}\"}"),
-        ("Edit-method chooser: exact-text swap = quick_replace; line insertion = quick_insert; named node (fn/struct/class) = edit_node; intent without a path = semantic_edit; several files atomically = batch", "guide", "guide {\"situation\": \"edit method\"}"),
+        ("Edit-method chooser: exact-text swap = quick_replace; line insertion = quick_insert; named node (fn/struct/class) = edit_node; NAMED DOC SECTION (Markdown heading) = locate + edit_node; intent without a path = semantic_edit; several files atomically = batch", "guide", "guide {\"situation\": \"edit method\"}"),
+        ("Edit a section in a Markdown/doc file (address it by its heading text)", "locate", "locate {\"file_path\": \"README.md\", \"name\": \"Installation\"} then edit_node on the returned section path"),
+        ("Reorder sections in a Markdown file", "move_node", "move_node {\"source_file\": \"README.md\", \"source_path\": \"3\", \"target_path\": \"2\"} - target names the SIBLING section to follow"),
+        ("Search prose/docs for text in one file (sections carry heading names)", "search_nodes", "search_nodes {\"file_path\": \"docs/arch.md\", \"pattern\": \"backup\"}"),
         ("Add code at a structural spot", "insert_node", "insert_node {\"file_path\": \"a.rs\", \"parent_path\": \"35.2\", \"position\": 1, \"content\": \"...\"}"),
         ("Move/rename across locations", "move_node", "move_node {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_path\": \"0\"}"),
         ("Multi-file coordinated change (one transaction)", "batch", "batch {\"file\": \"spec.json\", \"preview\": true}"),
@@ -6936,10 +7006,27 @@ structured \"node\" field for the whole tree",
                     "line {l} is not inside {file_path} (the file has {} line(s))",
                     w.get_source().lines().count()
                 ),
-                (_, Some(n)) => format!(
-                    "no declaration named {n:?} in {file_path} — the name must match exactly; \
-                         use get_skeleton or list_nodes to see the names that exist"
-                ),
+                (_, Some(n)) => {
+                    let suggestions = crate::core::address::suggest_names(w.analyze(), n, 3);
+                    let hint = if suggestions.is_empty() {
+                        String::new()
+                    } else {
+                        let listed = suggestions
+                            .iter()
+                            .map(|(name, line)| format!("'{name}' (line {line})"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        format!(
+                            " — closest declared name(s): {listed}. \
+Names match the raw declaration/heading text exactly (e.g. brackets in a \
+Markdown heading are part of the name); use get_skeleton to confirm."
+                        )
+                    };
+                    format!(
+                        "no declaration named {n:?} in {file_path} — the name must match exactly;{hint} \
+use get_skeleton or list_nodes to see the names that exist"
+                    )
+                }
                 _ => "no target given".to_string(),
             };
             return tool_error_code(

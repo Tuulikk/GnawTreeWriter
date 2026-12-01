@@ -48,6 +48,13 @@ fn item_category(kind: &str) -> Option<&'static str> {
         "type_item" | "type_alias_declaration" | "type_declaration" => Some("type"),
         "const_item" | "const_declaration" => Some("const"),
         "static_item" => Some("static"),
+        // Prose (Markdown): a section is the unit readers name ("the
+        // Installation section"), named by its heading text via get_name.
+        // Unnamed sections are skipped at extraction below - a token-soup
+        // row would look indexed while saying nothing (caps.rs measured
+        // TOML/YAML/JSON at 0 named nodes; they stay out of the index
+        // entirely for exactly that reason).
+        "section" => Some("section"),
         _ => {
             // Keyword fallback for grammar variants ("function_declaration",
             // "class_definition", ...). Requires an underscore: bare kinds are
@@ -147,6 +154,12 @@ pub fn extract_items(root: &TreeNode) -> Vec<IndexItem> {
             continue;
         }
         if let Some(cat) = item_category(&child.node_type) {
+            // A section without a heading-derived name is structural noise,
+            // not an addressable unit - skip it instead of indexing a row
+            // that cannot be named, validated or read by heading.
+            if cat == "section" && child.get_name().is_none() {
+                continue;
+            }
             let mut item = IndexItem {
                 category: cat.to_string(),
                 name: child.get_name().unwrap_or_default(),
@@ -182,9 +195,38 @@ pub fn extract_items(root: &TreeNode) -> Vec<IndexItem> {
                 collect(&child.children, 1, &mut item.methods);
             }
             items.push(item);
+            if cat == "section" {
+                // Markdown sections nest arbitrarily (a section holds its
+                // subsections), so the whole chain is listed FLAT: every
+                // row carries its own heading-derived name + line +
+                // node_path, which is what makes "what is in this doc?"
+                // answerable from the index without walking the tree.
+                collect_sections(&child.children, &mut items);
+            }
         }
     }
     items
+}
+
+/// Nested Markdown sections, flattened into item rows (see the recursion
+/// site in [`extract_items`]). Recurses through unnamed wrappers so a named
+/// subsection under an unnamed parent is never lost.
+fn collect_sections(children: &[TreeNode], out: &mut Vec<IndexItem>) {
+    for node in children {
+        if node.node_type == "section" {
+            if let Some(name) = node.get_name() {
+                out.push(IndexItem {
+                    category: "section".to_string(),
+                    name,
+                    sig: signature(node),
+                    line: node.start_line,
+                    node_path: node.path.clone(),
+                    methods: Vec::new(),
+                });
+            }
+            collect_sections(&node.children, out);
+        }
+    }
 }
 
 // ── Intro splicing ───────────────────────────────────────────────────────────
@@ -240,18 +282,18 @@ pub struct CodeIndexOptions {
 impl Default for CodeIndexOptions {
     fn default() -> Self {
         Self {
-            // Only extensions that have a REAL parser (src/parser/mod.rs).
-            // An extension without one falls to GenericParser (a single node)
-            // and would pollute the index with content-free rows — worse than
-            // skipping the file, because the row looks indexed.
-            extensions: [
-                "rs", "py", "pyi", "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "go",
-                "java", "kt", "kts", "c", "cc", "cpp", "cxx", "h", "hpp", "hxx", "cs", "php",
-                "zig", "swift", "dart", "css", "sql", "qml", "slint", "svelte", "sh", "bash",
-            ]
-            .iter()
-            .map(|s| s.to_string())
-            .collect(),
+            // The capability registry is the ONE source for this list
+            // (src/parser/caps.rs): only extensions whose parsed trees yield
+            // NAMED items (measured per format) — an extension without a real
+            // parser or without nameable structure would pollute the index
+            // with content-free rows, worse than skipping the file because
+            // the row looks indexed. Markdown joined 2026-12-02 (sections are
+            // named by heading text); TOML/YAML/JSON measured 0 named nodes
+            // and stay out.
+            extensions: crate::parser::caps::structural_index_extensions()
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
             max_sig: 110,
             intro_file: None,
             json: false,
@@ -718,5 +760,46 @@ pub async fn run_tick(a: u8) -> u8 { a }
         assert_eq!(item_category("fn"), None);
         assert_eq!(item_category("struct"), None);
         assert_eq!(item_category("identifier"), None);
+    }
+
+    /// Markdown sections are index items named by heading text - the code
+    /// index must answer "what is in this doc?" (adoption report 2026-12-02:
+    /// sections were invisible to the whole index chain). Hermetic: the
+    /// fixture lives in a tempdir, never the repo root.
+    #[test]
+    fn markdown_sections_are_extracted_with_names_and_paths() {
+        let md = "# Top\n\ntext under top.\n\n## Alpha\n\nalpha body.\n\n### Deep\n\ndeep body.\n\n## Beta\n\nbeta body.\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.md");
+        std::fs::write(&path, md).unwrap();
+        let parser = crate::parser::get_parser(&path).expect("markdown parser");
+        let tree = parser.parse(md).expect("markdown parse");
+        let items = extract_items(&tree);
+
+        let names: Vec<&str> = items
+            .iter()
+            .filter(|i| i.category == "section")
+            .map(|i| i.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            vec!["Top", "Alpha", "Deep", "Beta"],
+            "nested sections must be listed flat, named by heading text"
+        );
+        let alpha = items.iter().find(|i| i.name == "Alpha").unwrap();
+        assert_eq!(alpha.category, "section");
+        assert!(!alpha.node_path.is_empty(), "sections carry a node path");
+        assert!(alpha.line > 1, "Alpha section starts after the intro lines");
+    }
+
+    /// A config format measured at 0 named nodes (TOML, 2026-12-02) must not
+    /// leak noise rows even if an extension list ever grew wrong: the
+    /// section arm only fires for NAMED sections.
+    #[test]
+    fn item_category_section_is_the_only_prose_arm() {
+        assert_eq!(item_category("section"), Some("section"));
+        assert_eq!(item_category("pair"), None);
+        assert_eq!(item_category("bare_key"), None);
+        assert_eq!(item_category("table"), None);
     }
 }

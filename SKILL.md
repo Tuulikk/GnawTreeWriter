@@ -1,8 +1,9 @@
 ---
 name: gnawtreewriter
 description: >-
-  Load before the first code edit, including bug fixes, feature work and
-  refactors. Use when the agent needs to edit code (change a function or node, batch
+  Load before the first code edit — code AND parsed documents (Markdown,
+  TOML, YAML, shell) — including bug fixes, feature work, refactors and
+  doc-section edits. Use when the agent needs to edit code (change a function or node, batch
   edits, rename, undo an edit), diagnose or explore file structure (AST
   skeleton, analyze, list nodes), find where something is implemented
   (semantic search via sense/search_semantic), read a specific node,
@@ -15,8 +16,10 @@ description: >-
   "what breaks if I change", "who calls this", "dependency cycles", "code index",
   "which files matter", "blast radius",
   "ändra en funktion", "var är X implementerat", "struktur på filen", "vad påverkas om jag ändrar",
-  "vem anropar", "beroenden", "lint", "doctor". Prefer
-  GTW tools over plain text editing when the target is code.
+  "vem anropar", "beroenden", "lint", "doctor", "markdown", "edit docs",
+  "readme", "ändra dokument", "ändra readme", "dokumentsektion". Prefer
+  GTW tools over plain text editing when the target is code or a parsed
+  document (Markdown sections are addressable by their heading text).
 ---
 
 # Skill: GnawTreeWriter 🌳✨
@@ -110,7 +113,7 @@ column is the fallback when the MCP namespace is missing.
 | **Append AFTER a named function/struct** | `insert_node {after_name}` or `{after_node}` | `insert_node {"file_path": "a.rs", "after_name": "one", "content": "fn two() {}"}` — GTW computes the line; do NOT guess a `position` (it can silently append) |
 | Read a huge node, need only its start | `read_node {max_lines}` | `read_node {"file_path": "a.rs", "node_path": "1", "max_lines": 40}` → `body_truncated:true` + total |
 | Large-file edit: skip the megabyte diff | `edit_node`/`insert_node` `{include_diff: false}` | `edit_node {"file_path": "big.rs", "node_path": "1", "content": "...", "include_diff": false}` |
-| **Editing Bash / Markdown / TOML / YAML** | the SAME tools — these are parsed formats | `edit_node {"file_path": "scripts/x.sh", "node_path": "2", "content": "..."}`; get paths with `list` |
+| **Editing Bash / Markdown / TOML / YAML** | the SAME tools — these are parsed formats | `locate {"file_path": "README.md", "name": "Installation"}` → `edit_node` on the section path; `move_node` reorders sections; `code_index`/`get_skeleton` list doc sections like code items |
 | Measure the graph's honesty | `code_index {mode:"coverage"}` | `code_index {"mode": "coverage"}` → resolution per relation type + target classes (method/variant/macro are NOT project names) |
 
 > **Verified on the live MCP surface 2026-11-29** (build `3c8a2ba`): all five rows
@@ -124,7 +127,7 @@ column is the fallback when the MCP namespace is missing.
 | "How big is this codebase?" | `stats` → `gnawtreewriter stats` | `stats {}` → files/lines/tokens/languages + largest files |
 | Plain-language explanation | `explain` / `investigate` (mamba build) | `explain {"file_path": "src/core/batch.rs", "node": "1.2"}` |
 | Find text inside one file | `search_nodes` → `search <file> "<pattern>"` | `search_nodes {"file_path": "cli.rs", "pattern": "handle_lint"}` |
-| Snappy text replace (not AST) | (CLI) `quick-replace` — FAILS LOUD on no-match | `gnawtreewriter quick-replace f.rs 'old' 'new' --preview` |
+| Mechanical text swap, all occurrences (text-level FLOOR — for named blocks prefer locate+edit_node) | `quick_replace` → `quick-replace` — FAILS LOUD on no-match | `quick_replace {"file_path": "f.rs", "old_string": "old", "new_string": "new", "expected_matches": 1}` — the answer names the enclosing node + fresh path |
 | Which tool fits this situation? (no skill loaded) | `guide` | `guide {"situation": "undo a bad edit"}` → {when, tool, example} |
 | Is this file safe to edit? (syntax gate) | `validate` → `gnawtreewriter validate <file>` | `validate {"file_path": "src/main.rs"}` → {valid, nodes} eller E_STRICT_PARSE |
 | Verify exactly what changed after a write | `diff` (samma kärna som `gnaw-diff`) | `diff {"old_file": "before.rs", "new_file": "src/lib.rs"}` |

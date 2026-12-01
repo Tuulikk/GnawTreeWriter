@@ -123,10 +123,10 @@ pub fn explore(root: &Path, target: &str, level: ZoomLevel) -> Result<ExploreRes
 fn explore_overview(root: &Path) -> Result<ExploreNode> {
     let files = walk_source_files_filtered(
         root,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-            "php", "rb", "swift", "kt",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
 
     // Build directory tree with aggregated stats
@@ -236,10 +236,10 @@ fn explore_overview(root: &Path) -> Result<ExploreNode> {
 fn explore_directory(target: &Path) -> Result<ExploreNode> {
     let files = walk_source_files_filtered(
         target,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-            "php", "rb", "swift", "kt",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
 
     let mut children = Vec::new();

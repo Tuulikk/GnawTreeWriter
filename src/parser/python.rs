@@ -112,6 +112,10 @@ impl ParserEngine for PythonParser {
     }
 
     fn get_supported_extensions(&self) -> Vec<&'static str> {
-        vec!["py"]
+        // "pyi" was handled by a factory arm but never advertised here - the
+        // capability registry derives from THIS list, so the advertised
+        // surface is now the whole truth (caught by the caps.rs drift test,
+        // 2026-12-02).
+        vec!["py", "pyi"]
     }
 }

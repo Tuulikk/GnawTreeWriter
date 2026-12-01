@@ -303,6 +303,29 @@ pub fn apply_text_replacement(
 ///
 /// The CLI prints this straight; the MCP tool embeds it in `content[0].text`.
 /// One implementation, so a preview means the same thing on both surfaces.
+/// 1-based line of the FIRST difference between pre- and post-image
+/// (None when identical). Char-safe per-line compare.
+///
+/// WHY: the quick tools answer with a diff, but "which NAMED unit did I just
+/// change?" needs a position - the follow-up hint resolves the enclosing
+/// node from this line so continued navigation is read_node/edit_node, not
+/// grep (markdown adoption report 2026-12-02, P3).
+pub fn first_changed_line(before: &str, after: &str) -> Option<usize> {
+    if before == after {
+        return None;
+    }
+    let mut b = before.lines();
+    let mut a = after.lines();
+    let mut line = 0usize;
+    loop {
+        line += 1;
+        match (b.next(), a.next()) {
+            (Some(x), Some(y)) if x == y => continue,
+            _ => return Some(line),
+        }
+    }
+}
+
 pub fn render_replacement_diff(rep: &TextReplacement) -> String {
     use similar::{ChangeTag, TextDiff};
     let diff = TextDiff::from_lines(&rep.before, &rep.after);
@@ -610,5 +633,16 @@ mod tests {
             .expect("two occurrences is the stated expectation");
         assert_eq!(rep.occurrences, 2);
         assert_eq!(rep.after.matches("= 2;").count(), 2);
+    }
+
+    /// The navigation hint resolves the enclosing node from the FIRST
+    /// changed line - the helper must find it 1-based and return None on
+    /// identical images (adoption report 2026-12-02).
+    #[test]
+    fn first_changed_line_reports_the_first_divergence() {
+        assert_eq!(first_changed_line("a\nb\nc", "a\nb\nc"), None);
+        assert_eq!(first_changed_line("a\nb\nc", "a\nX\nc"), Some(2));
+        assert_eq!(first_changed_line("a\nb", "a"), Some(2), "trailing removal");
+        assert_eq!(first_changed_line("", "x"), Some(1), "empty -> content");
     }
 }

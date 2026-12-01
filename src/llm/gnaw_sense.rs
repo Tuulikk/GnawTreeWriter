@@ -686,7 +686,12 @@ impl GnawSenseBroker {
 
         let mut nodes = Vec::new();
         fn collect(n: &TreeNode, acc: &mut Vec<TreeNode>) {
-            if n.node_type.contains("definition") || n.node_type.contains("item") {
+            // "section" = Markdown prose unit (named by its heading); without
+            // it a .md file zooms to zero entries (measured 2026-12-02).
+            if n.node_type.contains("definition")
+                || n.node_type.contains("item")
+                || n.node_type == "section"
+            {
                 acc.push(n.clone());
             }
             for c in &n.children {
@@ -737,7 +742,12 @@ impl GnawSenseBroker {
         // Collect important nodes (functions, classes, etc.)
         let mut nodes = Vec::new();
         fn collect(n: &TreeNode, acc: &mut Vec<TreeNode>) {
-            if n.node_type.contains("definition") || n.node_type.contains("item") {
+            // "section" = Markdown prose unit (named by its heading); without
+            // it a .md file zooms to zero entries (measured 2026-12-02).
+            if n.node_type.contains("definition")
+                || n.node_type.contains("item")
+                || n.node_type == "section"
+            {
                 acc.push(n.clone());
             }
             for c in &n.children {

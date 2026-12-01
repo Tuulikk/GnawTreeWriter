@@ -82,7 +82,8 @@ edit the codebase, the way it is meant to be used.
 | Renaming / refactoring within a file | **GnawTreeWriter** |
 | Reading a specific block without dumping the file | **GnawTreeWriter** (read_node / skeleton) |
 | Multi-file coordinated change | **GnawTreeWriter** (batch) |
-| Editing prose, README, CHANGELOG, comments-only | text tools are fine |
+| Editing a parsed doc (README, CHANGELOG, other .md — sections are addressable by their heading text) | **GnawTreeWriter** — same tools: `locate` by heading → `edit_node`, `move_node` to reorder |
+| Comments-only tweak inside a code file, or throwaway prose | text tools are fine |
 | File type not in the supported list | text tools are fine |
 | AST edit failed twice with corrected input | fall back to text tools |
 

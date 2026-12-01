@@ -58,10 +58,10 @@ impl ProjectState {
         // Compute file hashes for source files
         let files = crate::core::file_walker::walk_source_files_filtered(
             project_root,
-            &[
-                "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-                "php", "rb", "swift", "kt",
-            ],
+            &crate::parser::caps::project_file_extensions()
+                .iter()
+                .map(|s| s.as_ref())
+                .collect::<Vec<&str>>(),
         );
 
         state.file_hashes.clear();

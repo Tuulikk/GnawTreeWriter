@@ -316,10 +316,10 @@ pub fn summarize_dir(
     let start = std::time::Instant::now();
     let files = crate::core::file_walker::walk_source_files_filtered(
         dir,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-            "php", "rb", "swift", "kt",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
 
     let mut budget = crate::llm::TokenBudget::default();
@@ -664,10 +664,10 @@ fn search_index(
     // Walk source files and score by term hits in path + content.
     let files = crate::core::file_walker::walk_source_files_filtered(
         project_root,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-            "php", "rb", "swift", "kt",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
     for path in files {
         let rel = path

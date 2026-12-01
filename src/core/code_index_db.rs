@@ -218,6 +218,12 @@ CREATE INDEX IF NOT EXISTS idx_prose_status ON prose_annotations(status);
 
 pub struct RefreshStats {
     pub files_total: usize,
+    /// Files the walk SAW but the extension filter dropped, per extension
+    /// (config/doc formats outside the structural registry). Persisted to
+    /// meta so every query answer can state what "complete" is complete
+    /// OVER - a 0-hit answer with 14 excluded files reads differently than
+    /// one with none (M14: absence must be visible, never silent).
+    pub excluded_by_extension: BTreeMap<String, usize>,
     pub files_parsed: usize,
     pub files_reused: usize,
     pub files_removed: usize,
@@ -543,6 +549,13 @@ fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>> {
     })
 }
 
+/// The last refresh's excluded-file counts per extension (meta key written
+/// by [`refresh`]). None when no refresh has run yet. Query answers surface
+/// this so "complete" never hides a filter.
+pub fn excluded_by_extension(conn: &Connection) -> Result<Option<String>> {
+    meta_get(conn, "excluded_by_extension")
+}
+
 fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO meta (key, value) VALUES (?1, ?2)
@@ -757,6 +770,22 @@ pub fn refresh(
     }
     files.sort();
 
+    // HONEST COVERAGE (2026-12-02): one extra walk is cheap at refresh time
+    // and buys the answer's denominator its full context - which files exist
+    // under the root but are NOT in this store, named per extension.
+    let mut excluded_by_extension: BTreeMap<String, usize> = BTreeMap::new();
+    for seen in crate::core::file_walker::walk_source_files(root) {
+        let ext = seen
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        if ext.is_empty() || exts.iter().any(|e| e.eq_ignore_ascii_case(&ext)) {
+            continue;
+        }
+        *excluded_by_extension.entry(ext).or_insert(0) += 1;
+    }
+
     let known: BTreeMap<String, String> = {
         let mut stmt = conn.prepare("SELECT path, hash FROM files")?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
@@ -776,6 +805,7 @@ pub fn refresh(
         files_parsed: 0,
         files_reused: 0,
         files_removed: 0,
+        excluded_by_extension,
         full_rebuild,
         relation_deltas: Vec::new(),
     };
@@ -871,6 +901,11 @@ pub fn refresh(
     // Leave a checkpointed file behind so read-only consumers (mode=ro)
     // see a clean DB (decision #13). Best-effort.
     let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    meta_set(
+        conn,
+        "excluded_by_extension",
+        &serde_json::to_string(&stats.excluded_by_extension)?,
+    )?;
     meta_set(conn, "generation_key", &want)?;
     meta_set(conn, "extractor_version", EXTRACTOR_VERSION)?;
     meta_set(conn, "schema_version", &SCHEMA_VERSION.to_string())?;

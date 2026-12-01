@@ -2733,6 +2733,40 @@ quick_insert för prosa där edit räcker — båda delarna rättade: vakt i kod
 GTW_INSTRUCTIONS-tabellen skiljer nu quick_replace (literal) från quick_insert
 (regex per rad, escape + unique:true).
 
+## 2026-12-02 — Markdown osynlig för hela index-/sökkedjan (capability-registret, nu FIXAT)
+
+**Kontext:** undersökte varför agenter (Inkling 2 Mini + molnmodeller) undviker
+GTW på .md med quick_replace+grep (rapport:
+`docs/RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md`). Editorn hanterade Markdown
+(bevisat: skeleton 200 noder på CHANGELOG.md, search_nodes 21 träffar, locate
+by name) men sök-/index-/nudge-ytorna ljög om det.
+
+| # | Anrop | Parametrar | Resultat |
+|---|---|---|---|
+| 1 | code_index | mode=query, kind=items, path_prefix="docs" | `files: [], count: 0, completeness: "complete", index_stale: false` — medan docs/ är full av .md |
+| 2 | (källa) code_index.rs Default | kommentar: "Only extensions that have a REAL parser (src/parser/mod.rs)" | listan saknade md/markdown trots att markdown.rs registrerar md+markdown (mod.rs:491) — kommentar och parser-register gick isär |
+| 3 | (källa) project_indexer.rs collect_pending | villkor "definition\|item" | .md-fil gav noll embed-chunkar — läst men tyst osynlig för sense |
+| 4 | (källa) gtw-nudge.js AST_EXT | regex utan .md | ingen nudge vid edit av README — tystnaden lästes som "GTW är för kod" |
+
+**Bedömning:**
+- [ ] Använt fel?
+- [x] Bugg? (duplicerade extensionlistor + kod-only extraktion = indexkedjan i
+  strid med parser-registret; två oberoende observationer: live 0-träff +
+  källkonflikt)
+- [ ] Saknad funktion?
+- [ ] Under förmåga?
+
+**FIXAT 2026-12-02:** `src/parser/caps.rs` (en källa per kapabilitet, driftvakt
+mot parser-registret), md i code_index (sektioner = namngivna items), md i
+vektorindex (satellit + zoom), `excluded_files_by_extension` i query_status
+(ärlig täckning — M14-klassen "friskt utseende vid 0 träffar" stängd),
+`read_nothing` i IndexReport, locate namnförslag, quick_replace `navigation`,
+guide/beskrivningar/SKILL/AGENTS/nudge i samstämmighet. Tester: lib 523 gröna
+(nya: markdown_sections_are_extracted, item_category_section, suggest_names,
+first_changed_line, caps-driftvakter), hel svit 692 gröna, clippy `-D warnings`
+ren, no-default-features grön, pack-skill --check OK.
+
+
 
 
 

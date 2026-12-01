@@ -8,6 +8,73 @@ positionella parametrar (`file_path`, `anchor`, `literal`, `content`,
 (clippy too_many_arguments). Positionella anropare i lib-konsumenter måste
 uppdateras; MCP- och CLI-ytorna ändras endast med nyckeln `literal` (nedan).
 
+### Added — Markdown i hela index-/sökkedjan + capability-registret (2026-12-02)
+
+Markdown var fullt parserad sedan 0.x, men osynlig för allt UTANför editorn:
+`code_index`-defaulten, vektorindexet (sense/zoom), `curate`, `explore`,
+`state` och `stats` hade fem handskrivna extensionslistor utan `md`, och de
+tre extraktionslagren kände bara kod-nodtyper. Rapport med mätning:
+`docs/RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md`.
+
+* **`src/parser/caps.rs` — en källa för filtypskapabilitet.** `structural_
+  index_extensions` / `semantic_index_extensions` / `project_file_extensions`
+  ersätter de duplicerade listorna (code_index-default, pipeline ×2, curator,
+  state, explore ×2, stats). Inkludering är PER KAPABILITET: mätning
+  2026-12-02 visar Markdown sektioner namngivna av rubriktext (README 33
+  namngivna noder, ARCHITECTURE.md 47) medan toml/yaml/json är token-soppa
+  (Cargo.toml 1090 noder / 0 namngivna) — dokumentformatet kommer in i
+  struktur- och vektorindexet, config-formaten blir projektfiler (hash/läs/
+  ranka) men ALDRIG items eller embedding. Driftvakt: test härrir varje
+  lista mot `registered_extensions()`, som härleds från parserna själva —
+  vakten fångade direkt att python/typescript annonserade `pyi`/`mts`/`cts`
+  som fabriken redan tog (annonserade ytan är nu hela sanningen).
+* **code_index**: Markdown-sektioner är items (kategori `section`, namn =
+  rubriktext, nästlade sektioner listas platt med egen rad/path). Namnlösa
+  sektioner hoppas över — token-soppa ska ALDRIG se indexerad ut.
+* **Vektorindex**: `collect_pending` (satellit) och båda zoom-collect i
+  `gnaw_sense` embeddar `section`-noder — en .md-fil gav tidigare noll
+  chunkar och var osynlig för varje sense-fråga.
+* **`read_nothing` i IndexReport**: filer som lästs men bidragit noll
+  rapporteras i CLI- och MCP-indexstatus i stället för att tyst försvinna ur
+  räkenskapen.
+
+### Added — ärlig täckning + navigation i svaren (2026-12-02)
+
+* **`query_status.excluded_files_by_extension`**: refresh räknar filer som
+  gången SÅG men filtret AVVISADE, per filtyp, och persistierar dem i meta;
+  varje query-svar namnger sin population. Ett 0-träff-svar bredvid
+  `excluded: {toml: 4, yaml: 2}` är ett omfångsuttalande, inte ett friskt
+  tomrum (M14-klassen: frånvaro måste vara synlig).
+* **`quick_replace.navigation`**: svaret resolvéar första ändrade raden mot
+  trädET EFTER skrivningen och namnger den omslutande deklarerade noden med
+  FÄRSK node_path (`first_changed_line` i text_edit.rs) — fortsatt arbete är
+  `edit_node`/`read_node`, inte grep. Best effort: oparsbar fil = fältet
+  uteblir, ljuger aldrig.
+* **`locate` föreslår närmaste namn** vid E_NOT_FOUND (case-insensitiv
+  substräng, prefix rankas först, max 3). Papercut: skeleton visar
+  `0 [section] [Unreleased]` där klamrarna är DEL av namnet — en agent som
+  kopierade "Unreleased" fick en naked error och läste den som
+  "namnadressering fungerar inte på prosa".
+
+### Changed — prosa-positionering: samma signal på alla ytor (2026-12-02)
+
+* **guide**: tre nya rader (redigera sektion via rubriknamn, flytta
+  sektioner, söka prosa) + choosern nämner NAMED DOC SECTION.
+* **Verktygsbeskrivningar** (`edit_node`, `sense`, `analyze`, `get_skeleton`,
+  `validate`): parsade dokument nämns explicit; `quick_replace` positioneras
+  som textnivå-GOLV med navigation-fördelen, inte som default för strukturellt
+  dokumentarbete.
+* **SKILL.md**: beskrivning/triggers omfattar dokument ("markdown", "edit
+  docs", "readme", "dokumentsektion"); rad 113 exemplen är `.md` med
+  locate-recipe; quick-replace-raden pekar på MCP `quick_replace`.
+* **AGENTS.md**: beslutstabellen säger ".md = GTW-yta (locate by heading →
+  edit_node)" i stället för "text tools are fine"; kommentars-tweaks och
+  engångsprosa förblir textverktygens yta.
+* **gtw-nudge (gnaw-agent-addons)**: `AST_EXT` täcker nu md/markdown/toml/
+  yaml/yml/json/sh/bash m.fl., och dokument får sektionstippet i stället för
+  kod-receptet. `tool-guard.test.mjs` .md-förväntan ("prose, no nudge")
+  kodifierade blindflacken och är uppdaterad till nya kontraktet.
+
 ### Added — quick_insert `literal:true` (gnawdriver dogfooding 2026-11-30)
 
 Ankaret i `quick_insert` var REGEX-per-rad medan `quick_replace.old_string`

@@ -34,6 +34,8 @@ impl ParserEngineLegacy for JavaScriptParser {
     }
 
     fn get_supported_extensions(&self) -> Vec<&'static str> {
+        // Advertised surface is the whole truth: the capability registry
+        // derives from this list (caps.rs drift test).
         vec!["js", "jsx", "mjs", "cjs"]
     }
 }

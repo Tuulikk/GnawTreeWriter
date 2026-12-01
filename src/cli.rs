@@ -5056,8 +5056,19 @@ fi
             let report = indexer.index_all_report(&target_path).await?;
 
             println!(
-                "✨ Indexed {} file(s): {} embedded, {} unchanged (content hash), {} pruned (file gone).",
-                report.visited, report.embedded, report.unchanged, report.pruned
+                "✨ Indexed {} file(s): {} embedded, {} unchanged (content hash), {} pruned (file gone).{}",
+                report.visited,
+                report.embedded,
+                report.unchanged,
+                report.pruned,
+                if report.read_nothing > 0 {
+                    format!(
+                        " ({} file(s) read but had no embeddable units — config formats etc.)",
+                        report.read_nothing
+                    )
+                } else {
+                    String::new()
+                }
             );
             println!("You can now use `gnawtreewriter sense \"<query>\"` without a file context to search the entire project.");
         }

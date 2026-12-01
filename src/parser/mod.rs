@@ -1,5 +1,6 @@
 pub mod bash;
 pub mod c;
+pub mod caps;
 pub mod cmake;
 pub mod cpp;
 pub mod csharp;
@@ -497,6 +498,55 @@ pub fn get_parser(file_path: &Path) -> anyhow::Result<Box<dyn ParserEngine>> {
         "yaml" | "yml" => Ok(Box::new(LegacyParserWrapper::new(yaml::YamlParser::new()))),
         _ => Ok(Box::new(generic::GenericParser::new())),
     }
+}
+
+/// Every extension a REAL parser registers - derived from the parsers
+/// themselves (each advertises its own extensions), so the factory arms and
+/// this list cannot drift without a parser module changing. GenericParser
+/// is excluded: it advertises nothing because it IS the fallback, not a
+/// capability. The capability registry (caps.rs) tests against this list.
+pub fn registered_extensions() -> Vec<&'static str> {
+    let mut exts: Vec<&'static str> = Vec::new();
+    macro_rules! reg {
+        ($p:expr) => {{
+            let p = $p;
+            exts.extend(p.get_supported_extensions());
+        }};
+    }
+    reg!(python::PythonParser::new());
+    reg!(rust::RustParser::new());
+    reg!(qml_tree_sitter::QmlTreeSitterParser::new());
+    reg!(slint::SlintParser::new());
+    reg!(kotlin::KotlinParser::new());
+    reg!(swift::SwiftParser::new());
+    reg!(csharp::CSharpParser::new());
+    reg!(dart::DartParser::new());
+    reg!(svelte::SvelteParser::new());
+    reg!(sql::SqlParser::new());
+    reg!(javascript::JavaScriptParser::new());
+    reg!(typescript::TypeScriptParser::new());
+    reg!(php::PhpParser::new());
+    reg!(html::HtmlParser::new());
+    reg!(go::GoParser::new());
+    reg!(c::CParser::new());
+    reg!(cpp::CppParser::new());
+    reg!(bash::BashParser::new());
+    reg!(java::JavaParser::new());
+    reg!(powershell::PowerShellParser::new());
+    reg!(cmake::CMakeParser::new());
+    reg!(make::MakeParser::new());
+    reg!(ruby::RubyParser::new());
+    reg!(zig::ZigParser::new());
+    reg!(css::CssParser::new());
+    reg!(xml::XmlParser::new());
+    reg!(markdown::MarkdownParser::new());
+    reg!(text::TextParser::new());
+    reg!(toml::TomlParser::new());
+    reg!(json::JsonParser::new());
+    reg!(yaml::YamlParser::new());
+    exts.sort_unstable();
+    exts.dedup();
+    exts
 }
 
 /// Parsers selected by FILE NAME rather than extension.

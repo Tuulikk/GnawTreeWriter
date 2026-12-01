@@ -58,10 +58,10 @@ pub struct ContextWindowInfo {
 pub fn analyze_project(root: &Path) -> Result<ProjectStats> {
     let files = walk_source_files_filtered(
         root,
-        &[
-            "rs", "py", "js", "ts", "tsx", "jsx", "go", "java", "c", "cpp", "h", "hpp", "cs",
-            "php", "rb", "swift", "kt",
-        ],
+        &crate::parser::caps::project_file_extensions()
+            .iter()
+            .map(|s| s.as_ref())
+            .collect::<Vec<&str>>(),
     );
 
     let mut lang_map: HashMap<String, (usize, usize, usize)> = HashMap::new(); // (count, tokens, lines)

@@ -34,7 +34,9 @@ impl ParserEngineLegacy for TypeScriptParser {
     }
 
     fn get_supported_extensions(&self) -> Vec<&'static str> {
-        vec!["ts", "tsx"]
+        // "mts"/"cts" were factory arms but never advertised here - the
+        // capability registry derives from this list (caps.rs drift test).
+        vec!["ts", "tsx", "mts", "cts"]
     }
 }
 

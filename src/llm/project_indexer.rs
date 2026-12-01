@@ -24,6 +24,11 @@ pub struct IndexReport {
     pub unchanged: usize,
     /// Files whose vectors were removed because the file no longer exists.
     pub pruned: usize,
+    /// Files parsed successfully that produced ZERO embeddable units
+    /// (config/prose formats outside the semantic registry, empty files).
+    /// Reported so a walk that saw them cannot silently vanish from the
+    /// numbers - visited == embedded + unchanged + read_nothing.
+    pub read_nothing: usize,
 }
 
 impl ProjectIndexer {
@@ -129,6 +134,8 @@ impl ProjectIndexer {
                             report.visited += 1;
                             report.embedded += 1;
                             Self::report_progress(&report);
+                        } else {
+                            report.read_nothing += 1;
                         }
                     }
                 }
@@ -235,8 +242,16 @@ impl ProjectIndexer {
     }
 
     fn collect_pending(node: &TreeNode, acc: &mut Vec<(String, String, String)>) {
-        // Index functions, classes, and important definitions
-        if node.node_type.contains("definition") || node.node_type.contains("item") {
+        // Index functions, classes, important definitions - and Markdown
+        // sections. Without the section arm a .md file parses fine but yields
+        // ZERO pending chunks: visited-but-empty, invisible to every sense
+        // query (measured 2026-12-02; the root cause of "GTW cannot answer
+        // prose questions"). Nested sections both embed: the parent captures
+        // "what this area is about", the child the specific unit.
+        let is_embeddable = node.node_type.contains("definition")
+            || node.node_type.contains("item")
+            || node.node_type == "section";
+        if is_embeddable {
             // CHUNKING LOGIC: If node is too large, split it.
             // ModernBERT safe limit is roughly 8192 tokens. Chunking
             // thresholds must respect the 8192-token rope context; worst
