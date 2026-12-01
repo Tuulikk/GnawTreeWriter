@@ -4,13 +4,74 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 08e5808671ca9a4904d08226cbcaa93a
+> Body-hash: 3617b44b0feef809369536428329761e
 
 ## Träd
 
 ```
 ./
+  ADDON_ARCHITECTURE_PROPOSAL.md (285 rader)
+  AGENTS.md (1686 rader)
+  AGENT_GUIDELINES_TEMPLATE.md (358 rader)
+  AI_AGENT_TEST_SCENARIOS.md (32 rader)
+  ALF.md (64 rader)
+  BATCH_USAGE.md (129 rader)
+  CHANGELOG.md (2148 rader)
+  CONTRIBUTING.md (382 rader)
+  CRUSH_INTEGRATION_GUIDE.md (417 rader)
+  FEEDBACK_FRAN_MOTOR2_2026-11-12.md (70 rader)
+  GAP-REPORT-2026-10-04.md (246 rader)
+  GNAW_ARCHITECT_SKILL.md (39 rader)
+  GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
+  GTW_INSTRUCTIONS.md (67 rader)
+  GTW_MCP_ISSUE_LOG.md (2772 rader)
+  GTW_RAPPORT_2026-11-01.md (105 rader)
+  GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
+  GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
+  GTW_RAPPORT_2026-11-28-move-node-och-position.md (179 rader)
+  INSTALLATION_ISSUE.md (116 rader)
+  ISSUE_BODY.md (118 rader)
+  KNOWN_ISSUES.md (209 rader)
+  LANGUAGE_SUPPORT_PLAN.md (303 rader)
+  MPL-2.0-GUIDE.md (377 rader)
+  README.md (534 rader)
+  RELEASE_NOTES_v0.10.0.md (58 rader)
+  RELEASE_NOTES_v0.11.0.md (47 rader)
+  RELEASE_NOTES_v0.12.0.md (53 rader)
+  RELEASE_NOTES_v0.13.0.md (46 rader)
+  RELEASE_NOTES_v0.14.0.md (51 rader)
+  RELEASE_NOTES_v0.15.0.md (53 rader)
+  RELEASE_NOTES_v0.16.0.md (50 rader)
+  RELEASE_NOTES_v0.17.0.md (67 rader)
+  RELEASE_NOTES_v0.18.0.md (73 rader)
+  RELEASE_NOTES_v0.19.0.md (57 rader)
+  RELEASE_NOTES_v0.20.1.md (78 rader)
+  RELEASE_NOTES_v0.21.0.md (90 rader)
+  RELEASE_NOTES_v0.23.0.md (83 rader)
+  RELEASE_NOTES_v0.24.0.md (65 rader)
+  RELEASE_NOTES_v0.25.0.md (73 rader)
+  RELEASE_NOTES_v0.25.1.md (45 rader)
+  RELEASE_NOTES_v0.26.0.md (82 rader)
+  RELEASE_NOTES_v0.26.1.md (62 rader)
+  RELEASE_NOTES_v0.3.0.md (198 rader)
+  RELEASE_NOTES_v0.3.3.md (127 rader)
+  RELEASE_NOTES_v0.3.4.md (170 rader)
+  RELEASE_NOTES_v0.4.0.md (250 rader)
+  RELEASE_NOTES_v0.5.0.md (245 rader)
+  RELEASE_NOTES_v0.9.6.md (86 rader)
+  RELEASE_NOTES_v0.9.7.md (57 rader)
+  RELEASE_NOTES_v0.9.8.md (37 rader)
+  RELEASE_PROCESS.md (638 rader)
+  REPO_STRATEGY_DISCUSSION.md (324 rader)
+  ROADMAP.md (579 rader)
+  SKILL.md (256 rader)
+  TCARV_1_0.md (152 rader)
+  TCARV_ADDON_AUTO.md (48 rader)
+  TCARV_ADDON_TAC.md (68 rader)
+  Zed-history1.md (2592 rader)
   build.rs (66 rader)
+  code-index-visions.md (267 rader)
+  code-index.md (2943 rader)
   color_test.rs (1 rader)
   demo_workflow.sh (53 rader)
   sync-docs.sh (146 rader)
@@ -22,8 +83,96 @@
   test_sense.rs (7 rader)
   test_transaction.py (2 rader)
   test_transaction2.py (2 rader)
+  uppslag.md (1912 rader)
+GnawTreeWriter_docs/
+  AGENTS.md (378 rader)
+  AI_AGENT_TEST_SCENARIOS.md (504 rader)
+  ARCHITECTURE.md (142 rader)
+  CHANGELOG.md (102 rader)
+  CONTRIBUTING.md (323 rader)
+  DEVELOPER_REPORT.md (131 rader)
+  FUTURE_CONCEPTS.md (55 rader)
+  INDEX.md (188 rader)
+  KNOWN_ISSUES.md (172 rader)
+  LLM_INTEGRATION.md (259 rader)
+  MAINTENANCE.md (206 rader)
+  MULTI_AGENT_DEVELOPMENT.md (277 rader)
+  QML_EXAMPLES.md (363 rader)
+  README.md (727 rader)
+  RECIPES.md (454 rader)
+  ROADMAP.md (283 rader)
+  TESTING.md (439 rader)
+docs/
+  AGENT_GTW_ADOPTION_AUDIT_2026-11-26.md (685 rader)
+  AGENT_MEMORY_SPEC.md (591 rader)
+  AI_FRIENDLY.md (78 rader)
+  ANSLUTNING-gemensam-cpubudget-2026-11-28.md (81 rader)
+  ARCHITECTURE.md (142 rader)
+  ATERKOPPLING-till-GTW-2026-11-28.md (125 rader)
+  BACKUP_STORAGE_AND_TIME_TRAVEL.md (233 rader)
+  BACKUP_SYSTEM_FEEDBACK.md (129 rader)
+  BAKGRUNDSINDEXERING-resurslage-2026-11-28.md (123 rader)
+  BENCHMARK_REPOMIX.md (68 rader)
+  BINDNINGSOBSERVATIONER.md (25 rader)
+  BRIEF-FROM-MOTOR2-2026-10-05.md (62 rader)
+  CHAIN_INVESTIGATION_2026-11-27.md (188 rader)
+  CODE_INDEX_AGENT_ADOPTION.md (181 rader)
+  CODE_INDEX_INFORMATIONSMOTOR_UTVECKLINGSPLAN.md (192 rader)
+  CODE_INDEX_RELATION_HISTORY_PROPOSAL.md (403 rader)
+  CODE_INDEX_SCAN_TOOLS_PROPOSAL.md (280 rader)
+  CODE_INDEX_SQLITE_DESIGN.md (248 rader)
+  COMPARATIVE_THINKER_ADAPTATION_PLAN.md (1106 rader)
+  COMPOSITE_CLASS_2026-11-27.md (90 rader)
+  CONTRIBUTION_PROVENANCE.md (61 rader)
+  DESTRUCTIVE_DEBUGGING_ASSESSMENT.md (244 rader)
+  DEVELOPER_REPORT.md (131 rader)
+  EDITOR_INTEGRATION.md (206 rader)
+  ERROR_CODES.md (34 rader)
+  EVAL-MARKDOWN-VAL-2026-12-02.md (68 rader)
+  FALSKT-GRONA-BESKED-2026-11-28.md (259 rader)
+  FUTURE_CONCEPTS.md (55 rader)
+  GNAWSENSE_SPEC.md (65 rader)
+  GNAWTREEWRITER_EXTENSIONS.md (1209 rader)
+  GUARDIAN_V2_PLAN.md (392 rader)
+  HANDOVER-LATEST.md (230 rader)
+  HISTORY_STORAGE_DESIGN.md (569 rader)
+  HRM_VISION.md (24 rader)
+  L2_MODEL_ASSISTED_CLASSIFICATION.md (345 rader)
+  LAZY_GUIDE.md (42 rader)
+  LLM_INTEGRATION.md (259 rader)
+  LOCAL_MODEL_BAKEOFF.md (390 rader)
+  MCP.md (106 rader)
+  MCP_PARITY_INVENTORY.md (136 rader)
+  MNT_DIRECTORY_EXPLAINED.md (46 rader)
+  MULTI_AGENT_DEVELOPMENT.md (277 rader)
+  ONION_SKIN_MODEL.md (67 rader)
+  QML_EXAMPLES.md (363 rader)
+  RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md (292 rader)
+  RECIPES.md (454 rader)
+  REINDEX_MOTOR2_2026-11-27.md (107 rader)
+  REPOMIX_ANALYSIS.md (451 rader)
+  RULES_ENGINE_SPEC.md (181 rader)
+  SAMORDNAD-BEDOMNING-II-2026-11-28.md (71 rader)
+  SAMORDNAD-BEDOMNING-optout-2026-11-28.md (66 rader)
+  SENSE_ARCHITECTURE_AND_ROOT_CAUSE.md (298 rader)
+  SENSE_CALIBRATION_2026-11-27.md (72 rader)
+  SPAN_CONTRACT.md (144 rader)
+  STALE_MCP_DAEMONS_2026-11-27.md (97 rader)
+  SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)
+  TAG_FEATURES.md (277 rader)
+  TESTING.md (446 rader)
+  VIEWS_MODEL.md (148 rader)
+  WORK_SAMPLE_2026-11-27.md (82 rader)
+  ZED_SNIPPET.md (111 rader)
+  gnaw-unified-interactive-environment.md (279 rader)
+docs/releases/
+  v0.6.0.md (490 rader)
+  v0.6.1.md (95 rader)
+docs/vision/
+  VISION_AND_ROADMAP_ANALYSIS.md (385 rader)
 examples/
   HelloWorld.java (48 rader)
+  README.md (130 rader)
   complex_test.qml (50 rader)
   debug_loading.rs (17 rader)
   demo.py (48 rader)
@@ -50,13 +199,19 @@ examples/
   qml_complex.qml (41 rader)
   typescript_complex.ts (47 rader)
 examples/temporal-demo/
+  DEVELOPMENT_LOG.md (59 rader)
   notes.py (8 rader)
   restore_demo.sh (20 rader)
 extensions/gemini/
+  GEMINI.md (36 rader)
+  README.md (21 rader)
   run_mcp.sh (14 rader)
+extensions/vscode/
+  README.md (53 rader)
 extensions/vscode/src/
   extension.js (135 rader)
 extensions/zed/
+  README.md (148 rader)
   build-dist.sh (215 rader)
 extensions/zed/scripts/
   mcp-client.sh (127 rader)
@@ -84,13 +239,13 @@ scripts/hooks/
   block-text-replace.py (258 rader)
 src/
   auth_demo.rs (19 rader)
-  cli.rs (8156 rader)
+  cli.rs (8167 rader)
   lib.rs (11 rader)
   main.rs (77 rader)
   network.rs (14 rader)
   version.rs (335 rader)
 src/core/
-  address.rs (576 rader)
+  address.rs (646 rader)
   age.rs (231 rader)
   alf.rs (122 rader)
   anchor.rs (166 rader)
@@ -103,13 +258,13 @@ src/core/
   capabilities.rs (377 rader)
   claim_scan.rs (554 rader)
   code_graph.rs (1670 rader)
-  code_index.rs (722 rader)
+  code_index.rs (805 rader)
   code_index_coverage.rs (717 rader)
-  code_index_db.rs (2190 rader)
+  code_index_db.rs (2225 rader)
   composite.rs (205 rader)
   compress.rs (487 rader)
   create_file.rs (99 rader)
-  curator.rs (709 rader)
+  curator.rs (710 rader)
   daemon_identity.rs (331 rader)
   describe_queue.rs (496 rader)
   diagnostics.rs (1792 rader)
@@ -144,7 +299,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (614 rader)
+  text_edit.rs (648 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -153,22 +308,23 @@ src/core/
 src/llm/
   ai_manager.rs (1898 rader)
   batch.rs (96 rader)
-  gnaw_sense.rs (977 rader)
+  gnaw_sense.rs (987 rader)
   harmony.rs (364 rader)
   impact_analyzer.rs (197 rader)
   llm_integration.rs (266 rader)
   mod.rs (28 rader)
   pipeline.rs (1038 rader)
-  project_indexer.rs (337 rader)
+  project_indexer.rs (352 rader)
   prompts.rs (174 rader)
   recall_eval.rs (365 rader)
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (9048 rader)
+  mod.rs (9135 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
+  caps.rs (102 rader)
   cmake.rs (33 rader)
   cpp.rs (84 rader)
   csharp.rs (82 rader)
@@ -179,15 +335,15 @@ src/parser/
   go.rs (80 rader)
   html.rs (82 rader)
   java.rs (84 rader)
-  javascript.rs (82 rader)
+  javascript.rs (84 rader)
   json.rs (98 rader)
   kotlin.rs (80 rader)
   make.rs (33 rader)
   markdown.rs (33 rader)
-  mod.rs (564 rader)
+  mod.rs (614 rader)
   php.rs (82 rader)
   powershell.rs (33 rader)
-  python.rs (117 rader)
+  python.rs (121 rader)
   qml.rs (104 rader)
   qml_tree_sitter.rs (96 rader)
   ruby.rs (33 rader)
@@ -198,13 +354,14 @@ src/parser/
   swift.rs (80 rader)
   text.rs (52 rader)
   toml.rs (33 rader)
-  typescript.rs (82 rader)
+  typescript.rs (84 rader)
   xml.rs (609 rader)
   yaml.rs (33 rader)
   zig.rs (84 rader)
 tag_test/
   test.rs (1 rader)
 test_dir/
+  file1.md (3 rader)
   file2.css (2 rader)
   fix_list_nodes.rs (16 rader)
   fix_search.rs (16 rader)
@@ -251,9 +408,1615 @@ tests/
 
 ## ./
 
+### ADDON_ARCHITECTURE_PROPOSAL.md (285 rader)
+- `# Add-on Architecture: Strategic Decision` :1
+- `## Executive Summary` :3
+- `## Proposed Architecture: Monorepo with Git Submodules` :9
+- `### Repository Structure` :11
+- `## Core vs Add-on Boundaries` :32
+- `### Core (Must Exist in GnawTreeWriter)` :34
+- `### Add-ons (Optional, Extensible)` :49
+- `## Alternative Analysis` :99
+- `### Alternative 1: Monorepo with Git Submodules ✅ [RECOMMENDED]` :101
+- `### Alternative 2: Separate GitHub Repositories` :118
+- `### Alternative 3: Current with `extras/` Directory` :134
+- `## Recommended Implementation Strategy` :150
+- `### Phase 1: Core Focus (v0.4.0 - v0.5.0)` :152
+- `### Phase 2: LSP Add-on (v0.4.1)` :162
+- `### Phase 3: MCP Add-on (v0.4.2)` :183
+- `### Phase 4: Visualization Add-on (v0.5.0)` :201
+- `## Integration Strategy` :211
+- `### Add-on to Core Communication` :213
+- `## Conclusion` :240
+
+### AGENTS.md (1686 rader)
+- `# Contributing to GnawTreeWriter as an AI Agent` :1
+- `## 🚨 MÅSTEN (bindande — inte råd)` :9
+- `### Definition of done — skriv ut den punkt för punkt innan du säger klart` :55
+- `## ⚡ Quick Rule for AI Agents: Use GnawTreeWriter to edit this repo` :70
+- `### Decision rule` :77
+- `### How to reach the tool` :90
+- `### 🧠 Lektioner från agent-sessioner (läs detta — det är dyr info)` :137
+- `### OpenCode 2.x — arkitektur, MCP-livscykel, binär-pickup (2026-11-10)` :335
+- `### GPU indexing (opt-in; devs recommended)` :378
+- `### För agenter som ANVÄNDAR GTW (icke-repotsspecifikt)` :399
+- `### Why this matters` :423
+- `## 🎯 Purpose` :434
+- `## 🏗️ Project Overview` :440
+- `### Tech StackJ` :444
+- `### Project Structure` :451
+- `### Supported Languages` :466
+- `## 🐶 Dogfooding: Using GnawTreeWriter to Edit GnawTreeWriter` :488
+- `### Rekommenderat: dogfooda Gnaw Software-verktygen — inte bara GTW` :492
+- `#### GTW: `code-index` först, grep sist` :511
+- `#### gnawdriver: `surf`/`db-surf`/`evidence` först, grep/sed/tail sist` :574
+- `#### Filläsning: `cat` är aldrig svaret` :631
+- `#### Vad "dogfooding" betyder konkret` :653
+- `#### Kodexempel — samma uppgift, rätt verktyg` :683
+- `#### Rapportera fel och saknade funktioner — till rätt projektkatalog` :718
+- `### Getting Started` :769
+- `### Example Workflows` :791
+- `#### Adding a New CLI Command` :793
+- `#### Implementing a New Parser` :829
+- `#### Adding Tests` :867
+- `#### Updating Documentation` :889
+- `#### Batch Multi-File Operations` :911
+- `#### Quick Command (Fast, Single-File Edits)` :963
+- `#### Diff-to-Batch (AI Agent Integration)` :984
+- `## 🤝 Contribution Areas` :1027
+- `### 1. Parser Development` :1031
+- `### 2. Core Functionality` :1036
+- `### 3. CLI Features` :1042
+- `### 4. Testing & Quality` :1047
+- `### 5. Documentation` :1052
+- `### 6. Bug Fixes` :1058
+- `### 7. Performance Optimization` :1063
+- `## 📋 Project-Specific Conventions for AI Agents` :1070
+- `### Code Style` :1072
+- `### Git Workflow` :1078
+- `### Testing Requirements` :1084
+- `### Documentation Requirements` :1090
+- `### Agent-addons (2026-10-09; namnbyte 2026-11-20)` :1096
+- `### Error Handling Patterns` :1107
+- `## 🔧 Practical Contribution Examples` :1125
+- `### Example 1: Adding Fuzzy Search Feature` :1127
+- `### Example 2: Improving Error Messages` :1144
+- `### Example 3: Adding Session Management` :1163
+- `## 🧪 Testing Your Contributions` :1188
+- `## 📝 Creating Pull Requests` :1211
+- `### PR Template` :1226
+- `## 🚀 Advanced Contribution Topics` :1250
+- `### Adding TreeSitter Grammars` :1252
+- `### Custom Parsers` :1262
+- `### CLI Plugin Architecture` :1271
+- `### Add-ons (LSP & MCP)` :1280
+- `## 🤖 AI Agent Best Practices` :1296
+- `### 1. Always Analyze First` :1298
+- `### 2. Use Preview Mode` :1305
+- `### 3. Start Sessions` :1311
+- `### 4. Test Incrementally` :1319
+- `### 5. Undo Often` :1326
+- `### 6. Document Your Work` :1334
+- `## 🚀 Release Process for Contributors` :1348
+- `### For Regular Commits (No Version Change)` :1352
+- `### For Version Releases (Patch, Minor, Major)` :1385
+- `#### Step 1: Determine Version Number` :1389
+- `#### Step 2: Update Version Files` :1396
+- `#### Step 3: Build and Test` :1420
+- `#### Step 4: Create Release Notes` :1435
+- `#### Step 5: Commit Version Changes` :1459
+- `#### Step 6: Create Git Tag` :1472
+- `#### Step 7: Create GitHub Release` :1482
+- `### Quick Release Checklist` :1497
+- `### Common Pitfalls` :1515
+- `### Version Synchronization` :1532
+- `## 📚 Additional Resources` :1543
+- `## 💡 Success Stories` :1553
+- `### Real Contributions from AI Agents` :1555
+- `## 🧠 The Gnaw Mental Model: Avoiding Common AI Pitfalls` :1566
+- `### 🛡️ The TCARV Safety Net` :1570
+- `### 1. The Double-Brace Trap (Rust & JSON Macros)` :1581
+- `### 2. Don't Fight the Shell (Use `-` for STDIN)` :1594
+- `### 3. Operating in Sandboxes (Flatpak/Docker)` :1598
+- `### 4. Think in Nodes, Not Lines` :1607
+- `### 5. Validation is Mandatory` :1611
+- `## 🎓 Getting Help` :1617
+- `## AI-Friendly Features` :1630
+- `### Quick Commands` :1634
+- `### MCP Tools` :1649
+- `## Språkregel — kod och JSON på engelska (övergångsregel, BINDANDE, 2026-10-09)` :1654
+
+### AGENT_GUIDELINES_TEMPLATE.md (358 rader)
+- `# Agent Guidelines Template` :1
+- `## Overview` :9
+- `## 🎯 Purpose` :15
+- `## 🚨 CRITICAL REQUIREMENTS` :26
+- `### 1. Primary Tool Usage` :28
+- `### 2. Required Workflow` :45
+- `### 3. Session Management` :66
+- `## 📋 Valid Exceptions` :83
+- `## 🧪 Validation Requirements` :96
+- `### Self-Validation Checklist` :98
+- `### Transaction Log Verification` :116
+- `## 📚 Agent Scenarios` :128
+- `### Scenario 1: Adding a New Feature` :130
+- `### Scenario 2: Multi-File Refactoring` :150
+- `### Scenario 3: Bug Fix` :170
+- `## 🎯 Agent Performance Metrics` :189
+- `### Primary Metrics (70%)` :193
+- `### Secondary Metrics (30%)` :207
+- `## ⚠️ Consequences for Non-Compliance` :223
+- `### Level 1: Warning (First Offense)` :225
+- `### Level 2: Performance Impact` :231
+- `### Level 3: Rejection` :237
+- `## 🚀 Project-Specific Configuration` :245
+- `### Project Details` :247
+- `### Tool Commands` :258
+- `### File Types Requiring `[PROJECT_NAME]`` :276
+- `### Testing` :282
+- `## 💡 Best Practices for Agents` :297
+- `### 1. Think Before You Act` :299
+- `### 2. Always Preview` :305
+- `### 3. Use Sessions` :311
+- `### 4. Validate Everything` :317
+- `### 5. Document Your Work` :323
+- `## 📝 Change History` :331
+- `## 🔧 Adaptation Guide` :339
+- `## 🤝 Contributing` :352
+
+### AI_AGENT_TEST_SCENARIOS.md (32 rader)
+- `# AI Agent Test Scenarios: The Architect's Journey` :1
+- `## Test Levels: The Path to Verification` :5
+- `### Level 1: The Draftsman (Hypothesis & Precision)` :7
+- `### Level 2: The Mason (Building Blocks)` :12
+- `### Level 3: The Master Builder (Coordinated Systems)` :17
+- `### Level 4: The Restorer (Recursive Verification)` :22
+- `## Active Bounties (The TCARV Challenge)` :29
+
+### ALF.md (64 rader)
+- `# ALF: Agentic Logging Framework` :1
+- `## [2026-01-12]` :5
+- `### [2026-01-12 23:45:00] | ID: bugfixes | Author: Gemini-Agent` :7
+- `### [2026-01-12 23:15:00] | ID: opencode | Author: Gemini-Agent (via OpenCode)` :18
+- `### [2026-01-12 22:30:00] | ID: parity | Author: Gemini-Agent` :26
+- `### [2026-01-12 21:30:00] | ID: semantic | Author: Gemini-Agent` :37
+- `### [2026-01-12 10:15:00] | ID: boot | Author: Gemini-Agent` :49
+- `### [2026-01-12 10:45:00] | ID: rebrand | Author: Gemini-Agent` :57
+
+### BATCH_USAGE.md (129 rader)
+- `# Multi-Edit (Batch Operations) - Usage Guide` :1
+- `## Overview` :3
+- `## Quick Start` :12
+- `### Batch Operations (Multi-file, complex changes)` :14
+- `### Quick Command (Single-file, fast edits)` :19
+- `### Diff-to-Batch (AI agent integration)` :28
+- `## Example` :34
+- `### insert_text — anchored text splices` :63
+- `## When to Use Which Approach` :89
+- `### Use Batch Operations When` :91
+- `### Use Quick Command When` :97
+- `### Use Diff-to-Batch When` :103
+- `## Operation Types` :109
+- `### Batch Operation Types` :111
+- `### Quick Command Modes` :116
+- `## Safety Features` :120
+- `## Full Documentation` :127
+
+### CHANGELOG.md (2148 rader)
+- `## [Unreleased]` :1
+- `### BREAKING (lib)` :3
+- `### Added — Markdown i hela index-/sökkedjan + capability-registret (2026-12-02)` :11
+- `### Added — ärlig täckning + navigation i svaren (2026-12-02)` :41
+- `### Changed — prosa-positionering: samma signal på alla ytor (2026-12-02)` :59
+- `### Added — quick_insert `literal:true` (gnawdriver dogfooding 2026-11-30)` :78
+- `### Changed — self-teaching unknown-argument errors + guide chooser-rader` :88
+- `### Fixed — `claim_scan`/`island_scan` över MCP tappade hela fyndlistan` :107
+- `### Added — bake-off mätt: Qwen3.5-0.8B via Cera (spike, INTE default)` :122
+- `### Added — hash-unifiering (§8.9 steg 1: temporal store, förutsättningen)` :137
+- `### Fixed — attributionen nådde inte alla skrivvägar` :163
+- `### Verified — MCP-klienten fångas i verkligheten` :184
+- `### Batch-mätning (samma anrop, två filer)` :195
+- `### Fixed — Motor2-fynd: `delete` svalde nästa rad` :205
+- `### Fixed — Motor2-fynd: `insert_node` med position utanför intervallet` :225
+- `### Added — attribution: deklarerad spårbarhet (bidragsgivare, roller, change_id)` :239
+- `### Fixed — `undo` och `redo` överlevde inte en processgräns` :256
+- `### Added — `head`: en projektion av journalen (och `head --verify`)` :270
+- `### Added — after-blob: nyaste tillståndet har en verifierbar innehållskälla` :284
+- `### Changed — backuper lagrar inte längre AST:n (`gtw-backup-v2`)` :295
+- `### Fynd på vägen — `undo` är processlokalt (fanns före)` :319
+- `### Added — fil-nivå: `--file-graph` och `--cycles --by-file`` :327
+- `### Added — relationshistorik i databasen (den var aldrig inkopplad)` :358
+- `### Added — `--touches` och `--changed`: *var* i filerna` :386
+- `### Added — `--coverage --scope <prefix>`: "43 % av *vad*?"` :412
+- `### Added (MCP) — `history` och `onion` på agent-ytan` :434
+- `### Added (docs) — `docs/LOCAL_MODEL_BAKEOFF.md`: LFM2.5 vs LFM3 vs Qwen3.5` :449
+- `### Changed (build) — feature-flaggan `modernbert` heter nu **`ai`**` :474
+- `### BREAKING (build)` :497
+- `### Fixed (AI) — en 572 MB-modell laddades utan att användas` :503
+- `### Fixed (semantic index) — `file_hash` var en **sökvägshash**, så inget kunde upptäckas` :514
+- `### Fixed (`ai index`) — storen hamnade i cwd, inte i målet` :531
+- `### Added — nivåstatus utan modell (granskning först)` :539
+- `### BREAKING (lib)` :554
+- `### Added — grafen redovisar sin nämnare (upplösningsgraden var aldrig fel, bara oläsbar)` :561
+- `### Added — modellfria lager bevisade, och en fantomstore som skulle ljugit` :584
+- `### Added — `capabilities`: vad som kräver modell och vad som inte gör det` :604
+- `### Added — indexeringen städar, syns och mäter rätt binär` :635
+- `### Läxa — jag mätte en debug-binär och kallade det kodfel` :667
+- `## [0.26.1] - 2026-11-11` :679
+- `### Changed (sense) — tröskeln är nu MÄTT, och 0,68 föll` :681
+- `### Fixed (CI) — två röda `Validate` var grinden som gjorde sitt jobb` :700
+- `## [0.26.0] - 2026-11-11` :724
+- `### Added (MCP) — `sense { root }`, broker per rot, och modell↔index-vakt` :726
+- `### Fixed (CI) — grinden som ingen gick igenom` :743
+- `### Docs — Crush flaggad otestad; måsten i AGENTS.md` :754
+- `### Fixed (AI) — modellcachen löses per modell, inte per manager` :764
+- `### Fixed (sense) — en ägare till cosinuströskeln, och domen följer med svaret` :781
+- `### Docs — grafens tak publicerat, inte bortförklarat` :796
+- `### Added (CLI + MCP) — `undo --files`: filskapande är en egen omfattning` :804
+- `### Added (validate) — heal-rådet är mätt, inte antaget` :818
+- `### Added (lib) — `core::experiment`, ej kopplad till CLI` :826
+- `### Fixed (MCP) — en `$HOME`-rot betjänade främmande träd` :836
+- `### Fixed (version) — staleness-larmet var avklippt` :848
+- `### Known (kvar) — ärligt om det som INTE är klart i 0.26.0` :860
+- `## [0.25.1] - 2026-11-10` :877
+- `### Changed (CLI) — `--db` skriver artefakten i stället för att dumma den` :879
+- `### Fixed — `edit_node` förstörde dokument- och configfiler` :898
+- `## [0.25.0] - 2026-11-10` :923
+- `### Added — språk` :925
+- `### Changed` :947
+- `### Added — graf-frågor (P2) och planerings-ytan` :954
+- `### Fixed — sex agent-vända CLI-hål` :971
+- `### Changed (beteende) — konsumenter påverkas` :985
+- `### Fixed — post-commit-hooken kan inte längre skriva sönder storen` :998
+- `### Known (medvetet kvar)` :1006
+- `## [0.24.0] - 2026-11-10` :1018
+- `### Added — code-index coverage (fas 1), extraktor v2 och attribut-guard` :1020
+- `### Changed — hjälp-manifestet synkat (var 28 av 54)` :1056
+- `### Fix` :1065
+- `## [0.23.1] - 2026-11-08` :1071
+- `### Fixed — J1: JSON-strängnoder redigerbara i båda citat-formerna` :1073
+- `## [0.23.0] - 2026-11-04` :1107
+- `### Fixed — B4: search_nodes alternation (`a|b` is OR)` :1109
+- `### Fixed — B2: partial-replacement guard (loud rejection, nothing written)` :1123
+- `### Added — B3: skeleton outline mode (named structure by default)` :1137
+- `### Added — B1: path freshness — expect-guards + receipt path/hash` :1147
+- `## [0.22.0] - 2026-11-03` :1166
+- `### Added — capability ladder (2026-10-31 proposal, spår 2)` :1168
+- `### Changed — T4: NO-OP edits are a success, not an error` :1178
+- `### Added — Phase 4 (core): staleness writes + post-commit hook` :1186
+- `### Added — Phase 3 complete: knowledge graph reads the store; JSON deprecated as writer` :1202
+- `### Added — T6 resolved: canonical IDs + honest relation targets (Phase 3 foundation)` :1226
+- `### BREAKING (lib)` :1254
+- `### Added — code-index Phase 2: content-hash gate + MCP tool + doctor` :1265
+- `### Added — code-index Phase 1: SQLite store (`--db`)` :1289
+- `### BREAKING (lib)` :1313
+- `## [0.21.0] - 2026-10-31` :1322
+- `### Fixed — guardian false-positive on body-block additions + MCP force (IV-triagen)` :1324
+- `### Changed — semantic channels degrade instead of dying (T5)` :1346
+- `### Added` :1365
+- `### Polished` :1374
+- `## [0.20.1] - 2026-10-31` :1380
+- `### Added — `code-index`: project structure index generator (CLI)` :1382
+- `### Fixed` :1399
+- `## [0.20.0] - 2026-10-21` :1406
+- `### Added — Batch `insert_text`: anchored text splices with the same guards` :1408
+- `## [0.19.0] - 2026-10-07` :1432
+- `### Changed — Semantic search: three-channel reranking + richer index content` :1434
+- `### Added` :1440
+- `### Fixed` :1477
+- `### Upgrade notes` :1483
+- `## [0.18.0] - 2026-10-06` :1489
+- `### Changed — Semantic search: real retrieval embedder (BGE)` :1491
+- `### BREAKING (lib)` :1517
+- `### Added — recall@k harness` :1535
+- `### Added — SQLite-backed index storage` :1544
+- `### Added — Guardian v2 (docs/GUARDIAN_V2_PLAN.md, Fas 0–4 + 5.1–5.3)` :1560
+- `## [0.17.0] - 2026-10-05` :1613
+- `### Added — Phase 10: Agent Confidence & Motivation (trygghet + maning)` :1615
+- `### BREAKING (lib) — policy established` :1645
+- `### Fixed` :1652
+- `### Docs` :1670
+- `## [0.16.0] - 2026-10-05` :1681
+- `### Added` :1683
+- `### Fixed` :1707
+- `### BREAKING (lib)` :1708
+- `### Fixed` :1711
+- `### Docs` :1717
+- `## [0.15.0] - 2026-10-05` :1721
+- `### Added` :1723
+- `### Fixed` :1766
+- `### Docs` :1775
+- `## [0.14.0] - 2026-10-05` :1779
+- `### Added` :1781
+- `### Fixed` :1800
+- `### Changed` :1809
+- `### Docs` :1818
+- `## [0.13.0] - 2026-10-04` :1824
+- `### Added` :1826
+- `### Changed` :1840
+- `### Fixed` :1847
+- `### Docs` :1852
+- `## [0.12.0] - 2026-10-04` :1855
+- `### Added` :1857
+- `### Fixed` :1871
+- `### Changed` :1894
+- `### Docs` :1898
+- `## [0.11.0] - 2026-10-04` :1905
+- `### Added` :1907
+- `### Fixed` :1932
+- `### Docs` :1939
+- `## [0.10.0] - 2026-10-04` :1942
+- `### Added` :1944
+- `### Fixed` :1951
+- `### Changed` :1957
+- `### Docs` :1960
+- `## [0.9.8] - 2026-10-01` :1966
+- `### Fixed` :1968
+- `### Changed` :1978
+- `### Docs` :1982
+- `## [0.9.7] - 2026-08-25` :1985
+- `### Added` :1987
+- `### Performance notes` :2015
+- `## [0.9.6] - 2026-08-24` :2018
+- `### Added` :2020
+- `### Changed` :2026
+- `### Performance (measured on own codebase, 79 files / 169k tokens)` :2029
+- `## [0.9.5] - 2026-08-23` :2037
+- `### Added` :2039
+- `### Changed` :2058
+- `## [0.9.4] - 2026-04-30` :2061
+- `### Added` :2063
+- `### Documentation` :2075
+- `## [0.9.3] - 2026-04-27` :2080
+- `### Added` :2082
+- `### Fixed` :2093
+- `### Changed` :2098
+- `### Documentation` :2103
+- `# Changelog` :2106
+- `## [0.9.2] - 2026-02-05` :2110
+- `### Fixed` :2112
+- `### Technical Details` :2116
+- `## [0.9.1] - 2026-02-04` :2122
+- `### Added` :2124
+- `### Changed` :2129
+- `### Fixed` :2133
+- `## [0.9.0] - 2026-01-31` :2137
+- `### Added` :2139
+- `### Fixed` :2145
+
+### CONTRIBUTING.md (382 rader)
+- `# Contributing to GnawTreeWriter` :1
+- `## For Language Models and AI Systems` :5
+- `### Testing GnawTreeWriter` :7
+- `#### Step 1: Understand the Tree Structure` :11
+- `#### Step 2: Try Basic Edits` :23
+- `#### Step 3: Complex Edits` :44
+- `#### Step 4: Test Different Languages` :56
+- `#### Step 5: Provide Feedback` :66
+- `### Common LLM Testing Patterns` :74
+- `#### Pattern 1: Property Changes (QML)` :76
+- `#### Pattern 2: Function Modifications (Python/TS)` :86
+- `#### Pattern 3: Insertions` :96
+- `## Release Process` :106
+- `### Quick Release Checklist` :110
+- `### Version Synchronization` :128
+- `## For Human Contributors` :137
+- `### Code Style` :139
+- `### Testing` :147
+- `### Documentation` :167
+- `### Git Workflow` :175
+- `### Commit Message Convention` :191
+- `## Adding New Language Support` :210
+- `### Checklist` :212
+- `### Template` :225
+- `## Areas for Contribution` :297
+- `### High Priority` :299
+- `### Medium Priority` :316
+- `### Low Priority` :328
+- `## Additional Resources` :336
+- `## Getting Help` :343
+- `## Review Process` :351
+- `## License` :362
+- `### Why MPL 2.0?` :368
+- `### Contribution` :378
+
+### CRUSH_INTEGRATION_GUIDE.md (417 rader)
+- `# GnawTreeWriter for Crush AI Agents` :1
+- `## Quick Start` :33
+- `### Basic Workflow` :42
+- `## Crush Skill Mappings` :62
+- `## Common Patterns` :87
+- `### Pattern 1: Edit Existing Code` :89
+- `### Pattern 2: Add New Code` :103
+- `### Pattern 3: Search and Edit` :114
+- `### Pattern 4: Safe Refactoring` :124
+- `## Time Machine Features` :141
+- `### Quick Undo` :143
+- `### Restore to Point in Time` :152
+- `### Selective File Restoration` :161
+- `## Editing Precision` :167
+- `## AI-Powered Features (GnawSense)` :179
+- `### Semantic Search Examples` :195
+- `### Semantic Insertion (Near Landmarks)` :207
+- `### AI Reports` :214
+- `## Quick Replace (Text-based)` :224
+- `## Batch Operations` :232
+- `## Best Practices for AI Agents` :251
+- `### 1. ALWAYS Preview First` :253
+- `### 2. Understand Structure Before Editing` :263
+- `### 3. Use Time Machine for Safety` :275
+- `### 4. Search Smarter` :289
+- `## Troubleshooting` :298
+- `### "Node not found at path"` :300
+- `### "Validation failed"` :304
+- `### "Backup not found"` :309
+- `## Command Reference` :314
+- `## Example Session: Fixing a Bug` :332
+- `## Integration with Crush Workflow` :354
+- `## Files Created` :379
+- `## Next Steps` :384
+- `## Status — verify it yourself` :391
+- `### Installation Verified` :408
+
+### FEEDBACK_FRAN_MOTOR2_2026-11-12.md (70 rader)
+- `# Feedback från Motor2-sessionen — 2026-11-12 (efter 0.26.0/0.26.1-intake)` :1
+- `## 1. F2d/attached-comment kontraktet vs 0.26-trädet (viktigast)` :8
+- `## 2. Feature-rename `modernbert` → `ai` = breaking för path-dep-konsumenter` :30
+- `## 3. Koordinering — träet flyttade sig under pågående Motor2-byggen` :44
+- `## 4. Positivt (värt att säga)` :52
+- `## Motor2-sidans status (kontext för punkterna)` :63
+
+### GAP-REPORT-2026-10-04.md (246 rader)
+- `# GAP-REPORT 2026-10-04 — vad GTW behöver fixas för att bli agenternas återkommande verktyg` :1
+- `## Lucka 1 (högst): MCP-verktyget `gtw_lint` saknas — annonsen finns redan` :12
+- `## Lucka 2: regler kan bara RAPPORTERA — `fix:` saknas (ast-grep-paritet)` :50
+- `## Lucka 3 (adoption — skälet Motor2-agenter inte använder GTW): tomma` :81
+- `## Lucka 5: källcitat saknas i `investigate`/`get_semantic_report` (punkt 6` :118
+- `## Lucka 4: öppna poster ur GTW_MCP_ISSUE_LOG.md (stäng medan ni ändå` :150
+- `## Lucka 6: GTW måste vara MER GUIDANDE och REDOVISANDE (användarens krav` :170
+- `## Definition of done (per lucka)` :221
+- `## Referenser` :237
+
+### GNAW_ARCHITECT_SKILL.md (39 rader)
+- `# Skill: GnawTree Architect 🧠🏗️` :1
+- `## Core Mandates` :5
+- `## Operation Workflow` :15
+- `### 1. Navigation & Discovery` :17
+- `### 2. Modification` :23
+- `### 3. The Duplex Loop (Self-Healing)` :28
+- `## Language Specifics` :32
+- `## Spirit of the Tool` :38
+
+### GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
+- `# GTW-fynd från Motor2 — 2026-11-12 (uppföljning till FEEDBACK_FRAN_MOTOR2 + SVAR-TILL-MOTOR2)` :1
+- `## 1. `Delete` på ett radspann kan sluka en funktionsrad` :11
+- `## 2. `insert_node` med position utanför modulen rapporterar framgång` :29
+- `## Kontext` :41
+
+### GTW_INSTRUCTIONS.md (67 rader)
+- `### Redigeringsmetod: parametertabell för redigeringsfamiljen (gnawdriver dogfooding 2026-11-30)` :26
+- `## Diagnostisk kedja (standard-arbetsflöde)` :46
+- `## Varför AST-nivå istället för textnivå` :58
+
+### GTW_MCP_ISSUE_LOG.md (2772 rader)
+- `# GTW MCP — fel- och avvikelselogg` :1
+- `## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen` :12
+- `## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade` :46
+- `### ROTORSAK (verifierad i källkoden 2026-11-27)` :94
+- `### FIXAD (samma dag, commit `76afc00`)` :133
+- `### FYND 2 (samma dag) — halvflytt: delete före insert-validering` :163
+- `## 2026-11-27 — rapport: djupt nästlad kod-rekonstruktion (Motor2-incidenten LFM3/:8091)` :220
+- `## 2026-09-30 — alla tre GTW-anropen timeade under U2-arbete (Motor2)` :240
+- `## 2026-10-01 — reproduktion: timeout → "Not connected"; sense projekt-scope degenererad` :302
+- `## 2026-10-01 — ROTSAK FYNNAD + ÅTGÄRDAD: panik, per-anrop-model reload, obegränsad JIT-cache` :360
+- `## 2026-10-01 (II) — get_skeleton tomt svar på 856-raders JS-fil` :421
+- `## 2026-10-01 — UTF-8-audit efter omgång 4: 4 fler byte-slice-bomber funna + åtgärdade` :443
+- `## 2026-10-04 — driftprov av sense (e.1): stabilitet OK, men MCP-ytan` :474
+- `## 2026-10-04 — MCP `undo`-stub ljög "Undo executed"; semantic_insert felplacering; valideringsgap (9.1-sessio…` :523
+- `## 2026-10-04 — `semantic_edit` mest trasig enligt användaren (relä från` :572
+- `## 2026-10-04 — 9.1-fortsättning: stub-fix rullad ut + nya dogfooding-fynd (GTW:s eget repo)` :607
+- `## 2026-10-04 — 9.2-sessionen: position-clamp, brace-valideringsgap, resurrection ×7 (GTW:s eget repo)` :655
+- `## 2026-10-04 — 9.3: resurrection-mysteriet löst + adoptionkontrakt` :683
+- `## 2026-10-04 — 9.4 live-verifiering: sense via MCP (ny installerad binär)` :725
+- `## 2026-10-04 — GPU-indekering (fynd 14: quick-replace falskt "applied")` :747
+- `## 2026-10-05 — Motor2-verifiering: parse-bugg på giltig Rust (database.rs:6097), satellit-sense kräver fortfa…` :773
+- `## 2026-10-05 — FIXAD: v0.16.0 bröt --no-default-features-byggen (Motor2 buggrapport)` :836
+- `## 2026-10-05 — index_relations: "calls"-relationer med TOMT `from` (Motor2-dashboard, lib-konsument)` :872
+- `## 2026-10-06 — Till Motor2: vad som landat för er i v0.17.0 (path-dep-bump räcker)` :913
+- `## 2026-10-06 — `gnawtreewriter undo` hängde (timeout 60 s, ingen effekt)` :942
+- `## 2026-10-06 — `quick-insert` rapporterade "applied: 0 insertion(s)" utan att skriva` :971
+- `## 2026-10-09 — MCP edit_node: panik på char boundary (Motor2 main.rs, nod "8")` :1015
+- `## Intake-rapport från Motor2 (2026-10-06): rusqlite 0.32 i c3a79ac bröt Motor2-workspace-resolutionen` :1041
+- `## 2026-10-07 — index_entities/index_relations: ID-formaterna stämmer ej med doc:en, tre sanningar i samma sva…` :1066
+- `## Issue 14 — list_nodes med filter svarar tomt / search_nodes utan paths (2026-10-09, Motor2-session)` :1109
+- `## Issue 15 — analyze/search/list_nodes magra på STOR fil (2 515+ rader) — omväg tvingad (2026-10-10, Motor2 s…` :1159
+- `## Issue 16 — sense (satellit) svarar "Failed to resolve bge-base config" i stället för vägledning (2026-10-13…` :1210
+- `## Issue 17 — insert_node: position utanför barnantalet bäddade in kod i ett syskon (ROTORSak för Motor2-batt …` :1268
+- `## 2026-10-14 — FÖRSLAG: symbol-existens-varning före skrivning (Motor2-relä, användarens initiativ)` :1309
+- `## 2026-10-14 (II) — PANIC FIXAD: delete på stale tree (byte/rad-slice klassen, Motor2-relä)` :1351
+- `## 2026-10-18 — `search_semantic`: Missing config (bge-base-modellen ej installerad)` :1382
+- `## 2026-10-19 — edit NO-OP returneras som Err (claim-guard) mäts som misslyckad tool-call i konsument-metering…` :1414
+- `## 2026-10-21 — batch saknar förankrad text-insert: 20 enrads-inserts i 7k-raders fil krävde Edit-omväg (Motor…` :1444
+- `## sense (satellit) nekar med saknad bge-config — degradera eller peka tydligare (2026-10-23, Motor2-session)` :1484
+- `## edit_node panikerar (char boundary) på icke-ASCII-fil — byte-offset i splice (2026-10-28, GTW-session)` :1512
+- `## 2026-10-29 — sense saknar AI-modell + skeleton olämplig som index (Motor2, code-index-bygget)` :1564
+- `## 2026-10-30 — edit_node korrumperar JS statement_block mid-line (Jobseeker)` :1598
+- `## 2026-10-31 — Triage-omgång: status på öppna poster (GTW-session, live-evidens på installerad 0.20.0)` :1645
+- `## 2026-10-31 — FÖRSLAG (användaren): install-vänlighet + sekundära funktionsnivåer` :1671
+- `## 2026-10-31 (II) — T1 + T2 FIXADE (samma session): root-insert syskongräns + quick-insert högljutt noll-fel` :1702
+- `## 2026-10-31 (III) — T5 FIXAD: sense/search_semantic degraderar med ärlig etikett i stället för att dö` :1773
+- `## 2026-10-31 (IV) — edit_node/body-block + multibyte nekas med generisk` :1821
+- `## 2026-11-02 — MCP `doctor {}` svarar TOMT `{}` medan CLI-doctorn är frisk` :1906
+- `## 2026-11-03 — T6 STÄNGT: canonical IDs + ärliga relationsmål` :1929
+- `## 2026-11-03 — FYND: GTW edit_node/batch placerade content fel (2 falanger)` :1950
+- `## 2026-11-10 — E_DUPLICATE_ATTRIBUTE + whole-node-replacement-stubben (code-index fas 1-sessionen)` :2006
+- `## 2026-11-10 (II) — search_nodes träff-ordning är en UX-fälla + code_index saknade MCP-kuvert` :2042
+- `## 2026-11-10 (III) — edit-stöd: tre fynd från en hel P1-wiring-session (FORMALISERADE specar — status: öppna,…` :2065
+- `## 2026-11-10 — `sense` returnerade filer från ett ANNAT träd (AndroidSDK) via Cline; `code_index` såg inte re…` :2105
+- `## 2026-11-16 — edit_node remnant: HELT gammalt funktionsorgan kvar bredvid nytt (Motor2-agent)` :2198
+- `## 2026-11-18 — code_index `kind=relations` bulk-dump dödade daemonen (16 MiB-stdio-gränsen)` :2253
+- `## 2026-11-18 (II) — RETRAKTADE + kvarvarande fynd: insert på CLI funkar som kodad (läs hela outputen!); batch…` :2291
+- `## 52 — `preview_edit`/`edit_node` på match-arm: duplikat-detektorns falska positiva på `Ok`-mönster (2026-11-…` :2356
+- `## 2026-11-20 — `analyze` på en 9 700-raders Rust-fil dödade MCP-servern (Motor2)` :2368
+- `## 2026-11-21 — semantic_insert ankar fel nod (confidence 0.61) och batch-delete kaskaderar syskonpositioner` :2404
+- `## 2026-11-23 — enum-list-syntax, semantic_insert-placering och move_node-duplikering (Torsk-Parser)` :2446
+- `### 1. `preview_edit` på `enum_variant_list`-nod avvisas som syntaxfel` :2454
+- `### 2. `semantic_insert` placerade innehållet FÖRE ankaret, högst upp i filen` :2471
+- `### 3. `move_node` med `target_path: "0"` duplicerade hela filen` :2486
+- `### Önskade fixar (prioriterad ordning)` :2501
+- `### Positivt (värt att bevara)` :2510
+- `### 4. (samma dag, senare omgång) `batch`/`edit_node` lämnade `},,` vid JS-nodgräns — gaten släppte igenom` :2517
+- `## 2026-11-23 (II) — `claim_scan`/`island_scan` över MCP tappar hela fyndlistan: summary-sträng utan ankaren, …` :2533
+- `## 2026-11-28 — `move_node`: skadebegränsning fungerar, operationen gör det inte (Motor2)` :2609
+- `### Vilken binär användes — två installationer beter sig olika` :2617
+- `### `move_node` — mätt 2026-11-28 mot Motor2/docs/UPPSLAG.md` :2630
+- `### SVARET på min fråga från 2026-11-27 — jag läste det aldrig` :2646
+- `### `undo` — kvarstår` :2664
+- `### Ett fynd som inte är GTW:s fel — men som `0ab57be` förhindrar` :2670
+- `### Fynd i det egna verktygsanropet (samma dag)` :2680
+- `## 2026-11-29 — quick_insert: tom alternativgren matchade VARJE rad — 15 774 inserts på en fil, 1,0→39,5 MB (M…` :2689
+- `## 2026-12-02 — Markdown osynlig för hela index-/sökkedjan (capability-registret, nu FIXAT)` :2736
+
+### GTW_RAPPORT_2026-11-01.md (105 rader)
+- `# GTW MCP-rapport från Motor2 — buggar och feature-önskningar` :1
+- `## Buggar` :12
+- `### B1. edit_node landade på FEL nod efter att ett tidigare edit skiftat paths` :14
+- `### B2. edit_node lämnade remnant av gammalt innehåll (partiell ersättning)` :29
+- `### B3. get_skeleton på stora filer ger ingen orientering` :38
+- `### B4. search_nodes: multi-mönster ger 0 träffar, enstaka mönster träffar` :47
+- `### B5. Guardian nekar legitima kontrakt-omskrivningar; ingen force via MCP` :55
+- `## Features` :68
+- `### F1. Batch med färsk path-upplösning per edit` :70
+- `### F2. edit_ask utan modell-laddningstak för skriptade serier` :78
+- `### F3. `list_nodes` med filter + limit per nod-typ` :82
+- `## Vad fungerade BRA` :89
+- `## Underlag` :102
+
+### GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
+- `# GTW-rapport 2026-11-27 — djupt nästlad kod-rekonstruktion i Motor2 (incidenten LFM3/:8091)` :1
+- `## Fynd 1 — get_skeleton ignorerar node_path (sub-träd-scoping saknas/verkar ej)` :13
+- `## Fynd 2 — get_skeleton max_depth kollapsar djupa block; Unloaded-if:en syns aldrig` :34
+- `## Fynd 3 — search_nodes: odokumenterat svarsformat + noll träff på exakt filinnehåll` :58
+- `## Fynd 4 — list_nodes = textdump utan spans` :74
+- `## Fynd 8 — B2-detektorn fäller FALSKT POSITIVT på tuple-pattern (blockerade legitim edit)` :87
+- `### Fynd 8b — UTÖKAT (2026-11-27): befintlig kod i ANNAN nod blockerar legitim ändring` :102
+- `## Fynd 5 — semantic_edit matchade fel nod; ingen scope-begränsning; tyst top-1` :141
+- `## Fynd 6 (positivt — fungerande styrka) — B2 duplicate-definition-detektorn` :162
+- `## Fynd 7 (förslag på ny förmåga) — `apply_diff`/`apply_patch` med AST-validering` :172
+- `## Sammanfattande bedömning` :186
+- `## Bilaga: checkpoint-store-fynd (för verktygsinfrastruktur-ansvarig)` :208
+
+### GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
+- `# GTW-rapport 2026-11-27 (III) — Markdown-sectioner: `insert_node` placerar fel, `undo` nekar` :1
+- `## 1. `insert_node` med `parent_path="0.57"`, `position=2` lade innehållet FÖRST` :11
+- `## 2. `undo` nekade — och därmed fanns ingen mekanisk väg tillbaka` :29
+- `## 3. Följdskada: mitt försök att flytta sektionen med `edit`-verktyget` :46
+- `## 4. Det som FUNGERADE` :59
+- `## 5. Vad som skulle göra skillnad` :68
+- `## 6. Samordning` :84
+
+### GTW_RAPPORT_2026-11-28-move-node-och-position.md (179 rader)
+- `# GTW-rapport 2026-11-28 (IV) — `move_node`: skadebegränsning fungerar, operationen gör det inte` :1
+- `## 0. Vilken binär som faktiskt användes — och varför det spelar roll` :10
+- `## 1. `move_node` — skadebegränsningen fungerar, operationen gör det inte` :34
+- `### Vad som FUNGERAR (skadebegränsning)` :38
+- `### Vad som INTE fungerar (operationen)` :54
+- `### Vad som saknas (funktion)` :75
+- `## 2. SVARET på min fråga från rapport III — jag läste det aldrig` :85
+- `## 3. `undo` — kvarstående observation` :125
+- `## 4. Ett fynd som INTE är GTW:s fel, men som GTW kan hjälpa till att förhindra` :137
+- `## 5. Vad jag gör annorlunda nu` :155
+- `## 6. Facitkommandon` :164
+
+### INSTALLATION_ISSUE.md (116 rader)
+- `# Installation Bug Report: cargo install fails on Fedora` :1
+- `## Problem Description` :3
+- `## Environment` :7
+- `## Error Messages` :15
+- `### 1. GCC Segmentation Fault (tree-sitter-qmljs)` :17
+- `### 2. Rustc Panic (out-of-bounds index)` :24
+- `### 3. Rustc Segmentation Fault` :31
+- `## Observations` :44
+- `### NOT a GnawTreeWriter Code Issue` :46
+- `### Root Cause Analysis` :52
+- `## Attempted Workarounds` :58
+- `## Suggested Workarounds for Users` :74
+- `### Option 1: Build from Source (Recommended)` :76
+- `### Option 2: Install from crates.io (when published)` :84
+- `### Option 3: Use Docker` :89
+- `### Option 4: Use Different Rust Toolchain` :94
+- `## Related Issues` :101
+- `## Additional Context` :108
+
+### ISSUE_BODY.md (118 rader)
+- `### Problem Description` :1
+- `### Environment` :5
+- `### Error Messages` :13
+- `#### 1. GCC Segmentation Fault (tree-sitter-qmljs)` :15
+- `#### 2. Rustc Panic (out-of-bounds index)` :23
+- `#### 3. Rustc Segmentation Fault` :32
+- `### Observations` :46
+- `#### ✅ This is NOT a GnawTreeWriter Code Issue` :48
+- `#### Root Cause Analysis` :54
+- `### Attempted Workarounds` :60
+- `#### ❌ Attempted 1: Lower optimization level` :62
+- `#### ❌ Attempted 2: Increase stack size` :69
+- `### Suggested Workarounds for Users` :76
+- `#### Option 1: Build from Source (Recommended)` :78
+- `#### Option 2: Install from crates.io (when published)` :86
+- `#### Option 3: Use Docker` :91
+- `#### Option 4: Use Different Rust Toolchain` :96
+- `### Related Issues` :103
+- `### Additional Context` :110
+
+### KNOWN_ISSUES.md (209 rader)
+- `# Known Issues and Limitations` :1
+- `## 📋 **Directory Analysis Issues**` :19
+- `### **Issue**: Directory paths without `--recursive` require explicit flag` :21
+- `### **Issue**: No glob expansion in recursive mode` :27
+- `## ⚙️ **Command Interface Issues**` :34
+- `### **Issue**: Missing `--version` in older documentation` :36
+- `### **Issue**: `lint` command missing from CLI` :41
+- `## 🔄 **Restoration System Issues**` :48
+- `### **Issue**: Hash matching occasionally fails` :50
+- `### **Issue**: Session restoration requires exact session IDs` :56
+- `## 🎯 **QML-Specific Issues**` :64
+- `### **Issue**: Parse success ≠ instantiation success` :66
+- `### **Issue**: Complex QML property paths` :72
+- `## 📊 **Performance Issues**` :79
+- `### **Issue**: Large project analysis is slow` :81
+- `### **Issue**: Memory usage on very large files` :87
+- `## 🔧 **Integration Issues**` :94
+- `### **Issue**: Exit codes not documented` :96
+- `### **Issue**: No MCP integration yet` :102
+- `## 🧪 **Testing and Verification Issues**` :109
+- `### **Issue**: Examples in documentation not CI-tested` :111
+- `### **Issue**: No automated regression testing for AI workflows` :117
+- `## ⚡ **Quick Reference: Common Error Messages**` :124
+- `## 🔄 **Workaround Patterns**` :136
+- `### **Safe Analysis Pattern**` :138
+- `### **Reliable Restoration Pattern**` :147
+- `### **Error Recovery Pattern**` :154
+- `## 📞 **Reporting New Issues**` :164
+- `### **Before Reporting**` :166
+- `### **Where to Report**` :172
+- `### **What Helps**` :177
+- `### **Crush integration is UNTESTED (no Crush session has ever run)**` :183
+- `### **`heal` fixes brace BALANCE, not brace STRUCTURE (by design)**` :196
+
+### LANGUAGE_SUPPORT_PLAN.md (303 rader)
+- `# Language Support Plan for GnawTreeWriter` :1
+- `## Currently Supported (v0.3.3)` :8
+- `## Priority 1: Essential System Languages (Add First)` :30
+- `### C - High Priority 🔴` :32
+- `### C++ - High Priority 🔴` :43
+- `### Bash/Shell - High Priority 🔴` :53
+- `## Priority 2: Popular Application Languages` :65
+- `### Java - Medium Priority 🟡` :67
+- `### Kotlin - Medium Priority 🟡` :77
+- `### Swift - Medium Priority 🟡` :87
+- `## Priority 3: Data & Config Languages` :99
+- `### JSON - Low Priority 🟢` :101
+- `### SQL - Medium Priority 🟡` :112
+- `## Priority 4: Emerging & Specialized` :124
+- `### Zig - Low Priority 🟢` :126
+- `### Lua - Low Priority 🟢` :136
+- `### Ruby - Medium Priority 🟡` :146
+- `## Recommended Roadmap` :158
+- `### Phase 1: Essential Languages (v0.4.0)` :160
+- `### Phase 2: Popular Languages (v0.5.0)` :169
+- `### Phase 3: Additional Languages (v0.6.0)` :178
+- `### Phase 4: Long-tail (Post 1.0)` :187
+- `## Implementation Template` :197
+- `### Development` :201
+- `### Testing` :208
+- `### Documentation` :214
+- `## Language Statistics (GitHub 2024)` :222
+- `## Version Milestones` :245
+- `### v0.4.0 - System Languages` :247
+- `### v0.5.0 - Enterprise Languages` :251
+- `### v0.6.0 - Additional Coverage` :255
+- `### v1.0.0 - Production Ready` :259
+- `## Quality Over Quantity` :267
+- `## Community Requests` :281
+- `## Notes` :293
+
+### MPL-2.0-GUIDE.md (377 rader)
+- `# MPL 2.0 Quick Reference Guide for GnawTreeWriter` :1
+- `## For Users: What You Can Do` :7
+- `### ✅ You CAN` :9
+- `### 📋 You MUST` :32
+- `## File-Level Copyleft: The Key Concept` :50
+- `### Example Scenario` :54
+- `## Common Use Cases` :80
+- `### Case 1: Use As-Is` :82
+- `### Case 2: Modify Core Files` :100
+- `### Case 3: Add Proprietary Integration` :125
+- `### Case 4: Build Commercial Product` :147
+- `## For Contributors` :176
+- `### What Happens to Your Contributions?` :178
+- `### Example Contribution` :187
+- `## Comparison with Other Licenses` :204
+- `### vs MIT/Apache (what we had before)` :206
+- `### vs GPL 3.0` :218
+- `## How to Comply` :232
+- `### For Users` :234
+- `### For Contributors` :255
+- `## Real-World Examples` :270
+- `### Firefox (MPL 2.0)` :272
+- `### LibreOffice (MPL 2.0)` :279
+- `### GnawTreeWriter (MPL 2.0)` :286
+- `## FAQ` :295
+- `### Q: Can I use GnawTreeWriter in my commercial product?` :297
+- `### Q: Do I have to open-source my entire product?` :300
+- `### Q: Can I sell a product that uses GnawTreeWriter?` :303
+- `### Q: What if I improve the parser?` :306
+- `### Q: What if I add a new cloud-sync module?` :309
+- `### Q: Can I fork GnawTreeWriter?` :312
+- `### Q: Can I create a competing product?` :315
+- `### Q: What about my proprietary AI features?` :318
+- `### Q: Do I need a lawyer?` :321
+- `### Q: How do I provide "source code"?` :324
+- `## Why This License?` :329
+- `## Resources` :352
+- `## Summary` :361
+
+### README.md (534 rader)
+- `# GnawTreeWriter` :1
+- `## 🚀 Version 0.25.1: parserkorrekthet, graf-frågor och CLI-hygien` :5
+- `### 0.24.0 — Code-Index Coverage & Extractor v2` :19
+- `## 🚀 Version 0.23.x: Edit Reliability & Capability Ladder` :34
+- `## 🚀 Version 0.21.x/0.22.x: Code-Index Store, Knowledge Graph & Self-Running Bits` :58
+- `## 🚀 Version 0.9.7: Rules Engine & LLM Augmentation` :91
+- `## 🚀 Version 0.9.6: Explore, Parallel Performance, Smarter Packs` :115
+- `## 🚀 Version 0.9.5: Move, MacroDispatcher, Candle 0.9` :129
+- `## 🚀 Version 0.9.1: The Surgical Update` :137
+- `### 🎯 Surgical Inline Editing` :141
+- `### 💡 Pedagogical Validation` :147
+- `## 🧠 GnawSense: AI-Powered Navigation & Action` :155
+- `### 🏗️ Structural Scaffolding` :162
+- `### 🔒 File access over HTTP (`mcp serve`)` :170
+- `### 🛡️ TCARV Methodology Integration` :202
+- `### 📦 Installation Options` :210
+- `### GPU-accelerated indexing (optional, off by default)` :220
+- `## 🛡️ The Structural Guardian` :247
+- `## 📓 ALF: Agentic Logging Framework` :254
+- `## 📊 Engineering Case Studies` :262
+- `### Case 1: Preventing "Agent Lobotomy" (The Guardian)` :264
+- `### Case 2: Surgical Precision (v0.9.1 Update)` :273
+- `## Key Features` :284
+- `## ⚡ Performance` :303
+- `## 🧠 AI Context Tools` :323
+- `### Explore: map-like navigation` :328
+- `### Pack: project → context blob` :349
+- `### Curate: only what matters` :368
+- `### Compress: shrink without losing structure` :378
+- `### Diff-to-batch: diffs become safe operations` :385
+- `### LFM2.5: local LLM command extension` :393
+- `### Rules Engine: pattern linting + LLM augmentation` :428
+- `## 🤖 AI Agent Integration (VS Code / Copilot)` :482
+- `## Documentation` :518
+- `## License` :528
+
+### RELEASE_NOTES_v0.10.0.md (58 rader)
+- `# GnawTreeWriter — Release Notes (v0.10.0)` :1
+- `## Summary` :6
+- `## Changes` :13
+- `### New features` :15
+- `### Fixed` :34
+- `### Docs` :44
+- `## Upgrade Instructions` :49
+
+### RELEASE_NOTES_v0.11.0.md (47 rader)
+- `# GnawTreeWriter — Release Notes (v0.11.0)` :1
+- `## Summary` :6
+- `## Changes` :12
+- `### New features` :14
+- `### Docs` :29
+- `## Upgrade Instructions` :37
+
+### RELEASE_NOTES_v0.12.0.md (53 rader)
+- `# GnawTreeWriter — Release Notes (v0.12.0)` :1
+- `## Summary` :6
+- `## Changes` :14
+- `### New features` :16
+- `### Fixed` :30
+- `## Upgrade Instructions` :42
+
+### RELEASE_NOTES_v0.13.0.md (46 rader)
+- `# GnawTreeWriter — Release Notes (v0.13.0)` :1
+- `## Summary` :6
+- `## Changes` :13
+- `### New features` :15
+- `### Changed` :26
+- `### Fixed` :32
+- `## Upgrade Instructions` :37
+
+### RELEASE_NOTES_v0.14.0.md (51 rader)
+- `# GnawTreeWriter — Release Notes (v0.14.0)` :1
+- `## Summary` :6
+- `## Changes` :12
+- `### New features` :14
+- `### Fixed` :28
+- `### Changed` :34
+- `## Upgrade Instructions` :40
+
+### RELEASE_NOTES_v0.15.0.md (53 rader)
+- `# GnawTreeWriter — Release Notes (v0.15.0)` :1
+- `## Summary` :6
+- `## Changes` :14
+- `### New features` :16
+- `### Fixed` :37
+- `## Upgrade Instructions` :42
+
+### RELEASE_NOTES_v0.16.0.md (50 rader)
+- `# GnawTreeWriter — Release Notes (v0.16.0)` :1
+- `## Summary` :6
+- `## Changes` :12
+- `### New features` :14
+- `### Fixed` :29
+- `### Verified` :33
+- `## Upgrade Instructions` :38
+
+### RELEASE_NOTES_v0.17.0.md (67 rader)
+- `# GnawTreeWriter — Release Notes (v0.17.0)` :1
+- `## Summary` :6
+- `## Changes` :14
+- `### New features (Phase 10)` :16
+- `### BREAKING (lib) — policy established` :37
+- `### Fixed (carried from [Unreleased])` :41
+- `## Upgrade Instructions` :56
+
+### RELEASE_NOTES_v0.18.0.md (73 rader)
+- `# GnawTreeWriter — Release Notes (v0.18.0)` :1
+- `## Summary` :6
+- `## Changes` :20
+- `### Semantic search (BGE + recall harness + SQLite)` :22
+- `### Guardian v2 (since 0.17.0, included here)` :34
+- `## BREAKING (lib)` :41
+- `## Upgrade Instructions` :54
+- `## Verification` :68
+
+### RELEASE_NOTES_v0.19.0.md (57 rader)
+- `# GnawTreeWriter — Release Notes (v0.19.0)` :1
+- `## Summary` :6
+- `## Changes` :17
+- `### Added` :19
+- `### Fixed` :38
+- `## Upgrade Instructions` :43
+- `## Verification` :53
+
+### RELEASE_NOTES_v0.20.1.md (78 rader)
+- `# GnawTreeWriter — Release Notes (v0.20.1)` :1
+- `## Summary` :6
+- `## Changes` :15
+- `### Fixed` :17
+- `### Added (carried from Unreleased, now released)` :42
+- `## Upgrade Instructions` :51
+- `## Validation` :61
+- `## Known issues (open, tracked in GTW_MCP_ISSUE_LOG.md)` :70
+
+### RELEASE_NOTES_v0.21.0.md (90 rader)
+- `# GnawTreeWriter — Release Notes (v0.21.0)` :1
+- `## Summary` :6
+- `## Changes` :25
+- `### Fixed` :27
+- `### Changed` :40
+- `### Added` :50
+- `### Polished` :56
+- `## Upgrade Instructions` :62
+- `## Validation` :74
+- `## Known issues (open, tracked)` :84
+
+### RELEASE_NOTES_v0.23.0.md (83 rader)
+- `# GnawTreeWriter — Release Notes (v0.23.0)` :1
+- `## Summary` :6
+- `## Changes` :29
+- `### Fixed` :31
+- `### Added` :48
+- `### Tests` :65
+- `## Upgrade Instructions` :74
+
+### RELEASE_NOTES_v0.24.0.md (65 rader)
+- `# GnawTreeWriter — Release Notes (v0.24.0)` :1
+- `## Sammanfattning` :6
+- `## Changes` :13
+- `### Added` :15
+- `### Changed` :37
+- `### Fixed` :50
+- `## Uppgradering` :55
+
+### RELEASE_NOTES_v0.25.0.md (73 rader)
+- `# GnawTreeWriter — Release Notes (v0.25.0)` :1
+- `## Sammanfattning` :6
+- `## Changes` :18
+- `### Språk` :20
+- `### Planering` :32
+- `### Korrekthet` :40
+- `## Upgrade` :54
+- `## Known` :65
+
+### RELEASE_NOTES_v0.25.1.md (45 rader)
+- `# GnawTreeWriter — Release Notes (v0.25.1)` :1
+- `## Sammanfattning` :6
+- `## Changes` :18
+- `## Upgrade` :31
+- `## Known` :42
+
+### RELEASE_NOTES_v0.26.0.md (82 rader)
+- `# GnawTreeWriter — Release Notes (v0.26.0)` :1
+- `## Summary` :6
+- `## Highlights` :17
+- `### AI / model resolution` :19
+- `### `sense`` :28
+- `### Files and undo` :39
+- `### Reliability of the toolchain itself` :47
+- `## Upgrade notes` :57
+- `## Known limits in this release` :66
+- `## Proven before tagging` :75
+
+### RELEASE_NOTES_v0.26.1.md (62 rader)
+- `# GnawTreeWriter — Release Notes (v0.26.1)` :1
+- `## Summary` :6
+- `## Fixed — the tracked artifact is refreshed by the commit flow` :12
+- `## Changed — the `answerable` threshold is now data` :28
+- `## Upgrade notes` :56
+
+### RELEASE_NOTES_v0.3.0.md (198 rader)
+- `# GnawTreeWriter — Release Notes (v0.3.0) (DRAFT)` :1
+- `## Sammanfattning` :8
+- `## Höjdpunkter` :14
+- `### Implicit Sessions` :16
+- `### Built-in Diff View` :32
+- `### Generic Parser (backup & editing för alla filer)` :50
+- `### Named References (Tags)` :66
+- `## Uppdateringar i dokumentation & CLI-hjälp` :160
+- `## Kompatibilitet & Migration` :169
+- `## Tester & Kvalitetssäkring` :178
+- `## Publiceringsinstruktioner (för dig)` :184
+- `## Tack & Acknowledgements` :192
+
+### RELEASE_NOTES_v0.3.3.md (127 rader)
+- `# GnawTreeWriter — Release Notes (v0.3.3)` :1
+- `## Summary` :8
+- `## Changes` :14
+- `### Documentation Improvements` :16
+- `#### Installation Section in README` :18
+- `#### CHANGELOG Cleanup` :38
+- `## Why This Release?` :45
+- `## What's Included (No Code Changes)` :57
+- `## Upgrade Instructions` :70
+- `## Version History Context` :88
+- `## Testing` :97
+- `## For New Users` :109
+- `## Acknowledgments` :121
+
+### RELEASE_NOTES_v0.3.4.md (170 rader)
+- `# GnawTreeWriter — Release Notes (v0.3.4)` :1
+- `## Summary` :6
+- `## 🎉 New Language Support` :10
+- `### C Language (`.c`, `.h`)` :12
+- `### C++ Language (`.cpp`, `.hpp`, `.cc`, `.cxx`, `.hxx`, `.h++`)` :17
+- `### Bash Scripting (`.sh`, `.bash`)` :22
+- `## 🚀 Major Upgrades` :27
+- `### TreeSitter Core: 0.24 → 0.26.3` :29
+- `### Updated Parser Versions` :35
+- `## 🔧 Technical Improvements` :48
+- `### Parser API Updates` :50
+- `### Code Quality` :53
+- `### Fixed Issues` :58
+- `## 📚 Documentation Updates` :63
+- `## 🎯 Current Language Support (15 Languages)` :71
+- `## 📦 Installation` :83
+- `### From Source (Recommended)` :85
+- `### Verify Installation` :92
+- `## 🧪 Testing the New Languages` :98
+- `### Test C Support` :100
+- `### Test C++ Support` :106
+- `### Test Bash Support` :112
+- `## 🔄 Upgrade Instructions` :118
+- `### From 0.3.3 or Earlier` :120
+- `## 🐛 Known Issues` :143
+- `## 📈 What's Next?` :147
+- `## 🙏 Acknowledgments` :156
+- `## 📄 License` :162
+
+### RELEASE_NOTES_v0.4.0.md (250 rader)
+- `# GnawTreeWriter — Release Notes (v0.4.0)` :1
+- `## Summary` :6
+- `## 🎉 New Language Support` :10
+- `### Java Language (`.java`)` :12
+- `## 🔄 New Feature: Refactor/Rename` :20
+- `### AST-Aware Symbol Renaming` :22
+- `## 🛡 New Feature: Global Dry-Run` :70
+- `### Preview Mode for All Write Operations` :72
+- `## 📈 Current Language Support (16 Languages)` :112
+- `## 🔧 Technical Improvements` :124
+- `### TreeSitter 0.26.3 Stability` :126
+- `### Code Quality` :132
+- `### Performance` :137
+- `## 📦 Installation` :142
+- `### From Source (Recommended)` :144
+- `### Verify Installation` :151
+- `## 🧪 Testing the New Features` :157
+- `### Test Java Support` :159
+- `### Test Refactor/Rename` :168
+- `### Test Global Dry-Run` :183
+- `## 🔄 Upgrade Instructions` :191
+- `### From 0.3.4 or Earlier` :193
+- `## 🐛 Known Issues` :216
+- `## 📈 What's Next?` :220
+- `## 🙏 Acknowledgments` :235
+- `## 📄 License` :242
+
+### RELEASE_NOTES_v0.5.0.md (245 rader)
+- `# GnawTreeWriter — Release Notes (v0.5.0)` :1
+- `## Summary` :6
+- `## 🔄 New Feature: Clone Operation` :10
+- `### Duplicate Code with Precision` :12
+- `## 🌍 New Language: Zig Support` :51
+- `### Modern Systems Programming` :53
+- `## 📈 Current Language Support (17 Languages)` :90
+- `## 🔧 Technical Improvements` :103
+- `### Clone Operation Implementation` :105
+- `### Zig Parser Integration` :111
+- `### Code Quality` :117
+- `## 📦 Installation` :123
+- `### From Source (Recommended)` :125
+- `### Verify Installation` :132
+- `## 🧪 Testing the New Features` :138
+- `### Test Clone Operation` :140
+- `### Test Zig Support` :152
+- `## 🔄 Upgrade Instructions` :164
+- `### From 0.4.0 or Earlier` :166
+- `## 🐛 Known Issues` :189
+- `## 📈 What's Next?` :193
+- `### v0.6.0 (Next Release)` :197
+- `### v0.7.0` :202
+- `### v0.8.0` :207
+- `### Path to v1.0.0` :212
+- `## 🎯 Refactoring Suite Progress` :218
+- `## 🙏 Acknowledgments` :230
+- `## 📄 License` :237
+
+### RELEASE_NOTES_v0.9.6.md (86 rader)
+- `# GnawTreeWriter — Release Notes (v0.9.6)` :1
+- `## Summary` :6
+- `## Highlights` :12
+- `### ⚡ Parallel Processing (rayon)` :14
+- `### 🗺️ `explore` Command` :28
+- `### 🧠 Session-Level Parse Cache` :40
+- `### 📦 `pack --compress-threshold N`` :45
+- `## Changes` :50
+- `### Added` :52
+- `### Changed` :58
+- `## Upgrade Instructions` :63
+- `## Testing` :72
+- `## Acknowledgments` :83
+
+### RELEASE_NOTES_v0.9.7.md (57 rader)
+- `# GnawTreeWriter — Release Notes (v0.9.7)` :1
+- `## Summary` :6
+- `## Highlights` :10
+- `### Rules Engine (Steps 1–5)` :12
+- `### Architecture` :23
+- `## Upgrade Instructions` :34
+- `## Testing` :43
+- `## Acknowledgments` :54
+
+### RELEASE_NOTES_v0.9.8.md (37 rader)
+- `# GnawTreeWriter — Release Notes (v0.9.8)` :1
+- `## Summary` :6
+- `## Highlights` :11
+- `## Validation` :28
+- `## Upgrade Instructions` :35
+
+### RELEASE_PROCESS.md (638 rader)
+- `# Release Process for GnawTreeWriter` :1
+- `## Table of Contents` :9
+- `## Overview` :21
+- `## Version Strategy` :39
+- `### Examples` :51
+- `### Pre-1.0 Guidelines` :57
+- `## Release Types` :66
+- `### Patch Release (X.Y.Z → X.Y.Z+1)` :68
+- `### Minor Release (X.Y.Z → X.Y+1.0)` :78
+- `### Major Release (X.Y.Z → X+1.0.0)` :88
+- `## Step-by-Step Release Process` :100
+- `### Phase 1: Preparation` :102
+- `#### 1.1 Determine Next Version` :104
+- `#### 1.2 Review Changes` :119
+- `#### 1.3 Run Full Test Suite` :129
+- `### Phase 2: Version Update` :149
+- `#### 2.1 Update Cargo.toml` :151
+- `#### 2.2 Update CHANGELOG.md` :165
+- `#### 2.3 Create Release Notes` :187
+- `### Phase 3: Verification` :241
+- `#### 3.1 Rebuild and Test` :243
+- `#### 3.2 Check All Files` :261
+- `### Phase 4: Commit and Tag` :269
+- `#### 4.1 Stage Changes` :271
+- `#### 4.2 Commit` :277
+- `#### 4.3 Push to Master` :292
+- `#### 4.4 Create and Push Tag` :298
+- `### Phase 5: GitHub Release` :310
+- `#### 5.1 Create Release (GitHub CLI)` :312
+- `#### 5.2 Create Release (Manual)` :320
+- `#### 5.3 Verify Release` :328
+- `## Automation Scripts` :343
+- `### Quick Version Bump Script` :345
+- `### Release Checklist Script` :374
+- `## Troubleshooting` :436
+- `### Version Shows Old Number` :438
+- `### GitHub Release Not Showing as Latest` :451
+- `### Tag Already Exists` :460
+- `### CHANGELOG Merge Conflicts` :477
+- `## Post-Release Checklist` :488
+- `## Quick Reference` :511
+- `### Version Update Commands` :513
+- `### Files That Must Be Updated` :541
+- `## Best Practices` :555
+- `### Do ✅` :557
+- `### Don't ❌` :567
+- `## Emergency Rollback` :579
+- `### Option 1: Quick Patch Release` :583
+- `### Option 2: Mark Release as Pre-release` :593
+- `### Option 3: Delete Release (Last Resort)` :600
+- `## Version History Template` :617
+
+### REPO_STRATEGY_DISCUSSION.md (324 rader)
+- `# Repository Structure Decision: All Open vs. Modular Add-ons` :1
+- `## Current State` :3
+- `## The Conflict` :12
+- `### Goal 1: All Content Should Be Open & Readable` :16
+- `### Goal 2: Add-ons Should Be Developable Separately` :22
+- `## Option A: Monorepo with Git Submodules (RECOMMENDED)` :30
+- `### Structure` :32
+- `### How It Works` :57
+- `### Example Workflow` :70
+- `### Pros` :86
+- `### Cons` :96
+- `## Option B: Monorepo with Modules in Main Repo (ALTERNATIVE)` :106
+- `### Structure` :108
+- `### How It Works` :123
+- `### Separation Strategy` :131
+- `### Pros` :159
+- `### Cons` :168
+- `## Option C: Separate GitHub Orgs (OPEN, BUT DECOUPLED)` :178
+- `### Structure` :180
+- `### Pros` :193
+- `### Cons` :202
+- `## Recommendation` :212
+- `### For Current Phase (v0.4.0 → v0.5.0): **OPTION B (Modules in Main)**` :214
+- `### For Mature Phase (v1.0.0+): **OPTION A (Git Submodules)**` :232
+- `## Summary Table` :245
+- `## Our Decision` :258
+- `### Recommended: **OPTION B (Modules in Main)** for v0.4.0 → v0.5.0` :260
+- `### Implementation Steps` :275
+- `## Next Actions` :310
+
+### ROADMAP.md (579 rader)
+- `# GnawTreeWriter Roadmap` :1
+- `## Overview` :3
+- `## Code-Index Extension Surfaces (2026-11-10, from phase-1 dogfooding)` :17
+- `### Prose enrichment — optional pass, never a gate` :34
+- `## Current Status: v0.9.8 (Released 2026-10-01)` :57
+- `### ✅ Completed Since v0.8.5` :59
+- `# 🌍 Open Source Roadmap` :69
+- `## Symbol resolution toward LSP-grade (no external dependencies)` :75
+- `## Phase 8: Local LLM Command Extension 🔄 IN PROGRESS` :98
+- `### What shipped (v0.9.7)` :101
+- `### Architecture` :120
+
+### SKILL.md (256 rader)
+- `# Skill: GnawTreeWriter 🌳✨` :25
+- `## 🚀 Core Mandates` :29
+- `## 🧰 HOW TO CALL GTW (pick your host row — read this first!)` :40
+- `## 🧭 Situations → Tools (start here)` :91
+- `## 🆘 Fallback Rule (timeout or tool error)` :150
+- `## 📋 Standard Workflow (edit existing code)` :158
+- `## 📦 Batch spec (correct format!)` :178
+- `## 🧠 GnawSense setup (first time per project)` :199
+- `## 🛡️ Error handling (what GTW tells you)` :218
+- `## 🔧 MCP tool reference (core)` :232
+- `## ✅ Status` :254
+
+### TCARV_1_0.md (152 rader)
+- `## Tilläggsmoduler (Add-ons)` :142
+- `### [TCARV-TAC (Tool Architecture & Core)](./TCARV_ADDON_TAC.md)` :146
+- `### [TCARV-AUTO (Autonom Iteration)](./TCARV_ADDON_AUTO.md)` :150
+
+### TCARV_ADDON_AUTO.md (48 rader)
+- `# Metodik: TCARV-AUTO (Autonom Iteration) - Tilläggsmodul` :1
+- `## 1. Självständig Problemlösning (The Loop of Reflection)` :7
+- `## 2. Standardinstruktioner (Auto-Prompts)` :21
+- `## 3. "Materialet finns – Lista ut det själv"-Mode` :29
+- `## Agent-Instruktioner för TCARV-AUTO` :39
+
+### TCARV_ADDON_TAC.md (68 rader)
+- `# Metodik: TCARV-TAC (Tool Architecture & Core) - Tilläggsmodul` :1
+- `## 1. Hypotesfasen (Kontraktet som Lag)` :7
+- `## 2. Kärn-byggande (Den Agnostiska Kärnan)` :18
+- `## 3. Skal-integration (The Shells)` :29
+- `## 4. Verifiering (Deterministisk Stabilitet)` :37
+- `## Agent-Instruktioner för TCARV-TAC` :47
+- `## Retroaktiv TAC (Legacy Mode)` :61
+
+### Zed-history1.md (2592 rader)
+- `## User` :1
+- `## Matches in GnawTreeWriter/ROADMAP.md` :12
+- `### L21-22` :14
+- `### L54-55` :20
+- `### L128-129` :26
+- `## Matches in GnawTreeWriter/docs/EDITOR_INTEGRATION.md` :32
+- `### L3-4` :34
+- `### L9-10` :40
+- `### ## Zed (terminal + GUI) › L90-92` :46
+- `### L93-101` :53
+- `### L102-107` :66
+- `### L146-154` :76
+- `## Matches in GnawTreeWriter/docs/MCP.md` :89
+- `### L3-4` :91
+- `### ## Zed Integration › L73-74` :97
+- `### L75-76` :103
+- `## Matches in GnawTreeWriter/docs/ZED_SNIPPET.md` :109
+- `### # Zed snippet — snabbguide för att lägga in command‑mappning › L1-2` :111
+- `### L3-4` :117
+- `### L7-10` :123
+- `### ## Steg-för-steg: Klistra in i din Zed command‑runner (generell) › L27-29` :131
+- `### L34-36` :138
+- `### L55-65` :145
+- `### ## Vill du ett färdigt Zed‑snippet anpassat till din setup? › L84-86` :162
+- `## Matches in GnawTreeWriter/examples/README.md` :169
+- `### ### Zed, Gemini CLI and other environments › L76-77` :171
+- `## Matches in GnawTreeWriter/.github/workflows/mcp-examples.yml` :183
+- `### name Test MCP Examples › L1-20` :185
+- `### jobs › test-mcp-examples › steps › name Build with MCP feature › L55-63` :211
+- `### jobs › test-mcp-examples › steps › run › L66-75` :224
+- `### jobs › test-mcp-examples › steps › run › L78-88` :238
+- `### jobs › test-mcp-examples › steps › run › L92-96` :255
+- `### jobs › test-mcp-examples › steps › run › L99-102` :264
+- `### jobs › test-mcp-examples › steps › run › L105-108` :272
+- `### jobs › test-mcp-examples › steps › run › L112-125` :280
+- `## Matches in GnawTreeWriter/.gitignore` :298
+- `### L11-17` :300
+- `## Matches in GnawTreeWriter/ADDON_ARCHITECTURE_PROPOSAL.md` :311
+- `### L14-24` :313
+- `### L28-29` :330
+- `### L63-64` :336
+- `### L93-94` :342
+- `### ### Phase 3: MCP Add-on (v0.4.2) › L183-184` :348
+- `### L189-193` :354
+- `### Add-ons (LSP & MCP)` :386
+- `## Matches in GnawTreeWriter/extensions/zed/extension.toml` :732
+- `### id › L1-11` :734
+- `## Matches in GnawTreeWriter/ROADMAP.md` :1182
+- `### L18-19` :1184
+- `### L53-54` :1190
+- `### L119-120` :1196
+- `### L128-129` :1202
+- `## Matches in GnawTreeWriter/docs/MCP.md` :1208
+- `### L3-4` :1210
+- `### ### 1. Stdio (Standard Input/Output) › L11-12` :1216
+- `### L20-21` :1222
+- `## Matches in GnawTreeWriter/examples/example.c` :1242
+- `### L2-3` :1244
+- `## Matches in GnawTreeWriter/examples/hello.c` :1250
+- `### L1-2` :1252
+- `## Matches in GnawTreeWriter/extensions/zed/src/lib.rs` :1258
+- `### L1-2` :1260
+- `### impl zed::Extension for GnawExtension › fn context_server_command › L25-29` :1266
+- `## Matches in GnawTreeWriter/src/cli.rs` :1275
+- `### enum McpSubcommands › L34-40` :1277
+- `### impl Cli › pub async fn run › L857-861` :1288
+- `### impl Cli › pub async fn run › L865-867` :1297
+- `## Matches in GnawTreeWriter/src/mcp/mod.rs` :1304
+- `### L4-5` :1306
+- `### pub mod mcp_server › pub async fn serve_stdio › L346-350` :1312
+- `## Matches in GnawTreeWriter/examples/example.sh` :1555
+- `### L1-11` :1557
+- `## Matches in GnawTreeWriter/extensions/zed/build-dist.sh` :1574
+- `### L19-23` :1576
+- `## Matches in GnawTreeWriter/extensions/zed/scripts/test-mcp.sh` :1585
+- `### L18-23` :1587
+- `## Matches in GnawTreeWriter/scripts/test-mcp.sh` :1597
+- `### L18-23` :1599
+- `## Assistant` :1724
+- `## User` :1792
+- `## Matches in GnawTreeWriter/src/cli.rs` :1850
+- `### enum McpSubcommands › L22-32` :1852
+- `### enum Commands › Mcp › command › L356-359` :1869
+- `### impl Cli › pub async fn run › L844-854` :1877
+- `### impl Cli › pub async fn run › L857-861` :1894
+- `### impl Cli › pub async fn run › L867-871` :1903
+- `## Assistant` :2522
+
 ### build.rs (66 rader)
 - `fn main()` :12
 - `fn run(cmd: &str, args: &[&str]) -> Option<String>` :59
+
+### code-index-visions.md (267 rader)
+- `# Från Code Index till en användarägd informationsmotor` :1
+- `## Grundidé` :5
+- `## 1. Sökning, navigering och undersökning` :17
+- `## 2. Dynamiska brusfilter och klassificering` :31
+- `## 3. Informationsobjekt, relationer och identitet` :55
+- `## 4. Kunskapsstatus, säkerhet och verifierbarhet` :75
+- `## 5. Aktiv kunskapskomplettering och fortsatt undersökning` :105
+- `## 6. Komponerbar sökning och analys` :129
+- `## 7. Code Index och GTW som teknisk grund` :159
+- `### Förbättring av Code Index` :167
+- `### Återanvändbar Rust-crate` :184
+- `## 8. Förhållande till andra projekt` :200
+- `## 9. Utvecklingsprinciper` :212
+- `## 10. Öppna frågor` :225
+- `### Befintliga förmågor` :227
+- `### Kunskap och relationer` :233
+- `### Sökning och klassificering` :240
+- `### Arkitektur och utveckling` :247
+- `## Övergripande mål` :254
+
+### code-index.md (2943 rader)
+- `# CODE-INDEX — GnawTreeWriter` :1
+- `## Träd` :9
+- `## ./` :252
+- `### build.rs (66 rader)` :254
+- `### color_test.rs (1 rader)` :258
+- `### demo_workflow.sh (53 rader)` :261
+- `### sync-docs.sh (146 rader)` :264
+- `### test.go (5 rader)` :267
+- `### test.py (1 rader)` :270
+- `### test.qml (12 rader)` :273
+- `### test_add_prop.qml (17 rader)` :276
+- `### test_preview.rs (1 rader)` :279
+- `### test_sense.rs (7 rader)` :282
+- `### test_transaction.py (2 rader)` :286
+- `### test_transaction2.py (2 rader)` :289
+- `## examples/` :292
+- `### HelloWorld.java (48 rader)` :294
+- `### complex_test.qml (50 rader)` :307
+- `### debug_loading.rs (17 rader)` :310
+- `### demo.py (48 rader)` :313
+- `### example.c (83 rader)` :321
+- `### example.cpp (179 rader)` :327
+- `### example.php (20 rader)` :330
+- `### example.py (15 rader)` :336
+- `### example.qml (13 rader)` :342
+- `### example.rs (4 rader)` :345
+- `### example.sh (181 rader)` :348
+- `### example.ts (15 rader)` :358
+- `### hello.c (14 rader)` :362
+- `### hello.cpp (33 rader)` :367
+- `### hello.sh (31 rader)` :374
+- `### hello.zig (49 rader)` :379
+- `### mcp_client.rs (300 rader)` :385
+- `### measure_backup_content.rs (81 rader)` :396
+- `### measure_history.rs (155 rader)` :399
+- `### measure_history2.rs (92 rader)` :402
+- `### measure_parse_cost.rs (50 rader)` :405
+- `### node_mcp_client.js (287 rader)` :409
+- `### python_complex.py (20 rader)` :418
+- `### python_mcp_client.py (275 rader)` :425
+- `### qml_complex.qml (41 rader)` :440
+- `### typescript_complex.ts (47 rader)` :443
+- `## examples/temporal-demo/` :452
+- `### notes.py (8 rader)` :454
+- `### restore_demo.sh (20 rader)` :457
+- `## extensions/gemini/` :460
+- `### run_mcp.sh (14 rader)` :462
+- `## extensions/vscode/src/` :465
+- `### extension.js (135 rader)` :467
+- `## extensions/zed/` :476
+- `### build-dist.sh (215 rader)` :478
+- `## extensions/zed/scripts/` :481
+- `### mcp-client.sh (127 rader)` :483
+- `### mcp-serve.sh (168 rader)` :487
+- `### mcp-stop.sh (141 rader)` :490
+- `### test-mcp.sh (172 rader)` :493
+- `## extensions/zed/src/` :498
+- `### lib.rs (34 rader)` :500
+- `## scripts/` :508
+- `### benchmark_ai.sh (66 rader)` :510
+- `### build-gpu.sh (128 rader)` :514
+- `### check-license.sh (14 rader)` :517
+- `### claim-scan-gate.sh (56 rader)` :520
+- `### commit-build.sh (232 rader)` :523
+- `### daemon-hygiene.sh (236 rader)` :527
+- `### dist-rev.sh (525 rader)` :530
+- `### gtw_adoption_report.py (118 rader)` :539
+- `### mcp-client.sh (127 rader)` :544
+- `### mcp-parity.py (207 rader)` :548
+- `### mcp-serve.sh (198 rader)` :554
+- `### mcp-stop.sh (141 rader)` :557
+- `### pack-skill.sh (77 rader)` :560
+- `### test-mcp.sh (172 rader)` :563
+- `## scripts/hooks/` :568
+- `### block-text-replace.py (258 rader)` :570
+- `## src/` :578
+- `### auth_demo.rs (19 rader)` :580
+- `### cli.rs (8156 rader)` :583
+- `### lib.rs (11 rader)` :703
+- `### main.rs (77 rader)` :706
+- `### network.rs (14 rader)` :709
+- `### version.rs (335 rader)` :713
+- `## src/core/` :726
+- `### address.rs (576 rader)` :728
+- `### age.rs (231 rader)` :745
+- `### alf.rs (122 rader)` :755
+- `### anchor.rs (166 rader)` :769
+- `### attribution.rs (397 rader)` :781
+- `### backup.rs (659 rader)` :812
+- `### batch.rs (1215 rader)` :825
+- `### binding_observations.rs (457 rader)` :844
+- `### blast.rs (310 rader)` :867
+- `### blueprint.rs (182 rader)` :885
+- `### capabilities.rs (377 rader)` :894
+- `### claim_scan.rs (554 rader)` :907
+- `### code_graph.rs (1670 rader)` :924
+- `### code_index.rs (722 rader)` :959
+- `### code_index_coverage.rs (717 rader)` :983
+- `### code_index_db.rs (2190 rader)` :996
+- `### composite.rs (205 rader)` :1052
+- `### compress.rs (487 rader)` :1060
+- `### create_file.rs (99 rader)` :1068
+- `### curator.rs (709 rader)` :1072
+- `### daemon_identity.rs (331 rader)` :1084
+- `### describe_queue.rs (496 rader)` :1097
+- `### diagnostics.rs (1792 rader)` :1106
+- `### diff_parser.rs (586 rader)` :1167
+- `### edit_delta.rs (749 rader)` :1181
+- `### experiment.rs (556 rader)` :1209
+- `### explore.rs (567 rader)` :1238
+- `### file_walker.rs (158 rader)` :1254
+- `### gnaw_diff.rs (267 rader)` :1260
+- `### gnaw_find.rs (380 rader)` :1276
+- `### gnaw_graph.rs (366 rader)` :1289
+- `### gnaw_refactor.rs (369 rader)` :1304
+- `### guardian.rs (332 rader)` :1321
+- `### healer.rs (297 rader)` :1333
+- `### index_entities.rs (1118 rader)` :1347
+- `### index_levels.rs (313 rader)` :1374
+- `### index_relations.rs (1155 rader)` :1385
+- `### inspect.rs (514 rader)` :1414
+- `### island_scan.rs (687 rader)` :1432
+- `### label_manager.rs (95 rader)` :1453
+- `### macro_dispatcher.rs (249 rader)` :1464
+- `### mod.rs (5345 rader)` :1484
+- `### pack.rs (749 rader)` :1551
+- `### parse_cache.rs (119 rader)` :1569
+- `### project_root.rs (186 rader)` :1582
+- `### report.rs (86 rader)` :1590
+- `### restoration_engine.rs (451 rader)` :1599
+- `### rules.rs (1289 rader)` :1623
+- `### scaffold.rs (274 rader)` :1669
+- `### secrets.rs (401 rader)` :1681
+- `### state.rs (164 rader)` :1694
+- `### state_head.rs (465 rader)` :1705
+- `### stats.rs (335 rader)` :1716
+- `### tag_manager.rs (297 rader)` :1724
+- `### text_edit.rs (614 rader)` :1741
+- `### token_count.rs (150 rader)` :1761
+- `### transaction_log.rs (906 rader)` :1771
+- `### undo_redo.rs (1434 rader)` :1822
+- `### visualizer.rs (200 rader)` :1860
+- `### visualizer_test.rs (82 rader)` :1869
+- `## src/llm/` :1878
+- `### ai_manager.rs (1898 rader)` :1880
+- `### batch.rs (96 rader)` :1957
+- `### gnaw_sense.rs (977 rader)` :1963
+- `### harmony.rs (364 rader)` :2000
+- `### impact_analyzer.rs (197 rader)` :2013
+- `### llm_integration.rs (266 rader)` :2023
+- `### mod.rs (28 rader)` :2040
+- `### pipeline.rs (1038 rader)` :2043
+- `### project_indexer.rs (337 rader)` :2078
+- `### prompts.rs (174 rader)` :2094
+- `### recall_eval.rs (365 rader)` :2106
+- `### relational_index.rs (684 rader)` :2113
+- `### semantic_index.rs (2401 rader)` :2132
+- `## src/mcp/` :2191
+- `### mod.rs (9048 rader)` :2193
+- `## src/parser/` :2197
+- `### bash.rs (84 rader)` :2199
+- `### c.rs (84 rader)` :2210
+- `### cmake.rs (33 rader)` :2221
+- `### cpp.rs (84 rader)` :2231
+- `### csharp.rs (82 rader)` :2242
+- `### css.rs (33 rader)` :2254
+- `### dart.rs (82 rader)` :2264
+- `### error.rs (35 rader)` :2276
+- `### generic.rs (56 rader)` :2284
+- `### go.rs (80 rader)` :2295
+- `### html.rs (82 rader)` :2306
+- `### java.rs (84 rader)` :2318
+- `### javascript.rs (82 rader)` :2329
+- `### json.rs (98 rader)` :2341
+- `### kotlin.rs (80 rader)` :2353
+- `### make.rs (33 rader)` :2364
+- `### markdown.rs (33 rader)` :2374
+- `### mod.rs (564 rader)` :2384
+- `### php.rs (82 rader)` :2412
+- `### powershell.rs (33 rader)` :2424
+- `### python.rs (117 rader)` :2434
+- `### qml.rs (104 rader)` :2446
+- `### qml_tree_sitter.rs (96 rader)` :2458
+- `### ruby.rs (33 rader)` :2470
+- `### rust.rs (267 rader)` :2480
+- `### slint.rs (117 rader)` :2493
+- `### sql.rs (82 rader)` :2505
+- `### svelte.rs (82 rader)` :2517
+- `### swift.rs (80 rader)` :2529
+- `### text.rs (52 rader)` :2540
+- `### toml.rs (33 rader)` :2550
+- `### typescript.rs (82 rader)` :2560
+- `### xml.rs (609 rader)` :2572
+- `### yaml.rs (33 rader)` :2585
+- `### zig.rs (84 rader)` :2595
+- `## tag_test/` :2606
+- `### test.rs (1 rader)` :2608
+- `## test_dir/` :2611
+- `### file2.css (2 rader)` :2613
+- `### fix_list_nodes.rs (16 rader)` :2616
+- `### fix_search.rs (16 rader)` :2619
+- `### fix_skeleton.rs (16 rader)` :2622
+- `### fix_skeleton_final.rs (16 rader)` :2625
+- `### test1.py (1 rader)` :2628
+- `### test2.rs (1 rader)` :2631
+- `## tests/` :2634
+- `### ai_modernbert_tests.rs (184 rader)` :2636
+- `### attached_attributes_region.rs (171 rader)` :2642
+- `### b1_path_validation.rs (106 rader)` :2650
+- `### binding_negative.rs (52 rader)` :2659
+- `### binding_observations.rs (106 rader)` :2663
+- `### cli_behaviour.rs (194 rader)` :2669
+- `### cli_contract.rs (33 rader)` :2681
+- `### code_index_check.rs (117 rader)` :2684
+- `### code_index_db.rs (390 rader)` :2693
+- `### code_index_fixtures.rs (563 rader)` :2707
+- `### code_index_json_flag.rs (92 rader)` :2715
+- `### doc_comment_handling.rs (123 rader)` :2719
+- `### edit_multibyte_regression.rs (113 rader)` :2728
+- `### edit_node_insert_regression.rs (180 rader)` :2733
+- `### edit_node_midline_block_regression.rs (152 rader)` :2742
+- `### gnaw_sense_integration.rs (72 rader)` :2748
+- `### heal_advice.rs (48 rader)` :2751
+- `### import_targets.rs (77 rader)` :2755
+- `### insert_position.rs (555 rader)` :2766
+- `### insert_position_contract.rs (137 rader)` :2787
+- `### legacy_parser_surgical_edit.rs (194 rader)` :2795
+- `### locate_prose.rs (99 rader)` :2808
+- `### mcp_integration.rs (2960 rader)` :2817
+- `### mcp_parity.rs (336 rader)` :2848
+- `### move_node_regression.rs (153 rader)` :2858
+- `### phase3_graph.rs (106 rader)` :2865
+- `### phase4_runners.rs (161 rader)` :2874
+- `### quick_insert_literal.rs (131 rader)` :2882
+- `### quick_insert_universal_anchor.rs (111 rader)` :2889
+- `### relational_integration.rs (55 rader)` :2896
+- `### relational_placement.rs (148 rader)` :2899
+- `### span_contract.rs (262 rader)` :2909
+- `### t6_canonical_ids.rs (206 rader)` :2923
+- `### undo_across_processes.rs (212 rader)` :2931
 
 ### color_test.rs (1 rader)
 _(inga toppnivå-items)_
@@ -289,6 +2052,1960 @@ _(inga toppnivå-items)_
 ### test_transaction2.py (2 rader)
 - `def goodbye()` :1
 
+### uppslag.md (1912 rader)
+- `# Uppslag — öppna trådar, osäkerheter och halvbevis` :1
+- `## 2026-12-02 — Markdown-adoptionen: genomförd, fyra trådar kvar (belagt, medvetet deferat)` :16
+- `## 2026-11-30 — M13-disposition: tre vågor committade; Gnawdriver-återkoppling genomförd ✅ kod / ⚠️ drift` :53
+- `## 2026-11-28 — SKILL.md:s fem nya rader: sanna om källan, 3 av 5 FALSKA för den körande ytan ✅ STÄNGD 2026-11…` :92
+- `## 2026-11-28 — `bytes_changed` mäter HELA filen, inte ändringen 🟨 MÄTT MÄTFEL` :143
+- `## 2026-11-28 — GTW fungerar för Bash, Markdown, TOML och YAML — mitt edit-bruk var INVANT ⚠️ PROCESS` :167
+- `## 2026-11-28 — attributförlusten: belagd, förklarad, och STÄNGD i koden men inte i den körande daemonen ✅ kod…` :202
+- `## 2026-11-28 — distribution: `--skip-commit` kräver rent träd, vilket blockerar när en annan agent arbetar ✅ …` :230
+- `## 2026-11-28 — reload ≠ aktuell version, och wrapper:n visar inte data-fält ⚠️ mätt` :255
+- `## 2026-11-28 — informationskostnad: baseline fångad för att mäta include_diff:s effekt 🟨 MÄTNING VÄNTAR` :285
+- `## 2026-11-28 — strukturell placering: förmågan finns, intentions-uttrycket är luckan 🟨 ÖPPEN (ägarens beslut)` :351
+- `## 2026-11-28 — gemensamma begränsningar ska stå en gång, inte 244 ✅ åtgärdat (island-scan)` :411
+- `## 2026-11-28 — PRINCIP: en sökning kan bara påstå vad dess omfattning täcker ⚠️ gäller alla förmågor` :433
+- `## 2026-11-28 — bokningspolicyn: jag implementerade och pushade ett beslut innan samrådet var klart ⚠️ PROCESS…` :473
+- `## 2026-11-28 — GnawRelays kompositionsfynd: `file_path` var obegränsad — nu gränsad på nätverksytan ✅ åtgärda…` :516
+- `## 2026-11-28 — den falska gröna flaggan BEVISAD LIVE: doctor ljög för mitt eget skript ✅ åtgärdat` :578
+- `## 2026-11-28 — färskhetsbedömningen: min egen fix skapade en NY motsägelse ⚠️ två fixar krävdes` :625
+- `## 2026-11-28 — dist-rev.sh: källisolering ≠ cacheisolering, och /tmp är RAM ✅ åtgärdat` :663
+- `## 2026-11-21 — auto-capture av styrdokument var död: rotorsaken satt i ADDONS, inte i memory-server ✅ ROTORSA…` :725
+- `### ⚠️ RÄTTELSE (samma dag, efter Gnawdrivers oberoende mätning)` :740
+- `### Vad felet i min egen rapport var` :765
+- `### ⚠️ ANDRA FYNDET: checkpoint-fixen träffade fel fil` :777
+- `## 2026-11-21 — orsakskedjan jag skrev utan att mäta, och mätte fel när jag mätte om ⚠️ PROCESS` :847
+- `## 2026-11-21 — hash-unifieringen (§8.9 steg 1): vad som byttes och tre konsekvenser att hålla utkik efter ⚠️ …` :878
+- `## 2026-11-19 — claim_scan: först byggd, sedan **använd** — första fångsten stängd ✅` :914
+- `## 2026-11-11 — Policybrott: `git checkout` + `sed -i` på projektfiler 🟥 PROCESS` :996
+- `## 2026-11-11 — `undo` i en fil vs `undo` av filer är två operationer 🟨` :1026
+- `## 2026-11-11 — Falsk buggrapport: `insert` "ignorerade positionen" ✅ rättad` :1070
+- `## 2026-11-11 — Ingen väg tillbaka för en fil GTW inte kan parsa ✅ ÅTGÄRDAT` :1090
+- `## 2026-11-11 — Guide-läge för svaga/trötta modeller 💡 PARKERAD (ägarens spånande)` :1119
+- `## 2026-11-11 — `code-index.md`-stämpeln: AVGJORD (innehåll, inte rev) ✅` :1166
+- `## 2026-11-12 — Motor2-fynd 2: insert utanför intervallet placerade kod utanför föräldern ✅ ÅTGÄRDAT` :1189
+- `## 2026-11-12 — `end_line` betyder "raden med sista byten", inte "sista raden" ⚠️ BELAGT (fixad på 2 ställen, …` :1208
+- `## 2026-11-12 — `undo` mellan processer: ÅTGÄRDAT (A+B) ✅` :1234
+- `## 2026-11-12 — `undo` är processlokalt: två anrop ångrar samma transaktion ⚠️ BELAGT FYND` :1266
+- `## 2026-11-12 — Lagring: steg 1 klart, lucka 1 kvar ✅ DELVIS` :1297
+- `## 2026-11-12 — Avvikelse från M2 (agenten använde `python` på projektfiler) ⚠️ REDOVISAD` :1317
+- `## 2026-11-12 — Vyer som lager (fotoredigering) 📋 IDÉ, modell skriven` :1339
+- `## 2026-11-12 — Onion skin: var → är → på väg att bli 📋 IDÉ, ej byggd` :1356
+- `## 2026-11-12 — En fix som aldrig parsar om syns inte ✅ ÅTGÄRDAT` :1392
+- `## 2026-11-11 — Fantomstore: en vektorstore i fel katalog ✅ ÅTGÄRDAT` :1424
+- `## 2026-11-11 — Det semantiska lagret kunde inte upptäcka en ändring ✅ ÅTGÄRDAT` :1450
+- `## 2026-11-11 — Modell, tröskel, graf: "vilken källa avgjorde?" ✅ GENOMFÖRT` :1478
+- `## Kvarvarande trådar (sammanställning 2026-11-11)` :1507
+- `## 2026-11-10 — `sense` saknar `root`-parameter 🟨` :1524
+- `## 2026-11-10 — `$HOME`-roten är en Cline-grej, inte opencode ✅ mätt` :1543
+- `## 2026-11-10 — Staleness-larmet var avklippt ✅ ÅTGÄRDAT` :1561
+- `## 2026-11-10 — Växeln finns redan som OSS — en lucka kvar 🟨` :1581
+- `## 2026-11-10 — Daemoner som överlever sin binär: sopa eller självutgång? 🟨` :1660
+- `## 2026-11-10 — JSON: `--preview` och apply är oense ✅ ÅTGÄRDAT` :1694
+- `## 2026-11-10 — Rotvakten fångar `$HOME` men INTE förälderkataloger ✅ ÅTGÄRDAT` :1709
+- `## 2026-11-10 — `sense`-poäng ~0,01–0,02: gammalt index eller fel embedder? ✅ ÅTGÄRDAT` :1741
+- `### Är 0,5 rätt tröskel? NEJ — mätt med kalibreringsset` :1786
+- `## 2026-11-10 — `AiManager` väljer modellcache på fel villkor 🟧` :1845
+- `## 2026-11-10 — Kunskapsgrafens 21 %: användbar eller bara trovärdig?` :1859
+- `## 2026-11-10 — CLI-vägen saknar rotvakt ✅ ÅTGÄRDAT` :1873
+- `## 2026-11-10 — Dokument som redan rostat (samma sjuka som Crush-paketet)` :1896
+- `## 2026-11-10 — JSON: `--preview` och apply är oense ✅ ÅTGÄRDAT` :1908
+
+## GnawTreeWriter_docs/
+
+### AGENTS.md (378 rader)
+- `# GnawTreeWriter LLM Agent Integration` :1
+- `## Quick Start for LLMs` :5
+- `### Installation` :7
+- `### Available Commands` :13
+- `## LLM-Specific Strategies` :27
+- `### Claude (Anthropic)` :29
+- `#### Recommended Workflow` :31
+- `#### Example Prompt for Claude` :60
+- `### GPT-4 / GPT-4o (OpenAI)` :81
+- `#### Recommended Workflow` :83
+- `#### Example Prompt for GPT` :102
+- `### Gemini (Google DeepMind)` :122
+- `#### Recommended Workflow` :124
+- `#### Example Prompt for Gemini` :144
+- `## Common Patterns for All LLMs` :167
+- `### Pattern 1: Property Value Updates` :169
+- `### Pattern 2: Add New Property to Component` :182
+- `### Pattern 3: Batch File Operations` :193
+- `### Pattern 4: Complex Multi-step Edits` :206
+- `## Error Handling` :226
+- `### Common Issues and Solutions` :228
+- `#### Issue: "Node not found at path"` :230
+- `#### Issue: "No matches found for query" (fuzzy-edit)` :238
+- `#### Issue: "No QML components found" (add-property)` :249
+- `## Best Practices for LLMs` :259
+- `### 1. Always Preview First` :261
+- `### 2. Use List for Understanding Structure` :267
+- `### 3. Leverage Find for Complex Queries` :273
+- `### 4. Check Backups After Operations` :279
+- `### 5. Use Lint Before Batch Operations` :285
+- `### 6. For QML, Know the Limitations` :291
+- `## Troubleshooting for LLMs` :299
+- `### Command Not Found` :301
+- `### Permission Errors` :307
+- `### Parser Errors` :313
+- `### Backup Creation Failed` :319
+- `## Integration Examples` :327
+- `### Pre-commit Hook` :329
+- `### CI Pipeline` :342
+- `### LLM Chat Integration` :357
+- `## Getting Help` :370
+
+### AI_AGENT_TEST_SCENARIOS.md (504 rader)
+- `# AI Agent Test Scenarios for GnawTreeWriter` :1
+- `## 🎯 **Purpose**` :9
+- `## 🧪 **Test Environment Setup**` :15
+- `### **Prerequisites**` :17
+- `### **Sample Test Files**` :30
+- `## 📋 **Scenario 1: Discovery & Learning**` :64
+- `### **Objective**: Understand tool capabilities and help system quality` :66
+- `### **Test Steps**` :68
+- `### **Success Criteria**` :85
+- `### **AI Agent Feedback Questions**` :91
+- `## 📋 **Scenario 2: Basic File Analysis**` :99
+- `### **Objective**: Test file parsing and structure understanding` :101
+- `### **Test Steps**` :103
+- `### **Expected Outcomes**` :121
+- `### **Success Criteria**` :127
+- `### **AI Agent Evaluation**` :133
+- `## 📋 **Scenario 3: Safe Code Editing**` :141
+- `### **Objective**: Test editing workflow with validation and preview` :143
+- `### **Test Steps**` :145
+- `### **Expected Outcomes**` :168
+- `### **Success Criteria**` :174
+- `### **AI Agent Assessment**` :180
+- `## 📋 **Scenario 4: Multi-File Project Work**` :188
+- `### **Objective**: Test project-wide operations and session management` :190
+- `### **Test Steps**` :192
+- `### **Expected Outcomes**` :217
+- `### **Success Criteria**` :223
+- `### **AI Agent Evaluation**` :229
+- `## 📋 **Scenario 5: Time-Travel and Recovery**` :237
+- `### **Objective**: Test temporal project management capabilities` :239
+- `### **Test Steps**` :241
+- `### **Expected Outcomes**` :274
+- `### **Success Criteria**` :280
+- `### **AI Agent Assessment**` :286
+- `## 📋 **Scenario 6: QML-Specific Workflow**` :294
+- `### **Objective**: Test QML component editing capabilities` :296
+- `### **Test Steps**` :298
+- `### **Expected Outcomes**` :321
+- `### **Success Criteria**` :327
+- `### **AI Agent Evaluation**` :333
+- `## 📋 **Scenario 7: Error Handling and Edge Cases**` :341
+- `### **Objective**: Test robustness and error handling` :343
+- `### **Test Steps**` :345
+- `### **Expected Outcomes**` :374
+- `### **Success Criteria**` :380
+- `### **AI Agent Assessment**` :386
+- `## 📋 **Scenario 8: Integration and Workflow**` :394
+- `### **Objective**: Evaluate integration potential with AI workflows` :396
+- `### **Test Steps**` :398
+- `### **Expected Outcomes**` :427
+- `### **Success Criteria**` :433
+- `### **AI Agent Assessment**` :439
+- `## 📊 **Overall Assessment Framework**` :447
+- `### **AI Agent Final Evaluation**` :449
+- `#### **Usability** (/5)` :453
+- `#### **Functionality** (/5)` :458
+- `#### **Reliability** (/5)` :463
+- `#### **Integration Potential** (/5)` :468
+- `#### **Value Proposition** (/5)` :473
+- `### **Improvement Suggestions**` :478
+- `## 🎯 **Expected Test Duration**` :485
+- `## 📞 **Feedback Submission**` :493
+
+### ARCHITECTURE.md (142 rader)
+- `# GnawTreeWriter Documentation` :1
+- `## Overview` :3
+- `## How It Works` :7
+- `## Architecture` :15
+- `### Parser Engines` :17
+- `#### Supported Languages (TreeSitter based)` :28
+- `### Tree Structure` :38
+- `### Core Operations` :52
+- `#### Edit` :54
+- `#### Insert` :61
+- `#### Delete` :71
+- `## LLM Integration` :78
+- `### Approach` :80
+- `#### 1. Structure-Aware Editing` :84
+- `#### 2. Query-Response Pattern` :91
+- `## API Reference` :94
+- `### CLI Commands` :96
+- `#### analyze` :98
+- `#### list` :105
+- `#### add-property (QML)` :112
+- `#### add-component (QML)` :119
+- `## Safety Features` :126
+- `## Limitations` :132
+- `## Future Enhancements` :137
+
+### CHANGELOG.md (102 rader)
+- `# Changelog` :1
+- `## [0.2.2] - 2025-12-27` :5
+- `### Added` :7
+- `### Changed` :19
+- `## [0.2.1] - 2025-12-27` :25
+- `### Added` :27
+- `### Changed` :40
+- `### Fixed` :45
+- `## [0.2.0] - 2025-12-26` :52
+- `### Added` :54
+- `### Changed` :61
+- `### Fixed` :66
+- `## [0.1.1] - 2025-12-26` :72
+- `### Added` :74
+- `### Changed` :84
+- `### Fixed` :89
+- `## [0.1.0] - 2025-12-26` :96
+- `### Initial Release` :98
+
+### CONTRIBUTING.md (323 rader)
+- `# Contributing to GnawTreeWriter` :1
+- `## For Language Models and AI Systems` :5
+- `### Testing GnawTreeWriter` :7
+- `#### Step 1: Understand the Tree Structure` :11
+- `#### Step 2: Try Basic Edits` :23
+- `#### Step 3: Complex Edits` :44
+- `#### Step 4: Test Different Languages` :56
+- `#### Step 5: Provide Feedback` :66
+- `### Common LLM Testing Patterns` :74
+- `#### Pattern 1: Property Changes (QML)` :76
+- `#### Pattern 2: Function Modifications (Python/TS)` :86
+- `#### Pattern 3: Insertions` :96
+- `## For Human Contributors` :106
+- `### Code Style` :108
+- `### Testing` :116
+- `### Documentation` :136
+- `### Git Workflow` :144
+- `### Commit Message Convention` :160
+- `## Adding New Language Support` :177
+- `### Checklist` :179
+- `### Template` :191
+- `## Areas for Contribution` :263
+- `### High Priority` :265
+- `### Medium Priority` :282
+- `### Low Priority` :294
+- `## Getting Help` :302
+- `## Review Process` :310
+- `### Licensing` :321
+
+### DEVELOPER_REPORT.md (131 rader)
+- `# GnawTreeWriter — Developer Report` :1
+- `## ✅ What works well` :9
+- `## ⚠️ Issues & things that work poorly or not at all` :18
+- `## 💡 Suggested functional improvements` :29
+- `## 📝 Documentation & help improvements` :64
+- `## 🔗 Integration ideas (how project could use it)` :74
+- `## ✅ Quick sample pre-commit script (suggestion)` :96
+- `## 🔬 Testing suggestions` :113
+- `## Final notes` :121
+
+### FUTURE_CONCEPTS.md (55 rader)
+- `# GnawTreeWriter: Future Concepts & Idea Lab` :1
+- `## 1. The "Structural Safety Net" (Beyond Git)` :5
+- `### Concept: Tree Transactions` :9
+- `## 2. Agent Intelligence & "Much with Little"` :15
+- `### Concept: Intent Extrapolation` :19
+- `### Concept: Analysis Toggles (Auto-Analysis)` :24
+- `## 3. Visualization: "Seeing the Tree"` :31
+- `### Concept: TUI AST Explorer` :35
+- `### Concept: Web-based Live View` :41
+- `## 4. MCP: The Bridge to Agent Autonomy` :44
+- `## 5. Standardizing the "AI Writing Layer"` :51
+
+### INDEX.md (188 rader)
+- `# GnawTreeWriter Documentation Index` :1
+- `## 🚀 **Quick Start**` :9
+- `## 📚 **Core Documentation**` :17
+- `### **User Guides**` :19
+- `### **Technical References**` :25
+- `### **Advanced Topics**` :30
+- `### **Troubleshooting & Testing**` :33
+- `### **Release Information**` :37
+- `## 🎯 **Use Case Guides**` :42
+- `### **For AI Agents**` :44
+- `### **For Developers**` :50
+- `### **For Teams & Enterprise**` :56
+- `### **For QML Development**` :62
+- `### **For Troubleshooting**` :68
+- `## ⭐ **Key Capabilities Overview**` :76
+- `### **✅ Phase 1 Complete - Temporal Project Management**` :78
+- `### **🔄 Phase 2 In Progress - Multi-Project & Commercial**` :85
+- `### **🎯 Future Phases - Enterprise & Universal Platform**` :91
+- `## 🛠️ **Quick Reference Commands**` :98
+- `### **Analysis & Navigation**` :100
+- `### **Editing Operations**` :107
+- `### **Time Travel & Restoration**` :114
+- `### **Session Management**` :122
+- `## 🔗 **External Resources**` :132
+- `## 🏆 **Why GnawTreeWriter?**` :140
+- `### **Problems Solved**` :142
+- `### **Unique Advantages**` :149
+- `## 📈 **Success Stories**` :158
+- `## 🤝 **Contributing**` :168
+- `## License` :178
+
+### KNOWN_ISSUES.md (172 rader)
+- `# Known Issues and Limitations` :1
+- `## 📋 **Directory Analysis Issues**` :9
+- `### **Issue**: Directory paths without `--recursive` fail` :11
+- `### **Issue**: No glob expansion in recursive mode` :17
+- `## ⚙️ **Command Interface Issues**` :24
+- `### **Issue**: Missing `--version` in older documentation` :26
+- `### **Issue**: `lint` command missing from CLI` :31
+- `## 🔄 **Restoration System Issues**` :38
+- `### **Issue**: Hash matching occasionally fails` :40
+- `### **Issue**: Session restoration requires exact session IDs` :46
+- `## 🎯 **QML-Specific Issues**` :54
+- `### **Issue**: Parse success ≠ instantiation success` :56
+- `### **Issue**: Complex QML property paths` :62
+- `## 📊 **Performance Issues**` :69
+- `### **Issue**: Large project analysis is slow` :71
+- `### **Issue**: Memory usage on very large files` :77
+- `## 🔧 **Integration Issues**` :84
+- `### **Issue**: Exit codes not documented` :86
+- `### **Issue**: No MCP integration yet` :92
+- `## 🧪 **Testing and Verification Issues**` :99
+- `### **Issue**: Examples in documentation not CI-tested` :101
+- `### **Issue**: No automated regression testing for AI workflows` :107
+- `## ⚡ **Quick Reference: Common Error Messages**` :114
+- `## 🔄 **Workaround Patterns**` :126
+- `### **Safe Analysis Pattern**` :128
+- `### **Reliable Restoration Pattern**` :134
+- `### **Error Recovery Pattern**` :141
+- `## 📞 **Reporting New Issues**` :151
+- `### **Before Reporting**` :153
+- `### **Where to Report**` :159
+- `### **What Helps**` :164
+
+### LLM_INTEGRATION.md (259 rader)
+- `## LLM Integration Guide` :1
+- `## Basic Concepts` :5
+- `## Tree Paths` :13
+- `## LLM Workflow` :21
+- `### 1. Analyze Code Structure` :23
+- `### 2. Understand Context` :31
+- `### 3. Make Structured Edits` :45
+- `## Supported Edit Intents` :61
+- `### ReplaceNode` :63
+- `### AddProperty` :75
+- `### AddComponent` :88
+- `### InsertBefore` :102
+- `### InsertAfter` :114
+- `### DeleteNode` :126
+- `## LLM Prompt Guidelines` :137
+- `## Example LLM Prompts` :156
+- `### Change a Property` :158
+- `### Add a New Property` :166
+- `### Insert Code Before a Node` :173
+- `## Getting Node Context` :180
+- `## Batch Operations` :190
+- `## Language-Specific Considerations` :204
+- `### QML` :206
+- `### Python` :211
+- `### JavaScript/TypeScript` :216
+- `### PHP` :221
+- `### HTML` :226
+- `## Error Handling` :231
+- `## Best Practices` :243
+- `## Testing Integration` :252
+
+### MAINTENANCE.md (206 rader)
+- `# Documentation Maintenance Guide` :1
+- `## 🎯 **Purpose**` :7
+- `## 📁 **Directory Structure**` :13
+- `## 🔄 **Synchronization Rules**` :35
+- `### **Files to Sync from Root Directory**` :37
+- `### **Standalone Files**` :58
+- `## ⚡ **Quick Sync Process**` :66
+- `### **After Major Updates**` :68
+- `### **After Release**` :97
+- `## 📋 **Maintenance Checklist**` :106
+- `### **Weekly Maintenance**` :108
+- `### **Release Maintenance**` :114
+- `### **Major Milestone Maintenance**` :123
+- `## 🎯 **Quality Standards**` :133
+- `### **Standalone Usability**` :135
+- `### **Consistency Standards**` :143
+- `### **Freshness Standards**` :150
+- `## 🚀 **Automation Ideas**` :159
+- `### **Future Enhancements**` :161
+- `### **Integration with CI/CD**` :170
+- `## 📞 **Getting Help**` :178
+- `### **Documentation Issues**` :180
+- `### **Contribution Guidelines**` :185
+- `## 📈 **Success Metrics**` :193
+
+### MULTI_AGENT_DEVELOPMENT.md (277 rader)
+- `# Multi-Agent Development with GnawTreeWriter` :1
+- `## Overview` :5
+- `## AI Agent Profiles & Specializations` :9
+- `### Observed Agent Characteristics` :11
+- `#### **Gemini 3 (Pro/Flash)** - "The Architect" 🏗️` :15
+- `#### **Claude (Anthropic)** - "The Balanced Executor" ⚖️` :25
+- `#### **GLM-4.7** - "The Sprint Worker" 🔧` :35
+- `#### **Raptor Mini** - "The Self-Aware User" 🤖` :45
+- `## Multi-Agent Workflow Strategies` :55
+- `### 1. **Phase-Based Development**` :57
+- `#### Planning Phase - Led by Gemini` :59
+- `#### Implementation Phase - GLM + Claude Collaboration` :65
+- `#### Validation Phase - Raptor + All Agents` :70
+- `### 2. **Complementary Specialization**` :75
+- `### 3. **Iterative Feedback Loops**` :88
+- `## Practical Implementation Guidelines` :94
+- `### Task Assignment Strategy` :96
+- `#### High-Level Planning Tasks → Gemini` :98
+- `#### Implementation Tasks → GLM (with oversight)` :105
+- `#### Quality & Safety Tasks → Claude` :112
+- `#### Usability Testing → Raptor` :119
+- `### Communication Patterns` :126
+- `#### Effective Multi-Agent Handoffs` :128
+- `#### Example Handoff Pattern` :135
+- `## Crisis Management & Recovery` :144
+- `### When GLM "Hits the Wall"` :146
+- `### When Agents Disagree` :154
+- `## Success Metrics & Monitoring` :162
+- `### Individual Agent Performance` :164
+- `#### GLM-4.7 Monitoring` :166
+- `#### Multi-Agent Collaboration Health` :172
+- `### Project Health Indicators` :178
+- `## Lessons Learned from GnawTreeWriter Development` :185
+- `### What Worked Well` :187
+- `### Common Pitfalls` :194
+- `### Unexpected Discoveries` :201
+- `## Future Evolution` :208
+- `### Anticipated Improvements` :210
+- `#### Agent Capabilities` :212
+- `#### Tooling & Process` :217
+- `#### Scaling Strategies` :222
+- `### Recommended Next Steps` :227
+- `## Conclusion` :237
+- `## Appendix: Agent Prompt Templates` :245
+- `### For Gemini (Architecture Tasks)` :247
+- `### For Claude (Implementation + Safety)` :255
+- `### For GLM (Specific Development Tasks)` :263
+- `### For Raptor (UX & Testing)` :271
+
+### QML_EXAMPLES.md (363 rader)
+- `# QML Edit Examples` :1
+- `## Contents` :5
+- `## Setup` :17
+- `## Replace Property Value` :51
+- `### Goal: Change window title from "My Application" to "GnawTreeWriter Demo"` :53
+- `#### Step 1: Find the title property` :55
+- `#### Step 2: Preview the change` :64
+- `#### Step 3: Apply the change` :97
+- `## Add Property to Component` :106
+- `### Goal: Add `radius: 10` property to the Rectangle` :108
+- `#### Step 1: Find the Rectangle node` :110
+- `#### Step 2: Preview the addition` :119
+- `#### Step 3: Apply the change` :137
+- `## Change Window Title` :146
+- `### Goal: Update title from "GnawTreeWriter Demo" to "Updated Title"` :148
+- `#### Step 1: List all nodes to find title` :150
+- `#### Step 2: Preview the change` :165
+- `#### Step 3: Apply` :171
+- `## Move Element Position` :180
+- `### Goal: Move Button before Rectangle in the file` :182
+- `#### Step 1: Find both elements` :184
+- `#### Step 2: Show Button content` :194
+- `#### Step 3: Delete Button from original position` :207
+- `#### Step 4: Insert Button before Rectangle (position 0 = before)` :214
+- `## Delete Property` :228
+- `### Goal: Remove `visible: true` from ApplicationWindow` :230
+- `#### Step 1: Find the visible property` :232
+- `#### Step 2: Delete it` :239
+- `## Working with Complex Structures` :248
+- `### Goal: Add a new Button with different properties` :250
+- `#### Step 1: Find parent component` :252
+- `#### Step 2: Insert new Button (as child, position 2)` :259
+- `## Batch Operations` :274
+- `### Goal: Change all "Click Me" text to "Action Button"` :276
+- `#### Step 1: Find all instances` :278
+- `#### Step 2: Update each found instance` :285
+- `## Restoration Example` :294
+- `### Goal: Undo the last edit using backup` :296
+- `#### Step 1: Check backups` :298
+- `#### Step 2: Inspect latest backup` :306
+- `#### Step 3: Restore from backup` :312
+- `## Tips for QML Editing` :321
+- `## Common QML Node Types` :331
+- `## Example Script for Batch Renaming` :344
+
+### README.md (727 rader)
+- `# GnawTreeWriter` :1
+- `## Features` :5
+- `## Why Use GnawTreeWriter?` :22
+- `### Problems with Traditional LLM Code Editing` :24
+- `### How GnawTreeWriter Solves This` :30
+- `## Installation` :40
+- `### From Source` :42
+- `### Using cargo install (Recommended)` :52
+- `### From Binary Release (Future)` :58
+- `## Quick Start` :67
+- `### First Time? Get Interactive Help!` :69
+- `### Basic Usage` :78
+- `### Advanced Input Methods (Recommended for Agents)` :98
+- `### Time Travel Features` :113
+- `### For AI Agents` :131
+- `## Supported Languages` :135
+- `## Parsing model` :160
+- `## CLI Commands` :176
+- `### analyze` :178
+- `## Examples` :195
+- `### Snabbkommandon` :199
+- `### XML-exempel` :214
+- `## CI / Hook-exempel` :233
+- `### Pre-commit hook (lokalt)` :264
+- `## Documentation & Contribute` :278
+- `### add-property` :284
+- `### add-component` :294
+- `### list` :306
+- `### find` :317
+- `### lint` :331
+- `### Time Travel & Restoration Commands` :345
+- `#### restore-project` :347
+- `#### restore-session` :358
+- `#### restore-files` :369
+- `### Session Management` :377
+- `#### session-start` :379
+- `#### history` :386
+- `#### undo / redo` :397
+- `### Help & Learning` :411
+- `#### examples` :413
+- `#### wizard` :426
+- `### Version and Help Commands` :439
+- `#### --version` :441
+- `#### --help` :448
+- `### show` :460
+- `### edit` :469
+- `### insert` :485
+- `### delete` :497
+- `## Tree Paths` :506
+- `## Architecture` :527
+- `### Additional Documentation` :531
+- `## Examples` :539
+- `### Python: Add a function to a module` :541
+- `### QML: Change a property value` :550
+- `### TypeScript: Add a method to a class` :559
+- `## AI Agent Integration` :571
+- `### Revolutionary Capabilities for AI Agents` :575
+- `### Perfect for AI Development Workflows` :582
+- `### Built-in Testing Framework` :595
+- `### Multi-Agent Development Proven` :598
+- `## Development` :603
+- `### Building` :605
+- `### Running Tests` :611
+- `### Development Workflow` :617
+- `### Adding New Languages` :625
+- `## Contributing` :634
+- `### For Language Models` :646
+- `## Roadmap` :660
+- `### v0.2.0` :662
+- `### v0.3.0` :668
+- `### Future` :674
+- `## Design Principles` :680
+- `### **Safety by Design**` :682
+- `### **Clear Intent**` :688
+- `## Known Limitations` :693
+- `## Version History & Feature Availability` :700
+- `## License` :709
+- `## Getting Help` :713
+- `## Acknowledgments` :723
+
+### RECIPES.md (454 rader)
+- `# GnawTreeWriter Recipes` :1
+- `## Table of Contents` :5
+- `## Basic Operations` :17
+- `### Analyze a File` :19
+- `### List All Nodes` :32
+- `### Find Specific Nodes` :42
+- `## Finding and Selecting Nodes` :57
+- `### Discover Node Paths` :59
+- `### Filter by Node Type` :72
+- `## Making Safe Edits` :84
+- `### Preview Before Editing` :86
+- `### Understanding Backups` :93
+- `### Restoring from Backup` :111
+- `## Batch Operations` :123
+- `### Analyze Directory` :125
+- `### Lint Multiple Files` :135
+- `### Find Across Project` :145
+- `## CI and Pre-commit Workflows` :157
+- `### Pre-commit Hook` :159
+- `### GitHub Actions Linter` :182
+- `## QML-Specific Workflows` :211
+- `### Replace Property Value` :213
+- `### Add Property to Component` :226
+- `### Change Window Title` :236
+- `### Batch Update Property Defaults` :246
+- `## LLM Integration` :258
+- `### Recommended Workflow for LLMs` :260
+- `### Example LLM Prompt Structure` :293
+- `### Check Backups Before Cleanup` :357
+- `### Use Find Instead of Manual Path Hunting` :367
+- `### Combine with jq for Advanced Queries` :379
+- `## Troubleshooting` :391
+- `### Edit Doesn't Find Node` :393
+- `### Parse Errors` :403
+- `### Backup Directory Too Large` :413
+- `## Advanced Examples` :423
+- `### Migrate Property Names` :425
+- `### Extract All Property Values` :435
+- `### Validate All QML Files` :442
+
+### ROADMAP.md (283 rader)
+- `# GnawTreeWriter Roadmap` :1
+- `## Overview` :3
+- `## Current Status: v0.2.1 (Released 2025-12-26)` :7
+- `### ✅ Completed Features` :9
+- `## Phase 1: Reliability & Safety (The Non-Git Safety Net)` :22
+- `### **Core Safety & Recovery System**` :27
+- `## Phase 2: Multi-Project & Commercial Features` :81
+- `### **Multi-Project Architecture**` :86
+- `## Phase 3: AI Agent Integration & Intelligence` :115
+- `### **Advanced AI Agent Features**` :120
+- `## Phase 4: Autonomous Code Guardian & Enterprise Platform` :148
+- `### **Continuous Monitoring System**` :153
+- `## Phase 5: Universal Tree Platform (2027+)` :180
+- `### **Multi-Domain Tree Support**` :185
+- `### **Integration Ecosystem**` :205
+- `## Implementation Priorities` :214
+- `### **Phase 1 Quick Wins** (Next 3 months)` :216
+- `### **Phase 2 AI Integration** (Months 4-9)` :222
+- `### **Multi-Agent Development Strategy**` :228
+- `### **Success Metrics**` :237
+- `## Contributing` :244
+- `## Documentation` :248
+- `## Recent Progress (2025-12-27)` :255
+- `### ✅ **Phase 1 HISTORIC MILESTONE - COMPLETE!**` :257
+- `### 🎉 **VERIFIED WORKING CAPABILITIES:**` :268
+- `### 🔄 **Phase 1 Enhancement Tasks**` :279
+
+### TESTING.md (439 rader)
+- `# Testing Guide for Language Models` :1
+- `## Getting Started` :5
+- `### Step 1: Explore the Codebase` :7
+- `### Step 2: Build and Install` :15
+- `## Testing Checklist` :28
+- `### 1. Basic Functionality` :30
+- `#### Test 1: Analyze Command` :32
+- `#### Test 2: Show Command` :58
+- `#### Test 3: Edit Command` :70
+- `#### Test 4: Insert Command` :83
+- `#### Test 5: Delete Command` :95
+- `### 2. Language-Specific Testing` :107
+- `#### Python Testing` :109
+- `#### QML Testing` :134
+- `#### TypeScript Testing` :159
+- `#### PHP Testing` :180
+- `#### HTML Testing` :195
+- `### 3. Edge Cases` :210
+- `#### Test 1: Empty Files` :212
+- `#### Test 2: Invalid Paths` :226
+- `#### Test 3: Large Files` :237
+- `#### Test 4: Special Characters` :248
+- `### 4. Complex Scenarios` :259
+- `#### Scenario 1: Sequential Edits` :261
+- `#### Scenario 2: Nested Structures` :274
+- `#### Scenario 3: Mixed Content` :288
+- `## Feedback Template` :301
+- `### What Worked Well` :305
+- `### What Needs Improvement` :311
+- `### Specific Suggestions` :317
+- `### Bugs or Issues` :323
+- `### LLM-Specific Feedback` :333
+- `## Common Issues to Watch For` :343
+- `### Path Navigation` :345
+- `### Node Types` :350
+- `### Error Messages` :355
+- `### Performance` :360
+- `## Quick Reference` :365
+- `### Common Commands` :367
+- `### Testing All Languages Quickly` :389
+- `## Next Steps After Testing` :398
+- `## Example Test Session` :406
+- `## Conclusion` :435
+
+## docs/
+
+### AGENT_GTW_ADOPTION_AUDIT_2026-11-26.md (685 rader)
+- `# Varför kodagenter inte använder GTW — utredning 2026-11-26` :1
+- `## 0. Sammanfattning — och en korrigering av min egen första hypotes` :28
+- `### Det avgörande: vilket verktyg agenten rör först` :49
+- `### Skillen fungerar, men av en annan anledning än jag antog` :72
+- `### "Från och till" förklarat` :84
+- `## 1. Verifierade observationer` :93
+- `### 1.1 De två pågående agenterna `[M]`` :95
+- `### 1.2 Motor2-agenten visste var verktygen låg `[M]`` :108
+- `### 1.3 Den valde bort GTW med ett skäl ur sin egen AGENTS.md `[M]`` :116
+- `### 1.4 GTW används — och skrivs med `[M]`` :132
+- `### 1.5 Skillen korrelerar — men som proxy för startpunkten `[M]`` :147
+- `### 1.6 Det som faktiskt skiljer: första verktyget `[M]`` :165
+- `### 1.7 De tolv sessioner som stannade vid 1–3 anrop — och varför `[M]`` :195
+- `### 1.8 Katalogen visar aldrig handlingsverktygen `[M]`` :224
+- `### 1.9 `sense` är oanvändbart i Motor2 — bekräftat idag `[M]`` :251
+- `### 1.10 `analyze` dödar GTW-ytan — mätt, reproducerat `[M]`` :270
+- `### 1.11 Kostnadsanalys av Motor2-incidenten `[M]` + `[U]`` :307
+- `### 1.11 De gamla första-felsfällorna är åtgärdade `[M]`` :418
+- `### 1.12 GTW:s skydd är byggda, installerade och AKTIVA `[M]`` :432
+- `### 1.13 Nudgen levereras — men efter valet `[M]`` :445
+- `### 1.14 `session-prep` nämner aldrig GTW `[M]`` :451
+- `### 1.15 `code-index.md` underhålls men läses inte `[M]`` :457
+- `### 1.16 Egen friktionsmätning med GTW `[M]`` :468
+- `## 2. Rekonstruerat förlopp `[R]` — tröskeln, inte oviljan` :482
+- `## 3. GTW:s praktiska begränsningar (mätta)` :505
+- `### 3.1 `edit_node` kräver hela noden — textankrad ersättning saknas i MCP `[M]`` :507
+- `### 3.2 `analyze` saknar svarsgräns `[M]` — se §1.10` :516
+- `### 3.3 `sense` kräver projektindex som inte finns `[M]` — se §1.9` :518
+- `### 3.4 MCP- och CLI-ytorna har olika förmåga `[M]` — se §3.1` :520
+- `### 3.5 `code_index kind=touches` kan ge ett korrekt men tomt svar `[M]`` :533
+- `## 4. Vad som INTE är problemet (avfärdat, med mätning)` :544
+- `## 5. Rekommendationer` :560
+- `### R1 — Gör `sense` fungerande i Motor2 (eller ta bort det ur första steget). *Högst.*` :567
+- `### R2 — Låt `session-prep` peka på den strukturella startpunkten. *Hög.*` :581
+- `### R3 — `analyze`-cap, som `relations` redan fick. *Hög, litet arbete.*` :591
+- `### R4 — Textankrad ersättning i MCP (`quick_replace`). *Hög.*` :600
+- `### R5 — Sortera GTW:s katalogexempel. *Låg — katalogen är inte avgörande.*` :607
+- `### R6 — Stryk §35-undantaget i Motor2:s AGENTS.md. *Medel, EFTER R4.*` :613
+- `## 6. Vad jag INTE rekommenderar` :623
+- `## 7. Öppna frågor / ej bevisat — samt ett fynd om `db_surf`` :639
+- `## 8. Föreslagen ordning` :671
+
+### AGENT_MEMORY_SPEC.md (591 rader)
+- `# GTW ↔ Agent Memory Integration Specification` :1
+- `## 1. Bakgrund` :9
+- `## 2. Arkitektur` :21
+- `## 3. Designöverväganden` :47
+- `### 3.1 Deterministiska entitets-ID:n` :49
+- `### 3.2 Paginering och filtrering` :70
+- `### 3.3 Caching av semantisk sökning` :96
+- `### 3.4 Temporalt index: ocommittade ändringar` :112
+- `### 3.5 Filövervakning` :129
+- `### 3.6 Inkrementell tracking och delta-rapportering` :154
+- `#### Diagnosflöde (3 nivåer)` :162
+- `#### State-fil` :184
+- `#### Scenariotäckning` :197
+- `#### Nytt MCP-verktyg: `diff_since`` :209
+- `#### Användningsflöde` :233
+- `#### Fördelar` :243
+- `## 3. GTW-exponerade MCP-verktyg` :253
+- `### Nya MCP-verktyg som behövs` :270
+- `#### `index_entities` — Extrahera entiteter från filer` :274
+- `#### `index_relations` — Extrahera beroenden mellan entiteter` :311
+- `#### `search_semantic` — Semantisk sökning (utökat sense)` :333
+- `#### `temporal_index` — Git-baserat tidsindex` :355
+- `## 4. Integrationsprotokoll` :386
+- `### 4.1 Handshake` :388
+- `### 4.2 Initial Indexering` :399
+- `### 4.3 Inkrementell Uppdatering` :410
+- `### 4.4 Frågeflöde` :419
+- `## 5. Dataformat för Memory System` :433
+- `### 5.1 Entitet` :435
+- `### 5.2 Relation` :458
+- `### 5.3 Temporal Entry` :472
+- `## 6. Användningsfall` :488
+- `### 6.1 Agentic Code Review` :490
+- `### 6.2 Cross-Project Pattern Search` :503
+- `### 6.3 Impact Analysis` :514
+- `## 7. Roadmap` :528
+- `### Fas 1: Befintliga verktyg (inga GTW-ändringar)` :530
+- `### Fas 2: Nya MCP-verktyg (GTW-ändringar)` :535
+- `### Fas 3: Optimering` :544
+- `### Fas 4: Distribution` :550
+- `## 8. Begränsningar` :557
+- `## 9. Rekommenderad Teknisk Stack` :569
+- `### För Memory System (externt)` :571
+- `### För GTW (befintligt)` :577
+- `## 10. Referenser` :586
+
+### AI_FRIENDLY.md (78 rader)
+- `# GnawTreeWriter AI-Friendly Features` :1
+- `## Quick Reference` :3
+- `### Token-Aware Analysis` :5
+- `### Code Compression` :11
+- `### Project Packing` :17
+- `### Intelligent Context Curation` :24
+- `### Secret Detection` :31
+- `## MCP Tools` :35
+- `## Capability Ladder` :43
+- `## Integration with AI Agents` :57
+- `### Claude Code` :59
+- `### Usage in Prompts` :71
+
+### ANSLUTNING-gemensam-cpubudget-2026-11-28.md (81 rader)
+- `# Anslutning till gemensam CPU-budget — information till GnawTreeWriter` :1
+- `## Vad som finns installerat (maskinnivå, inte projektnivå)` :9
+- `## Vad GTW behöver göra` :18
+- `### 1. `scripts/commit-build.sh` — redan delvis automatiskt` :20
+- `### 2. `scripts/dist-rev.sh` — den som tog ~750 % CPU 2026-11-27` :39
+- `### 3. `scripts/build-gpu.sh` — om den kör cargo` :50
+- `## Vad `heavy` INTE löser` :54
+- `## Fällor` :63
+- `## Om `heavy` inte finns` :71
+
+### ARCHITECTURE.md (142 rader)
+- `# GnawTreeWriter Documentation` :1
+- `## Overview` :3
+- `## How It Works` :7
+- `## Architecture` :15
+- `### Parser Engines` :17
+- `#### Supported Languages (TreeSitter based)` :28
+- `### Tree Structure` :38
+- `### Core Operations` :52
+- `#### Edit` :54
+- `#### Insert` :61
+- `#### Delete` :71
+- `## LLM Integration` :78
+- `### Approach` :80
+- `#### 1. Structure-Aware Editing` :84
+- `#### 2. Query-Response Pattern` :91
+- `## API Reference` :94
+- `### CLI Commands` :96
+- `#### analyze` :98
+- `#### list` :105
+- `#### add-property (QML)` :112
+- `#### add-component (QML)` :119
+- `## Safety Features` :126
+- `## Limitations` :132
+- `## Future Enhancements` :137
+
+### ATERKOPPLING-till-GTW-2026-11-28.md (125 rader)
+- `# Återkoppling till GnawTreeWriter — från verklig användning 2026-11-28` :1
+- `## 1. Vad jag försökte göra — och vad som hände` :13
+- `## 2. Fyra konkreta observationer` :27
+- `### 2a. `search_nodes` söker i EN fil, inte en katalog — men namnet antyder annat` :29
+- `### 2b. `sense` utan `file_path` kräver ett index som inte finns — och felet säger det bra` :39
+- `### 2c. `index_project` tar bara `action` — ingen `root_path`` :52
+- `### 2d. Två av fem försök föll på **argumentnamn**, inte på förmåga` :60
+- `## 2e. `sense` fungerar efter indexering — men bär en ärlig varning` :69
+- `## 2f. `code_index --impact` citerar sin nämnare — precis som AGENTS.md kräver` :85
+- `## 3. Vad som fungerade utmärkt` :96
+- `## 4. Vad jag ändrade i mitt eget arbete till följd` :105
+- `## 5. Det jag INTE lyckades med` :112
+
+### BACKUP_STORAGE_AND_TIME_TRAVEL.md (233 rader)
+- `# Backup-lagringen och tidsresor: mätning före migration` :1
+- `## 1. Mätningen (15,45 GiB → vad?)` :12
+- `### Slutsatsen som vänder på prioriteringen` :41
+- `## 2. Vad loggen faktiskt innehåller` :58
+- `### Följden: en lucka, inte en bugg` :77
+- `## 3. Lagringshierarkin (principen, skärpt)` :91
+- `## 4. Svar på de fem kraven` :110
+- `## 5. Räck(er) transaktionerna för ett helt projekttillstånd?` :131
+- `## 6. Ordning (föreslagen, ingen del gjord)` :148
+- `## 7. Steg 1 genomfört och mätt (2026-11-12)` :165
+- `### Mätt på samma fil, samma ändring` :178
+- `### Förväntad lagring efter migration` :188
+- `### Kompatibilitet, bevisad i båda riktningarna` :199
+- `### Två fynd på vägen (båda före denna ändring)` :211
+- `### Kvar (oförändrat)` :224
+
+### BACKUP_SYSTEM_FEEDBACK.md (129 rader)
+- `# GTW Backup & Time Machine — Feedback & Observations` :1
+- `## What Worked Well` :5
+- `### 1. Backups Exist When You Need Them` :7
+- `### 2. History Gives Immediate Context` :12
+- `### 3. Full File Snapshots, Not Just Diffs` :21
+- `### 4. Restoration Was Straightforward` :27
+- `## What Could Be Better` :42
+- `### 1. 🔴 UTC vs Local Time Mismatch (Critical)` :44
+- `### 2. 🟡 No "Diff Backup vs Current" Command` :54
+- `### 3. 🟡 No Awareness of Non-GTW Changes` :70
+- `### 4. 🟡 Backup Directory Gets Large` :79
+- `### 5. 🟢 Minor: `restore-project` Timestamp Format` :88
+- `### 6. 🟢 Minor: No "Restore Preview" in History` :94
+- `## Proposed Improvement: `gnawtreewriter doctor`` :100
+- `## Summary` :118
+
+### BAKGRUNDSINDEXERING-resurslage-2026-11-28.md (123 rader)
+- `# Bakgrundsindexeringen — resursläge och verifierbart färdigställande` :1
+- `## 1. Vad jag gjorde` :9
+- `## 2. Resursläget, mätt` :20
+- `### 2b. VAD DESSA TAL ÄR — OCH INTE ÄR` :37
+- `## 3. Vad "20 %-VRAM-gate" betyder — och inte betyder` :62
+- `## 4. Färdigställandet — hur det verifieras` :75
+- `## 5. Vad jag INTE kan åtgärda — och varför` :94
+- `## 6. Vad jag ändrar i mitt eget arbete` :103
+- `## 7. Återkoppling till GTW (bevaras även om deras session pausas)` :113
+
+### BENCHMARK_REPOMIX.md (68 rader)
+- `# Benchmark: GTW vs Repomix` :1
+- `## Resultat` :6
+- `## Komprimeringskvalitet (avgörande skillnad)` :18
+- `## Metod` :56
+
+### BINDNINGSOBSERVATIONER.md (25 rader)
+- `# Bindnings- och operationsobservationer` :1
+- `## Implementerat` :5
+- `## Förberett, men inte implementerat` :13
+- `## Föreslaget analyslager` :19
+
+### BRIEF-FROM-MOTOR2-2026-10-05.md (62 rader)
+- `# Briefing till GTW-agenten — från Motor2-session 2026-10-05` :1
+- `## 1. Körda mot: aktuell 0.13.0 (inte stale)` :9
+- `## 2. Bugg 1 (allvarligast): parse-avvisning av GILTIG Rust` :15
+- `## 3. Bugg 2: satellit-sense och MCP-index är två skilda index` :30
+- `## 4. 9.5/9.6-KLAR-markeringen (ROADMAP ✅ 2026-10-04) är halvsann` :39
+- `## 5. Meny från Motor2:s awareness-plan (plan-system-awareness-och-` :46
+
+### CHAIN_INVESTIGATION_2026-11-27.md (188 rader)
+- `# Undersökning 2026-11-27 — kedjan parsning → nod → adressering → redigering → B2 → skrivning` :1
+- `## 1. Fynd: `source_file`-noden saknar filens inledande indrag` :16
+- `## 2. Fynd: hel-fils-redigering av nod 0 producerar KORREKT resultat` :44
+- `## 3. Varför B2 nekade: baslinjen var tom, inte för att filen var frisk` :65
+- `## 4. Fynd: `validate` godkänner kod som `rustc` avvisar` :93
+- `## 5. Fynd: innehåll som slutar med newline ger en extra tomrad` :117
+- `## Vad som INTE är fel` :135
+- `## Vad som behöver åtgärdas` :144
+- `## 6. FYND: rotnoden var oadresserbar — `"0"` är första BARNET` :153
+- `## Vad som åtgärdats` :176
+
+### CODE_INDEX_AGENT_ADOPTION.md (181 rader)
+- `# CODE INDEX — antagandeplan för agentförmågor` :1
+- `## 1. Problem: förmåga utan antagande är dekoration` :20
+- `## 2. Hävstängar (ordnade efter robusthet)` :38
+- `### 2.1 In-band what-now — den starkaste hävstången` :40
+- `### 2.2 Beskrivning som fråge-mappning, inte funktionslista` :59
+- `### 2.3 Intent-triggers i OpenCode — läs-intent är luckan` :68
+- `### 2.4 Kontraktstest-paritet — instruktionen ljuger annars` :76
+- `### 2.5 Session-defaults — mjuk salience` :87
+- `### 2.6 Mät antagandet, inte känslan` :93
+- `## 3. Host-matris: en källa, flera projektioner` :102
+- `## 4. Motor2-specifikt — ut över OpenCode` :119
+- `## 5. Vad som uttryckligen inte ska göras` :139
+- `## 6. Sekvens med byggplanen` :150
+- `## 7. Öppna frågor` :165
+
+### CODE_INDEX_INFORMATIONSMOTOR_UTVECKLINGSPLAN.md (192 rader)
+- `# Code Index och informationsmotorvisionen – reviderad utvecklingsplan` :1
+- `## Rekommendation i korthet` :8
+- `## 1. Bekräftad nulägesbild – tillägg till första inventeringen` :14
+- `## 2. Tidig klassificering av kod och relationer` :28
+- `## 3. Litet kontrakt för kunskap och undersökning` :51
+- `## 4. Mät relationskvalitet som övergångar` :67
+- `## 5. Agentanpassad undersökning och verktygskomposition` :91
+- `## 6. Crate-gränser – tre alternativ utan låst ordning` :107
+- `## 7. Levande och verifierbar förmågekarta` :119
+- `## 8. Utvecklingsspår, beroenden och flera samtidiga vinster` :129
+- `## 9. Prioriterad färdplan och små experiment` :145
+- `## 10. Beslutspunkter som kan vänta` :171
+- `## Rekommenderad första arbetsomgång` :182
+- `## Ändrat jämfört med den första planen` :188
+
+### CODE_INDEX_RELATION_HISTORY_PROPOSAL.md (403 rader)
+- `# Förslag: revisionsbunden relationsgraf och ändringspåverkan i code-index` :1
+- `## Beslut som förslaget söker` :10
+- `## Nuläge, kontrollerat 2026-11-09` :19
+- `## Förväntat beteende` :61
+- `## Lagring: nulägesgraf + revisionsdeltan i samma SQLite-fil` :82
+- `## Täckning före hård grind` :153
+- `## Faser och acceptans` :189
+- `### 1. Mät och reparera nulägesgrafen` :191
+- `### 2. Revisionsdeltan och historik` :215
+- `### 3. Påverkansrapport som agent- och CI-yta` :239
+- `### 4. Införande som standard i agenternas arbetsgång` :277
+- `## Förhållande till befintliga planer` :319
+- `## Granskningsbeslut 2026-11-09` :328
+- `## Fas 2-designnoter (låsta 2026-11-10 — resoner som annars försvinner i chatt)` :359
+
+### CODE_INDEX_SCAN_TOOLS_PROPOSAL.md (280 rader)
+- `# CODE-INDEX SCAN TOOLS — Förslag` :1
+- `## 1. Problem & motiv` :13
+- `## 2. Designprinciper` :48
+- `## 3. Verktygen` :68
+- `### 3.1 `claim_scan` — påståenden mot verklighet` :70
+- `### 3.2 `island_scan` — pub-ytor utan koppling` :85
+- `### 3.3 `manifest_check` — populations mot manifest` :100
+- `### 3.4 `sibling_diff` — syskon-asymmetri` :110
+- `### 3.5 `scar_scan` — ärr och död config` :119
+- `### 3.6 `drift_report` — strukturdynamik över tid` :128
+- `### 3.7 `holscan` — doctor-mönstret` :136
+- `## 4. Gemensam output-standard` :147
+- `## 5. Integration i GTW` :193
+- `## 6. Prioritering (förslag)` :216
+- `## 7. Triage-stöd — dömma utan arkitekts-IQ` :226
+- `## 8. Öppna frågor` :261
+
+### CODE_INDEX_SQLITE_DESIGN.md (248 rader)
+- `# Design: code-index SQLite store with a committed markdown projection` :1
+- `## Summary` :10
+- `## Motivation` :22
+- `## Consolidation rule — never a fifth index family` :41
+- `## Schema (v1 — as built)` :63
+- `## Triggers vs runners (the "self-running" split)` :113
+- `## MCP surface` :134
+- `## Non-goals / risks` :143
+- `## Phased plan (proposal)` :161
+- `## Review 2026-11-02 — decisions` :186
+- `### Cache identity — the action-key principle` :191
+- `### Multi-person principles (for and from git)` :202
+- `### The 13 findings` :221
+- `## References` :239
+
+### COMPARATIVE_THINKER_ADAPTATION_PLAN.md (1106 rader)
+- `# Adaptationsplan — Comparative-Thinker → GnawTreeWriter` :1
+- `## 0. TL;DR` :17
+- `## 1. Princip: verifiera först, skriv själv` :35
+- `### 1.1 Studera-först-protokollet (bindande)` :50
+- `### 1.2 Studieanteckning (mall — kopiera per bit)` :73
+- `### 1.3 Vad källan är` :90
+- `## 2. Vad som inventerats` :133
+- `### 2.1 Repots artefakter, klassade` :135
+- `### 2.2 GTW gör redan detta bättre (porta inte)` :156
+- `### 2.3 Fyra fel i källkoden som ser rimliga ut` :171
+- `## 3. P1 — `harmony` / `dissonance` i `sense`` :215
+- `### 3.1 Idén som lånas` :217
+- `### 3.2 GTW:s tre pelare finns redan` :240
+- `### 3.3 Design` :269
+- `### 3.4 Wire-format (engelska nycklar, additivt = icke-brytande)` :407
+- `### 3.5 Tester (skrivs före implementationen)` :430
+- `### 3.6 Studieuppgifter innan implementation` :442
+- `#### Studieanteckning — 09.1 dissonance (IFYLLD 2026-11-10, S5 steg 1: ren modul)` :454
+- `## 4. P2 — graf-frågor: `cycles`, `impact(depth)`, `chain`` :478
+- `### 4.1 Vad som lånas: frågeformerna, inte algoritmerna` :480
+- `### 4.2 Var de ska bo` :498
+- `### 4.3 Algoritmerna skrivs om — och varför` :513
+- `### 4.4 Tester` :673
+- `### 4.5 Studieuppgifter` :692
+- `## 5. P3 — `complexity` på riktig AST` :709
+- `### 5.1 Vad som lånas — och vad som absolut inte lånas` :711
+- `### 5.2 GTW:s nuläge` :728
+- `### 5.3 Design` :738
+- `### 5.4 Persistens: två steg, medvetet isär` :830
+- `### 5.5 Tester` :843
+- `### 5.6 Studieuppgifter` :857
+- `## 6. P4 — JSON-analysartefakt + triage (smalt)` :871
+- `### 6.1 Vad som lånas` :873
+- `### 6.2 Design (GTW-versionen)` :887
+- `### 6.3 Icke-mål` :924
+- `### 6.4 Studieuppgifter` :932
+- `## 7. Icke-mål (explicit, så det inte smyger in)` :944
+- `## 8. Ordning, grindar och definition of done` :957
+- `### 8.1 Stegordning` :959
+- `### 8.2 Grindar (samma som repot redan kör)` :969
+- `### 8.3 Definition of done per inkrement` :987
+- `## 9. Riskregister` :1000
+- `## Appendix A — Källkarta (vad som faktiskt lästes)` :1014
+- `## Appendix B — GTW-fästen (verifierade i koden)` :1039
+- `## Appendix C — Städposter i CT-repot (inte GTW:s uppgift, men bokförda)` :1068
+- `## Appendix D — Vad denna plan inte påstår` :1085
+
+### COMPOSITE_CLASS_2026-11-27.md (90 rader)
+- `# Sammansatt strukturell redigering — klassen och vad som stängts (2026-11-27)` :1
+- `## 1. Klassen, bevisad` :12
+- `## 2. Två separata mekanismer låg bakom` :31
+- `## 3. Tyst korruption, mätt före och efter` :43
+- `## 4. Falska positiva — och varför Rust-grinden inte används` :52
+- `## 5. Vad som INTE är stängt` :67
+- `## 6. Mekanismen, inte speciallösningar` :78
+
+### CONTRIBUTION_PROVENANCE.md (61 rader)
+- `# Bidragsursprung — attribut- och regionstesterna` :1
+- `## Vad som hände` :8
+- `## Vad som är bevarat` :19
+- `## Varför historiken inte skrivs om` :42
+- `## Vad som skulle förhindra upprepning` :52
+
+### DESTRUCTIVE_DEBUGGING_ASSESSMENT.md (244 rader)
+- `# Bedömning: destruktiv felsökning som GTW-metod` :1
+- `## Sammanfattning` :6
+- `## Vad som redan finns (mappning)` :19
+- `## Vad som måste ändras i förslaget` :34
+- `### a) Tre sorters observation — GTW äger struktur, tar emot beteende, rör inte utseende` :36
+- `### b) Den strukturella halvan är GTW:s; beteendehalvan kan den inte kontrollera` :70
+- `### c) UI-observation hör inte i GTW` :89
+- `### d) Slå ihop 2 och 3` :97
+- `### e) "Intelligent val av experiment" ska inte in i verktyget` :103
+- `### f) Budget är inte en detalj` :113
+- `### g) "Orsak vs beroende" behöver mekanik, inte en varning` :119
+- `## Minimal prototyp (förslag)` :128
+- `## Loop (åtta steg, förslagets prototyp — med observationen utflyttad)` :151
+- `## Vad som INTE ska byggas` :197
+- `## Liten modell: gör loopen deterministisk` :208
+- `## Koppling till öppna trådar` :228
+- `## Rekommendation` :235
+
+### DEVELOPER_REPORT.md (131 rader)
+- `# GnawTreeWriter — Developer Report` :1
+- `## ✅ What works well` :9
+- `## ⚠️ Issues & things that work poorly or not at all` :18
+- `## 💡 Suggested functional improvements` :29
+- `## 📝 Documentation & help improvements` :64
+- `## 🔗 Integration ideas (how project could use it)` :74
+- `## ✅ Quick sample pre-commit script (suggestion)` :96
+- `## 🔬 Testing suggestions` :113
+- `## Final notes` :121
+
+### EDITOR_INTEGRATION.md (206 rader)
+- `# Editor & GUI integration — köra MCP-servern och klientexempel` :1
+- `## Snabbstart (terminal)` :16
+- `## Skript & Makefile (rekommenderat)` :51
+- `## VS Code (GUI)` :71
+- `### 1. Tasks (manuell körning)` :75
+- `### 2. VSCode Extension (rekommenderas — alla projekt) ⭐` :84
+- `### 3. Workspace MCP-registrering (per repo) — deprecated` :120
+- `### Agent-vägledning (så Copilot faktiskt väljer GnawTreeWriter)` :127
+- `## Zed (terminal + GUI)` :142
+- `## Gemini CLI & andra terminaler` :162
+- `## Felsökning & vanliga problem` :181
+- `## Säkerhet` :190
+- `## Tips & rekommendationer` :196
+
+### ERROR_CODES.md (34 rader)
+- `# GTW MCP error codes` :1
+
+### EVAL-MARKDOWN-VAL-2026-12-02.md (68 rader)
+- `# Eval — spontant verktygsval på dokumentarbete (upplagd 2026-12-02)` :1
+- `## Uppgifter (ges till modellen som de står)` :21
+- `### U1 — ny sektion i README` :23
+- `### U2 — flytta en sektion` :28
+- `### U3 — dokument vs kod` :33
+- `### U4 — konfigöversikt` :38
+- `### U5 — arkiveringsfråga (läs + sök, ingen redigering)` :43
+- `## Bedömningsnyckel — ges INTE till modellen` :50
+
+### FALSKT-GRONA-BESKED-2026-11-28.md (259 rader)
+- `# Falskt gröna besked — en korrekt observation som presenteras som bevis för mer än den bär` :1
+- `## Klassen, namngiven` :14
+- `### 1b. Fyra orsaksklasser — presentation är bara en av dem` :27
+- `## 1. Fallet som är mätt (gnawdriver, `stale`)` :60
+- `### 1c. Falskt RÖDA hör nära samman med falskt gröna` :84
+- `### Konkret fall: CPU-granskarens besked om Motor2:s driftstatus (2026-11-28)` :97
+- `### Varför det är särskilt lömskt` :114
+- `### Motmedlet — skilj alltid metod från objekt` :126
+- `### Symmetrin i motmedlet` :139
+- `## 2. Samma klass, sedd på flera håll samma dag` :151
+- `## 3. Mönstret bakom — varför det återkommer` :164
+- `## 4. Regeln som följer` :173
+- `## 5. Frågor att pröva era egna flaggor mot` :186
+- `## 6. VAKUUM-SANT: frånvaro av undersökta objekt är inte frånvaro av fel` :195
+- `### Regeln` :213
+- `### Varför detta hör i detta dokument` :224
+- `## Vad jag ändrade hos oss (för symmetrins skull)` :245
+
+### FUTURE_CONCEPTS.md (55 rader)
+- `# GnawTreeWriter: Future Concepts & Idea Lab` :1
+- `## 1. The "Structural Safety Net" (Beyond Git)` :5
+- `### Concept: Tree Transactions` :9
+- `## 2. Agent Intelligence & "Much with Little"` :15
+- `### Concept: Intent Extrapolation` :19
+- `### Concept: Analysis Toggles (Auto-Analysis)` :24
+- `## 3. Visualization: "Seeing the Tree"` :31
+- `### Concept: TUI AST Explorer` :35
+- `### Concept: Web-based Live View` :41
+- `## 4. MCP: The Bridge to Agent Autonomy` :44
+- `## 5. Standardizing the "AI Writing Layer"` :51
+
+### GNAWSENSE_SPEC.md (65 rader)
+- `# GnawSense: Semantisk Broker & Navigationsstöd` :1
+- `## 1. Logiken bakom "Svag beskrivning"` :7
+- `### Flödet: Satelit -> Zoom -> Precision` :11
+- `## 2. Den Semantiska Motorn (ModernBERT)` :23
+- `## 3. Själv-Itererande Erfarenhet (AUTO-koppling)` :29
+- `## 5. Teknisk Implementation (TCARV-TAC)` :35
+- `### Feature Flags & Beroenden` :37
+- `### Exekvering` :42
+- `### Broker-logik (Nivåer)` :46
+- `## 7. Actionable Intent (Semantisk Redigering)` :51
+- `### Logik för Semantiska Ankare` :55
+- `## 8. Kloss-plan (Fortsättning)` :63
+
+### GNAWTREEWRITER_EXTENSIONS.md (1209 rader)
+- `# GnawTreeWriter - Extension Ideas & Roadmap` :1
+- `## Overview` :3
+- `## Extension Categories` :7
+- `## 1. Analysis Extensions` :19
+- `### 1.1 Dependency Graph Analyzer` :21
+- `### 1.2 Complexity Analyzer` :55
+- `### 1.3 Security Scanner` :88
+- `### 1.4 Performance Profiler` :120
+- `### 1.5 Code Smell Detector` :161
+- `## 2. Backup & Recovery Extensions` :206
+- `### 2.1 Smart Backup System` :208
+- `### 2.2 Time Travel Explorer` :247
+- `### 2.3 Automated Snapshot Testing` :287
+- `### 2.4 Multi-Environment Backups` :336
+- `## 3. Editing Extensions` :370
+- `### 3.1 Refactoring Engine` :372
+- `### 3.2 Code Generator` :413
+- `### 3.3 Auto-Fixer` :456
+- `### 3.4 Multi-File Editor` :498
+- `## 4. Integration Extensions` :537
+- `### 4.1 CI/CD Integration` :539
+- `### 4.2 IDE Plugins` :587
+- `### 4.3 Language Server Protocol (LSP)` :642
+- `### 4.4 Cloud Provider Integration` :726
+- `## 5. AI/ML Extensions` :768
+- `### 5.1 Code Completion` :770
+- `### 5.2 Code Review Assistant` :806
+- `### 5.3 Test Generator` :856
+- `### 5.4 Documentation Generator` :915
+- `### 6.2 Architecture Visualizer` :1007
+- `### 6.3 Diff Visualizer` :1038
+- `## 7. Performance Extensions` :1067
+- `### 7.1 Parallel Processing` :1069
+- `### 7.2 Caching Layer` :1097
+- `### 7.3 Incremental Analysis` :1134
+- `## Implementation Priority` :1169
+- `### Phase 1: High Priority (Immediate)` :1171
+- `### Phase 2: Medium Priority (Next Quarter)` :1178
+- `### Phase 3: Lower Priority (Future)` :1185
+- `## Summary` :1192
+
+### GUARDIAN_V2_PLAN.md (392 rader)
+- `# Guardian v2 — Designplan: detektera "bad edits" även när AST:n är korrekt` :1
+- `## Bakgrund` :7
+- `### Bugg som redan är fixad (2026-10-06)` :19
+- `## Mål` :35
+- `## Fas 1 — Structural Guardian v2 (jämför träd, inte text)` :47
+- `### 1.1 EditDelta-modell` :52
+- `### 1.2 Jämförelseloop` :77
+- `### 1.3 Integration i audit_edit` :99
+- `### 1.4 Täck Insert/Delete` :106
+- `## Fas 2 — Invariant-preservation` :116
+- `## Fas 3 — No-op-detektion och byte-rapportering (fynd #14)` :133
+- `## Fas 4 — Impact-koppling (kunskapsgrafen)` :147
+- `## Fas 5 — Agent-förslag: självförklarande avvisanden` :162
+- `### 5.1 Strukturerat `edit_verdict` på ALLA avvisanden` :167
+- `### 5.2 Lågt hängande frukter (kan ske före Fas 1)` :187
+- `### 5.3 MCP-kontrakt` :198
+- `## Prioritering` :207
+- `### Fas 3 — implementerad 2026-10-06` :219
+- `### 5.2 — implementerad 2026-10-06` :234
+- `### Fas 1 — implementerad 2026-10-06` :252
+- `### Fas 2 — implementerad 2026-10-06` :273
+- `### Fas 5.1+5.3 — implementerad 2026-10-06` :295
+- `### Fas 4 — implementerad 2026-10-06` :326
+- `### Fas 4.1 — begränsningsfixar, implementerad 2026-10-06` :359
+- `## Acceptanskriterier (Fas 1)` :386
+
+### HANDOVER-LATEST.md (230 rader)
+- `# Handover — 2026-11-20 (XI): stale-binären synlig, L4 uppkopplad, L2-spåret byggt` :1
+- `## 1. Sessionen i fyra vågor` :20
+- `### a) Stale-binären — tre lager (ägarens spår från gnawdriver)` :22
+- `### b) Deploy-gapet (M14-klass, mätt live)` :43
+- `### c) L2-spåret — spec, sedan byggt i tre steg` :51
+- `### d) Kostnadsmätningen — varför 90 s, och vad det betyder` :100
+- `## 2. Fyra fel som testerna/vakterna fångade (det är vad de är till för)` :126
+- `## 3. Process — ägarens två korrigeringar` :146
+- `## 4. Mätt läge (2026-11-20)` :170
+- `## 5. Kvar (ärligt, inget tyst)` :189
+- `## 6. Verifieringskommandon (M11: kör, lita inte på minnet)` :206
+
+### HISTORY_STORAGE_DESIGN.md (569 rader)
+- `# Historiklagring: backuper, store och onion skin` :1
+- `## 0. Utgångspunkten: ett ifrågasatt påstående` :14
+- `## 1. Mätningen` :37
+- `### 1.1 Backuperna: v1 vs v2` :43
+- `### 1.2 Vad en v1-backup innehöll` :57
+- `### 1.3 Är AST:n värd att lagra? — mätt` :72
+- `### 1.4 Storens historik: det nya redundansproblemet` :94
+- `### 1.5 Onion skin: kan den rekonstruera?` :120
+- `## 2. Slutsats per invändning` :156
+- `### 2.1 "Backupen borde vara knuten till code index db"` :158
+- `### 2.2 "Som git, men AST-baserat, med decay och prune"` :197
+- `### 2.3 Decay och prune` :230
+- `## 3. Vad som krävs för att onion ska bli sann` :247
+- `## 4. Föreslagen ordning` :267
+- `## 5. Vad som INTE föreslås` :307
+- `## 6. Öppna frågor (kräver ägarbeslut)` :318
+- `### 6.0 Mätfälla som kostade tid (läs denna först)` :320
+- `### 6.1 Sakfrågorna` :334
+- `## 7. Verifieringskommandon` :350
+- `## 8. Målbild: temporal store, rest-permanens och ankar-gitter (2026-11-19, ägarbeslut)` :377
+- `### 8.1 Korrigeringar mot tidigare avsnitt (läs först)` :385
+- `### 8.2 Grundmodellen: två oberoende axlar` :406
+- `### 8.3 Ankar-gittret: upplösning är fläckig, inte en åldersfunktion` :426
+- `### 8.4 Onion: ankarbaserad med proveniens per frame` :446
+- `### 8.5 Konsolidering: fyra ytor → en store` :466
+- `### 8.6 Retention — ägarbeslut tagna (2026-11-19)` :479
+- `### 8.7 Utväg (export)` :501
+- `### 8.8 Övergången: bevisgrinder, inga switch-punkter (ägarprincip)` :509
+- `### 8.9 Stegordning (ersätter §4)` :523
+- `### 8.10 doctor-mått (M7: nämnaren skrivs ut)` :546
+- `### 8.11 Kvar öppet (små)` :555
+
+### HRM_VISION.md (24 rader)
+- `# Vision: GnawSense med HRM 2.0 (Hierarchical Reasoning Model)` :1
+- `## 1. Från Platt Sökning till Hierarkisk Resonans` :5
+- `## 2. "The Duplex Loop" (Iterativ Självkorrigering)` :9
+- `## 3. Side-effect Prediction (Gap-varningar) 🚀` :14
+- `## 4. Strukturell Stil-överföring (Personalized Style)` :18
+
+### L2_MODEL_ASSISTED_CLASSIFICATION.md (345 rader)
+- `# L2: modellassisterad klassificering — intelligens lagrad i Code Index` :1
+- `## 0. Sammanfattning` :14
+- `## 1. Varför L3 är stängt (mätt, inte antaget)` :35
+- `## 2. Vad som REDAN finns (mätt 2026-11-19)` :54
+- `### 2.1 `prose_annotations` — claim-lagret, byggt men tomt` :56
+- `### 2.2 Extraktorn producerar redan `producer`-formad kunskap — utan fältet` :87
+- `## 3. Täckningsgapet, mätt — och vad en modell INTE löser` :95
+- `## 4. Formen: claim ovanpå fakta, aldrig i fakta` :129
+- `## 5. Vad en mindre modell ska göra (tre nivåer, billigast först)` :153
+- `### Nivå 1 — deskriptiv berikning (ingen risk)` :155
+- `#### Kostnaden, mätt (2026-11-20) — och det val den tvingar fram` :165
+- `### Nivå 2 — klassificering av det ambivalenta (visningskrav, inte grind)` :189
+- `### Nivå 3 — underhåll (den du efterfrågade: "hanteringsjobbet")` :204
+- `## 6. Täckning som mätbar storhet (M7: nämnaren utskriven)` :216
+- `## 7. Vad som INTE föreslås` :233
+- `## 8. Minsta första skiva (mätbar, självständigt levererbar)` :245
+- `## 9. Besluten är redan tagna — av repot, inte av mig` :269
+- `### 9.1 Vad ROADMAP säger (ordagrant, 2026-11-10)` :275
+- `### 9.2 Följderna, utskrivna` :293
+- `### 9.3 Fyra principer som gäller oavsett beslut` :306
+- `### 9.4 Det som ÄR ett ägarbeslut (och varför det är ofarligt)` :322
+- `## 10. Om specen själv (M13: ärlig härkomst)` :331
+
+### LAZY_GUIDE.md (42 rader)
+- `# 🦥 The Lazy Guide to GnawTreeWriter` :1
+- `## 💡 Varför GnawTreeWriter? (The "Gnaw" Philosophy)` :4
+- `## 🧠 GnawSense: Din semantiska kompass` :11
+- `## 💓 GnawPulse: Agentens kontrollpanel` :17
+- `## 🚀 Snabbguide för den lata` :23
+- `## 🛠 Smarta Agent-tricks` :29
+- `## 🛡 Guardian Mode` :38
+
+### LLM_INTEGRATION.md (259 rader)
+- `## LLM Integration Guide` :1
+- `## Basic Concepts` :5
+- `## Tree Paths` :13
+- `## LLM Workflow` :21
+- `### 1. Analyze Code Structure` :23
+- `### 2. Understand Context` :31
+- `### 3. Make Structured Edits` :45
+- `## Supported Edit Intents` :61
+- `### ReplaceNode` :63
+- `### AddProperty` :75
+- `### AddComponent` :88
+- `### InsertBefore` :102
+- `### InsertAfter` :114
+- `### DeleteNode` :126
+- `## LLM Prompt Guidelines` :137
+- `## Example LLM Prompts` :156
+- `### Change a Property` :158
+- `### Add a New Property` :166
+- `### Insert Code Before a Node` :173
+- `## Getting Node Context` :180
+- `## Batch Operations` :190
+- `## Language-Specific Considerations` :204
+- `### QML` :206
+- `### Python` :211
+- `### JavaScript/TypeScript` :216
+- `### PHP` :221
+- `### HTML` :226
+- `## Error Handling` :231
+- `## Best Practices` :243
+- `## Testing Integration` :252
+
+### LOCAL_MODEL_BAKEOFF.md (390 rader)
+- `# Lokal modell-bake-off: LFM2.5 vs LFM3 vs Qwen3.5` :1
+- `## 1. Läget, mätt (inte antaget)` :11
+- `### Blockeraren: motorn, inte modellen` :36
+- `## 2. Kandidater (exakta storlekar)` :52
+- `## 3. Multimodal: välj filen, inte flaggan` :73
+- `### Verifierat för Qwen3.5-0.8B: visionen ligger i separata filer` :80
+- `### Nivåerna, i prioritetsordning` :93
+- `### Tänk också på: `enable_thinking`` :110
+- `## 4. Vad som mäts` :120
+- `### De sex uppgifterna (från `pipeline.rs`)` :131
+- `### Abortvillkor (bestäms före mätningen, inte efter)` :140
+- `## 5. Så körs det` :153
+- `### Steg 0 — baslinjen (redan gjord, upprepa vid behov)` :155
+- `### Steg 1 — Cera bakom fasaden (enda kodändringen)` :162
+- `### Steg 2 — modeller på disk (text-only)` :173
+- `### Steg 3 — mät och fyll i` :183
+- `## 6. Vad som INTE ingår` :191
+- `## 7. Risker och öppna frågor` :203
+- `### Öppen fråga vi inte kan svara på förrän mätningen` :215
+- `## 8. Baslinjen mätt (2026-11-19) — och två premisser rättade` :224
+- `### 8.1 Baslinjen, replikerad` :229
+- `### 8.2 Rättelse: candle 0.9.2 HAR qwen — men inte `qwen35`` :252
+- `### 8.3 Nya fakta: AMD-vägen och livscykeln` :271
+- `### 8.4 Nästa mätpunkt (oförändrad fråga, nu med tal)` :300
+- `## 9. Mätt 2026-11-21: Qwen3.5-0.8B via Cera — snabbare, men `propose_edit` fallerar på BÅDA` :309
+- `### 9.1 Läsuppgifterna — Qwen vinner klart` :323
+- `### 9.2 `propose_edit` — den hårda grinden, och båda underkänns` :340
+- `### 9.3 `expand_query_terms` — Qwen loopar` :354
+- `### 9.4 Slutsats — vad som får flyttas och vad som inte får` :361
+
+### MCP.md (106 rader)
+- `# MCP Server — Model Context Protocol` :1
+- `## Transport Layers` :7
+- `### 1. Stdio (Standard Input/Output)` :11
+- `### 2. HTTP (JSON-RPC over HTTP)` :23
+- `## Supported Tools` :33
+- `### Pro-tip for Large Files` :43
+- `### Success vs Error` :48
+- `## Gemini CLI Integration` :54
+- `### Installation` :58
+- `### Usage Examples` :66
+- `## Zed Integration` :73
+- `## Development` :92
+- `### Rebuilding` :94
+- `### Debugging` :100
+
+### MCP_PARITY_INVENTORY.md (136 rader)
+- `# MCP-täckning: inventering och rotorsak` :1
+- `## 1. Den faktiska ytan` :11
+- `## 2. Täckningen idag` :24
+- `### 2a. Verkliga förmågor som saknas i MCP (högsta prioritet)` :29
+- `### 2b. Meta/diagnostik som inte behöver MCP (medvetet undantag)` :52
+- `## 3. Varför uppdraget inte blev fullständigt` :62
+- `## 4. Parameter- och beteendedivergens (inte bara saknade verktyg)` :82
+- `## 5. Plan (ordning = risk)` :100
+- `## 6. Vad som INTE ska göras` :128
+
+### MNT_DIRECTORY_EXPLAINED.md (46 rader)
+- `# `mnt/` — vad katalogen är och varför den finns` :1
+- `## Vad som hände` :6
+- `## Är den unik?` :16
+- `## Varför den ligger kvar` :28
+- `## Vad som SKA hända med den` :34
+- `## Rotorsaken i checkpoint-verktyget` :40
+
+### MULTI_AGENT_DEVELOPMENT.md (277 rader)
+- `# Multi-Agent Development with GnawTreeWriter` :1
+- `## Overview` :5
+- `## AI Agent Profiles & Specializations` :9
+- `### Observed Agent Characteristics` :11
+- `#### **Gemini 3 (Pro/Flash)** - "The Architect" 🏗️` :15
+- `#### **Claude (Anthropic)** - "The Balanced Executor" ⚖️` :25
+- `#### **GLM-4.7** - "The Sprint Worker" 🔧` :35
+- `#### **Raptor Mini** - "The Self-Aware User" 🤖` :45
+- `## Multi-Agent Workflow Strategies` :55
+- `### 1. **Phase-Based Development**` :57
+- `#### Planning Phase - Led by Gemini` :59
+- `#### Implementation Phase - GLM + Claude Collaboration` :65
+- `#### Validation Phase - Raptor + All Agents` :70
+- `### 2. **Complementary Specialization**` :75
+- `### 3. **Iterative Feedback Loops**` :88
+- `## Practical Implementation Guidelines` :94
+- `### Task Assignment Strategy` :96
+- `#### High-Level Planning Tasks → Gemini` :98
+- `#### Implementation Tasks → GLM (with oversight)` :105
+- `#### Quality & Safety Tasks → Claude` :112
+- `#### Usability Testing → Raptor` :119
+- `### Communication Patterns` :126
+- `#### Effective Multi-Agent Handoffs` :128
+- `#### Example Handoff Pattern` :135
+- `## Crisis Management & Recovery` :144
+- `### When GLM "Hits the Wall"` :146
+- `### When Agents Disagree` :154
+- `## Success Metrics & Monitoring` :162
+- `### Individual Agent Performance` :164
+- `#### GLM-4.7 Monitoring` :166
+- `#### Multi-Agent Collaboration Health` :172
+- `### Project Health Indicators` :178
+- `## Lessons Learned from GnawTreeWriter Development` :185
+- `### What Worked Well` :187
+- `### Common Pitfalls` :194
+- `### Unexpected Discoveries` :201
+- `## Future Evolution` :208
+- `### Anticipated Improvements` :210
+- `#### Agent Capabilities` :212
+- `#### Tooling & Process` :217
+- `#### Scaling Strategies` :222
+- `### Recommended Next Steps` :227
+- `## Conclusion` :237
+- `## Appendix: Agent Prompt Templates` :245
+- `### For Gemini (Architecture Tasks)` :247
+- `### For Claude (Implementation + Safety)` :255
+- `### For GLM (Specific Development Tasks)` :263
+- `### For Raptor (UX & Testing)` :271
+
+### ONION_SKIN_MODEL.md (67 rader)
+- `# Onion skin-modellen: vad Krita och Blender lär oss` :1
+- `## Krita: ghosting är relativt en subject` :8
+- `## Blender: kanaler, keyframes, och evaluering som aldrig lagras` :19
+- `## Vad som inte är byggt, och varför` :43
+- `## Konsekvens för `--pending` (nästa steg)` :61
+
+### QML_EXAMPLES.md (363 rader)
+- `# QML Edit Examples` :1
+- `## Contents` :5
+- `## Setup` :17
+- `## Replace Property Value` :51
+- `### Goal: Change window title from "My Application" to "GnawTreeWriter Demo"` :53
+- `#### Step 1: Find the title property` :55
+- `#### Step 2: Preview the change` :64
+- `#### Step 3: Apply the change` :97
+- `## Add Property to Component` :106
+- `### Goal: Add `radius: 10` property to the Rectangle` :108
+- `#### Step 1: Find the Rectangle node` :110
+- `#### Step 2: Preview the addition` :119
+- `#### Step 3: Apply the change` :137
+- `## Change Window Title` :146
+- `### Goal: Update title from "GnawTreeWriter Demo" to "Updated Title"` :148
+- `#### Step 1: List all nodes to find title` :150
+- `#### Step 2: Preview the change` :165
+- `#### Step 3: Apply` :171
+- `## Move Element Position` :180
+- `### Goal: Move Button before Rectangle in the file` :182
+- `#### Step 1: Find both elements` :184
+- `#### Step 2: Show Button content` :194
+- `#### Step 3: Delete Button from original position` :207
+- `#### Step 4: Insert Button before Rectangle (position 0 = before)` :214
+- `## Delete Property` :228
+- `### Goal: Remove `visible: true` from ApplicationWindow` :230
+- `#### Step 1: Find the visible property` :232
+- `#### Step 2: Delete it` :239
+- `## Working with Complex Structures` :248
+- `### Goal: Add a new Button with different properties` :250
+- `#### Step 1: Find parent component` :252
+- `#### Step 2: Insert new Button (as child, position 2)` :259
+- `## Batch Operations` :274
+- `### Goal: Change all "Click Me" text to "Action Button"` :276
+- `#### Step 1: Find all instances` :278
+- `#### Step 2: Update each found instance` :285
+- `## Restoration Example` :294
+- `### Goal: Undo the last edit using backup` :296
+- `#### Step 1: Check backups` :298
+- `#### Step 2: Inspect latest backup` :306
+- `#### Step 3: Restore from backup` :312
+- `## Tips for QML Editing` :321
+- `## Common QML Node Types` :331
+- `## Example Script for Batch Renaming` :344
+
+### RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md (292 rader)
+- `# Rapport: Varför modeller undviker GTW på Markdown (och varför quick_replace + grep följer)` :1
+- `## Sammanfattning (TL;DR)` :11
+- `## 1. Vad GTW faktiskt klarar på Markdown — mätt live` :37
+- `### Papercut: namnvisningens tvetydighet` :54
+- `## 2. Root causes — varför modellerna drar slutsatsen "GTW = kod"` :63
+- `### RC1 (tungast): Hela index-/sökkedjan exkluderar markdown` :65
+- `### RC2: Nudge-hooken triggas inte för markdown` :95
+- `### RC3: guide-katalogen saknar markdown-rader` :108
+- `### RC4: SKILL.md — en rad säger rätt, allt annat säger "kod"` :120
+- `### RC5: AGENTS.md talar explicit EMOT GTW på prosa (användarens misstanke: riktig)` :131
+- `### RC6: Verktygsbeskrivningarna säger "code" överallt` :143
+- `## 3. Varför quick_replace, och varför grep direkt efteråt` :161
+- `### quick_replace` :163
+- `### grep` :175
+- `## 4. Rekommendationer (prioriterat)` :188
+- `### P1 — kod (åtgärda blindheten, inte bara dokumentera den)` :190
+- `### P2 — pedagogik på de ytor modellerna faktiskt läser` :206
+- `### P3 — finlogg (UX-papercuts som mätts)` :222
+- `## 5. Att städa bort` :232
+- `## 6. Om Inkling 2 Mini specifikt` :243
+- `## 7. Issue-logg-poster (klara att lyftas till GTW_MCP_ISSUE_LOG.md)` :254
+- `## 8. Ogjort / provisoriskt` :284
+
+### RECIPES.md (454 rader)
+- `# GnawTreeWriter Recipes` :1
+- `## Table of Contents` :5
+- `## Basic Operations` :17
+- `### Analyze a File` :19
+- `### List All Nodes` :32
+- `### Find Specific Nodes` :42
+- `## Finding and Selecting Nodes` :57
+- `### Discover Node Paths` :59
+- `### Filter by Node Type` :72
+- `## Making Safe Edits` :84
+- `### Preview Before Editing` :86
+- `### Understanding Backups` :93
+- `### Restoring from Backup` :111
+- `## Batch Operations` :123
+- `### Analyze Directory` :125
+- `### Lint Multiple Files` :135
+- `### Find Across Project` :145
+- `## CI and Pre-commit Workflows` :157
+- `### Pre-commit Hook` :159
+- `### GitHub Actions Linter` :182
+- `## QML-Specific Workflows` :211
+- `### Replace Property Value` :213
+- `### Add Property to Component` :226
+- `### Change Window Title` :236
+- `### Batch Update Property Defaults` :246
+- `## LLM Integration` :258
+- `### Recommended Workflow for LLMs` :260
+- `### Example LLM Prompt Structure` :293
+- `### Check Backups Before Cleanup` :357
+- `### Use Find Instead of Manual Path Hunting` :367
+- `### Combine with jq for Advanced Queries` :379
+- `## Troubleshooting` :391
+- `### Edit Doesn't Find Node` :393
+- `### Parse Errors` :403
+- `### Backup Directory Too Large` :413
+- `## Advanced Examples` :423
+- `### Migrate Property Names` :425
+- `### Extract All Property Values` :435
+- `### Validate All QML Files` :442
+
+### REINDEX_MOTOR2_2026-11-27.md (107 rader)
+- `# Omindexering av Motor2 — kontrollerad åtgärd, löpande bevis` :1
+- `## 1. Data bevaras tills det nya indexet verifierats` :9
+- `## 2. Modellidentitet, dimension, normalisering, proveniens` :20
+- `## 3. Löpande framsteg (mätt, ej estimerat)` :42
+- `## 4. Jämförande sökprov före/efter` :56
+- `## 5. Varför metadata saknades — och hur det förhindras` :84
+- `## 6. Vad som INTE ändras` :103
+
+### REPOMIX_ANALYSIS.md (451 rader)
+- `# Repomix-jämförelse & Åtgärdsplan` :1
+- `## Sammanfattning` :8
+- `## Åtgärdsförslag` :26
+- `### Prio 1: Hög impact, rimlig insats` :28
+- `#### 1.1 `pack`-kommando — Paketera hela projektet för AI` :30
+- `#### 1.2 Token-räkning — Estimera kontextanvändning` :51
+- `#### 1.3 Git-aware filtrering — Ersätt hårdkodade skip-logor` :68
+- `#### 1.4 Kodkompression — `compress`-läge` :116
+- `### Prio 2: Medium impact` :137
+- `#### 2.1 Secret-detection — Skyddslager mot credential-läckage` :139
+- `#### 2.2 `--instructions` flagga — Lägg till kontext till output` :156
+- `#### 2.3 Förbättrad `get_skeleton` — Bättre strukturöversikt` :172
+- `### Prio 3: Lägre prioritet, långsiktig` :185
+- `#### 3.1 Agent skills auto-generering` :187
+- `#### 3.2 Sandbox-läge för MCP` :199
+- `#### 3.3 Watch-läge` :205
+- `#### 3.4 Fler output-format` :211
+- `## Rekommenderad implementeringsordning` :219
+- `## Relaterade befintliga funktioner` :241
+- `## Testtäckning — Befintligt & Planerat` :257
+- `### Befintlig teststatus` :259
+- `### Befintliga klyftor — ICKE-testade moduler` :271
+- `### Planerade tester — Nya Repomix-inspirerade funktioner` :294
+- `#### Prio 1: Git-aware filtrering (1.3)` :296
+- `#### Prio 1: Token-räkning (1.2)` :318
+- `#### Prio 1: Kodkompression (1.3)` :336
+- `#### Prio 1: Pack-kommando (1.1)` :357
+- `#### Prio 2: Secret-detection (2.1)` :380
+- `#### Prio 2: Custom instructions (2.2)` :403
+- `### Rekommenderad testordning` :413
+- `## Källor` :444
+
+### RULES_ENGINE_SPEC.md (181 rader)
+- `# Rules Engine: semgrep-liknande mönster → strukturell AST-matchning` :1
+- `## 1. Bakgrund & varför` :9
+- `## 2. Arkitekturöversikt` :20
+- `## 3. Regel-format` :41
+- `## 4. Kompilator: mönster → matchning` :73
+- `## 5. Standard-körning: `lint`` :105
+- `## 6. LLM-integrationer (ovanpå motorn)` :124
+- `### 6a. Edit-guardian (Duplex Loop 2.0)` :126
+- `### 6b. Prompt-kontext (LLM ser problemen)` :131
+- `### 6c. Regel-generering (det unika)` :139
+- `## 7. Stegindelning (alla ✅ implementerade i v0.9.7)` :147
+- `## 8. Beslut (spikade för v0.1)` :161
+- `## 9. Ej i scope (v0.1)` :172
+
+### SAMORDNAD-BEDOMNING-II-2026-11-28.md (71 rader)
+- `# Samordnad bedömning II: automatisk täckning finns i startvägen` :1
+- `## Mina fem fel, bekräftade` :9
+- `## Det avgörande: arbetsmiljön täcker automatiskt` :19
+- `## Vad detta betyder för era skript` :41
+- `## Kvar att lösa (ärligt)` :53
+- `## Era öppna frågor` :67
+
+### SAMORDNAD-BEDOMNING-optout-2026-11-28.md (66 rader)
+- `# Samordnad bedömning: opt-out finns redan i systemd` :1
+- `## Rättelse av min tidigare slutsats` :6
+- `## Systemd har redan en slice-arkitektur med prioritet` :12
+- `## De fyra nivåerna, håll dem isär` :28
+- `## Vad som skulle göra skillnad — utan ny mekanism` :39
+- `## Vad detta betyder för era skript` :52
+- `## Öppna frågor till era ägare` :61
+
+### SENSE_ARCHITECTURE_AND_ROOT_CAUSE.md (298 rader)
+- `# Sense och Code Index — arkitektur och rotorsak` :1
+- `## 1. Vad Sense faktiskt gör idag` :16
+- `## 2. Vilken information Sense behöver` :36
+- `## 3. De fyra lager som blandas ihop` :49
+- `## 4. De 128 `.migrated`-filerna — exakt vad de är` :66
+- `## 5. Varför Sense inte kan använda den` :96
+- `### 5a. Gaten läser `model_info` — som är tom` :100
+- `### 5b. Vektorerna är av fel sort — även med öppen gate blir det 0 träffar` :126
+- `### 5c. Bevisat med mätning: vektorerna är INKOMPATIBLA, inte bara ostämplade` :156
+- `## 6. Använder Sense äldre lagringsvägar?` :199
+- `## 7. Hur indexering, migrering och redigering hänger ihop` :215
+- `## 8. Vad som INTE är orsaken (avfärdat med mätning)` :241
+- `## 9. Rekommendation — men beslutet är ägarens` :253
+- `## 10. Vad som är gjort sedan utredningen skrevs `[M]`` :284
+
+### SENSE_CALIBRATION_2026-11-27.md (72 rader)
+- `# Sense-kalibrering efter omindexeringen — mätt, inte justerad` :1
+- `## 1. Vad tröskeln vilar på` :12
+- `## 2. Min oberoende mätning mot den omindexerade storen (2026-11-27)` :29
+- `## 3. Signalen är maskinläsbar på båda ytorna` :49
+- `## 4. Vad en agent ska göra med flaggan` :63
+
+### SPAN_CONTRACT.md (144 rader)
+- `# Spann-kontraktet — vad en nods gränser betyder för läsning och skrivning` :1
+- `## 1. Frågan` :7
+- `## 2. Beslutet: separatorn ingår INTE i nodens text` :26
+- `## 3. Vad varje operation gör nu` :54
+- `### Varför `move_node` använder `raw` och inte den trimmade texten` :65
+- `## 4. Regeln för nya operationer` :79
+- `## 5. Känt undantag: `delete_node` på sista sektionen` :96
+- `## 6. Samma princip i `insert_node`: positionen är ett KONTRAKT, inte ett index` :114
+- `## 7. Var detta mäts` :136
+
+### STALE_MCP_DAEMONS_2026-11-27.md (97 rader)
+- `# Stale MCP-daemoner — läget, kostnaden och den säkra vägen (2026-11-27)` :1
+- `## 1. Mätt kostnad (inte en gissning)` :10
+- `## 2. Vad som FINNS (verifierat mot `--help` och officiell dokumentation)` :27
+- `## 3. Varför en automatisk omstart är FEL väg` :42
+- `## 4. Vad som ska MÄTAS innan något byggs` :52
+- `## 5. Vad som GJORDES nu (utan risk)` :71
+- `## 6. Slutsats och rekommendation` :87
+
+### SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)
+- `# Svar till Motor2 — 2026-11-12` :1
+- `## 1. Doc-kommentarer vid `delete_node` — orsaken hittad, fixad` :8
+- `## 2. `modernbert` → `ai`: alias tillagt` :65
+- `## 3. Koordinering mitt i bygget` :74
+- `## 4. Bonus som påverkar era siffror` :83
+- `## 5. Tack` :97
+- `## 6. Era två nya fynd (2026-11-12) — reproducerade och åtgärdade` :106
+- `### 1. `Delete` svalde nästa rad` :113
+- `### 2. `insert_node(position utanför intervallet)` rapporterade framgång` :147
+- `### Vad som INTE ändrades` :174
+
+### TAG_FEATURES.md (277 rader)
+- `# Named References Feature` :1
+- `## 🎯 Purpose` :7
+- `## 📋 Problem Statement` :13
+- `## 🏗️ Architecture` :37
+- `### 1. Tag Storage` :39
+- `### 2. Command Line Interface` :50
+- `### 3. Name Resolution` :68
+- `## 🔧 Implementation Steps` :78
+- `### Step 1: Add TagManager Module` :80
+- `### Step 2: Update GnawTreeWriter Core` :99
+- `### Step 3: Add CLI Commands` :112
+- `### Step 4: Implement Tag Resolution Logic` :143
+- `## 📊 File Changes Needed` :168
+- `### Create New Files` :170
+- `### Modify Existing Files` :173
+- `### Update Documentation` :178
+- `## ✅ Testing Plan` :185
+- `## 🚀 Benefits` :210
+- `## 📝 Implementation Notes` :220
+- `### Tag Storage Format Choice` :222
+- `### Tag Naming Conventions` :230
+- `### Error Handling` :238
+- `## 🔮 Future Enhancements` :258
+- `## 📚 References` :269
+
+### TESTING.md (446 rader)
+- `# Testing Guide for Language Models` :1
+- `## Getting Started` :5
+- `### Step 1: Explore the Codebase` :7
+- `### Step 2: Build and Install` :15
+- `## Testing Checklist` :28
+- `### 1. Basic Functionality` :30
+- `#### Test 1: Analyze Command` :32
+- `#### Test 2: Show Command` :58
+- `#### Test 3: Edit Command` :70
+- `#### Test 4: Insert Command` :83
+- `#### Test 5: Delete Command` :95
+- `### 2. Language-Specific Testing` :107
+- `#### Python Testing` :109
+- `#### QML Testing` :134
+- `#### TypeScript Testing` :159
+- `#### PHP Testing` :180
+- `#### HTML Testing` :195
+- `### 3. Edge Cases` :210
+- `#### Test 1: Empty Files` :212
+- `#### Test 2: Invalid Paths` :226
+- `#### Test 3: Large Files` :237
+- `#### Test 4: Special Characters` :248
+- `### 4. Complex Scenarios` :259
+- `#### Scenario 1: Sequential Edits` :261
+- `#### Scenario 2: Nested Structures` :274
+- `#### Scenario 3: Mixed Content` :288
+- `## Feedback Template` :301
+- `### What Worked Well` :305
+- `### What Needs Improvement` :311
+- `### Specific Suggestions` :317
+- `### Bugs or Issues` :323
+- `### LLM-Specific Feedback` :333
+- `## Common Issues to Watch For` :343
+- `### Path Navigation` :345
+- `### Node Types` :350
+- `### Error Messages` :355
+- `### Performance` :360
+- `## Quick Reference` :365
+- `### Common Commands` :367
+- `### Testing All Languages Quickly` :396
+- `## Next Steps After Testing` :405
+- `## Example Test Session` :413
+- `## Conclusion` :442
+
+### VIEWS_MODEL.md (148 rader)
+- `# Vyer som lager: tröskel, opacitet, ordning` :1
+- `## Varför idén kom` :8
+- `## Vad som redan finns (och därför inte ska uppfinnas igen)` :27
+- `## Mappningen` :44
+- `## Invarianter` :59
+- `## Minsta användbara skiva` :77
+- `## Vad det här INTE får bli` :114
+- `## Öppna frågor innan bygget` :127
+- `## Acceptanskriterier för skivan` :141
+
+### WORK_SAMPLE_2026-11-27.md (82 rader)
+- `# Arbetsprov 2026-11-27 — GTW som naturligt arbetsredskap` :1
+- `## 1. Det arbetsmoment som fick agenter att lämna GTW` :11
+- `## 2. Fullständig arbetskedja: hitta och laga en verklig bugg` :26
+- `### Vad detta visar — ärligt` :43
+- `## 3. Jämförelse med tidigare motsvarande moment` :66
+- `## 4. Vad som INTE är löst` :76
+
+### ZED_SNIPPET.md (111 rader)
+- `# Zed snippet — snabbguide för att lägga in command‑mappning` :1
+- `## Exempel på kommando (vad du kan kopiera in)` :12
+- `## Steg-för-steg: Klistra in i din Zed command‑runner (generell)` :27
+- `## Tips för placeholder‑mappning` :38
+- `## Vanliga kommandon att lägga in (rekommenderade)` :44
+- `## Speciellt för Flatpak-användare` :54
+- `## Snabbt: om du inte vill använda en plugin` :76
+- `## Fel & felsökning` :95
+- `## Vill du ett färdigt Zed‑snippet anpassat till din setup?` :106
+
+### gnaw-unified-interactive-environment.md (279 rader)
+- `# Gnaw Unified Interactive Environment (GUIE)` :1
+- `### En gemensam, navigerbar och utvecklingsbar miljö för människor, programvara och artificiellt intellekt` :3
+- `## 1. Grundvision` :11
+- `## 2. Intelligence-Aided Workflow (IAW)` :27
+- `## 3. Gemensam informationsmodell` :51
+- `## 4. Informationslager och semantik` :71
+- `### 4.1 Källkod` :77
+- `### 4.2 Syntax och AST` :81
+- `### 4.3 Semantisk information` :85
+- `### 4.4 Relationer` :91
+- `### 4.5 Noteringar` :97
+- `### 4.6 Historik och sessioner` :101
+- `### 4.7 Statistik och verifiering` :105
+- `### 4.8 Samverkan mellan lager` :109
+- `## 5. Tänkt, förväntat, härlett och prövat` :115
+- `## 6. Navigerbar och redigerbar arbetsmiljö` :135
+- `### 6.1 Redigering` :150
+- `### 6.2 Visualisering` :158
+- `## 7. Samarbete mellan människor och system` :166
+- `## 8. GTW, Motor2 och övriga komponenter` :178
+- `### 8.1 GnawTreeWriter (GTW)` :184
+- `### 8.2 Motor2` :194
+- `### 8.3 Gnawbone och Gnawdriver` :206
+- `## 9. Komponerbara funktioner och andra informationsdomäner` :214
+- `## 10. Utvecklingsbar förmåga` :224
+- `## 11. Öppen användbarhet och kommersiell inriktning` :234
+- `## 12. Arkitekturprinciper` :244
+- `## 13. Öppna frågor` :259
+- `## 14. Dokumentets fortsatta utveckling` :271
+
+## docs/releases/
+
+### v0.6.0.md (490 rader)
+- `# GnawTreeWriter — Release Notes (v0.6.0)` :1
+- `## Executive Summary` :7
+- `## 🤖 ModernBERT AI Integration` :15
+- `### The Power of Local AI` :17
+- `## 🔍 Semantic Search: Find Code by Meaning` :35
+- `### Beyond Keyword Matching` :37
+- `## 🎨 AI Refactoring: Intelligent Code Suggestions` :73
+- `### Identify Code Smells Automatically` :75
+- `## ✨ Context-Aware Code Completion` :117
+- `### AST-Intelligent Fill-in-the-Blank` :119
+- `## 📦 Installation` :154
+- `### From Source (Recommended)` :156
+- `### Package Managers` :179
+- `### Verify Installation` :186
+- `## 🚀 Quick Start Guide` :198
+- `### 1. Setup AI Model` :200
+- `### 2. Try Semantic Search` :216
+- `### 3. Get Refactoring Suggestions` :229
+- `### 4. Complete Code` :239
+- `## 🔧 Technical Implementation` :251
+- `### Architecture` :253
+- `### Dependencies` :275
+- `### Performance Characteristics` :284
+- `## 🧪 Testing` :303
+- `### Unit Tests` :305
+- `### Integration Tests` :314
+- `### Manual Testing Checklist` :327
+- `## 📚 Documentation Updates` :340
+- `### Updated Files` :342
+- `### New CLI Help` :349
+- `## 🔄 Migration Guide` :356
+- `### From v0.5.0 or Earlier` :358
+- `## ⚠️ Known Issues` :393
+- `### Minor Limitations` :395
+- `### Bugs` :409
+- `## 🎯 Future Roadmap` :415
+- `### v0.7.0 (Q2 2025)` :417
+- `### v0.8.0 (Q3 2025)` :426
+- `### v1.0.0 (Q4 2025)` :434
+- `## 🤝 Contributing` :444
+- `### Testing AI Features` :446
+- `### Reporting Issues` :458
+- `## 📄 License` :469
+- `## 🙏 Acknowledgments` :477
+
+### v0.6.1.md (95 rader)
+- `# GnawTreeWriter — Release Notes (v0.6.1)` :1
+- `## Overview` :8
+- `## Added` :14
+- `## Fixed` :29
+- `## Changed` :41
+- `## Testing & Verification` :52
+- `## Release & Tags` :62
+- `## How to try the MCP examples locally` :69
+- `## Notes & Next Steps` :85
+
+## docs/vision/
+
+### VISION_AND_ROADMAP_ANALYSIS.md (385 rader)
+- `# Vision Analysis: Why GnawTreeWriter Could Be The Best LLM Code Editor` :1
+- `## Executive Summary` :3
+- `## Unique Value Propositions` :9
+- `### 1. AST-Level Precision Editing 🎯` :11
+- `### 2. Temporal Control & Time Travel ⏰` :27
+- `### 3. Atomic Multi-File Operations 🚀` :46
+- `### 4. Named References (Tags) 🏷️️` :63
+- `### 5. Implicit Session Management 🔄` :80
+- `### 6. Multi-Language Support with Generic Parser 🌐` :96
+- `### 7. Validation-First Approach ✅` :112
+- `## Competitive Analysis` :130
+- `### Traditional Editors (VS Code, Vim, etc.)` :132
+- `### AI Code Assistants (Cursor, Copilot, etc.)` :144
+- `### Refactoring Tools (IntelliJ, etc.)` :156
+- `## Why GnawTreeWriter Could Be "The Best"` :169
+- `### 1. Unique Differentiation: AI-Native + Temporal` :171
+- `### 2. Addresses LLM Pain Points Directly` :183
+- `### 3. Production-Ready Foundation` :194
+- `### 4. Extensible Architecture` :202
+- `## What's Needed to Become "The Best"` :211
+- `### Must-Have (Foundation is There ✅)` :213
+- `### High-Priority Enhancements (Next 3 Months)` :222
+- `#### 1. LSP Integration (Add-on)` :224
+- `#### 2. Clone Operation` :232
+- `#### 3. Diff Visualization Improvements` :239
+- `### Medium-Priority Enhancements (6-12 Months)` :246
+- `#### 4. Advanced Refactoring Operations` :248
+- `#### 5. Real-Time Validation` :256
+- `#### 6. Performance Optimization` :263
+- `### Low-Priority / Future (12+ Months)` :270
+- `#### 7. Collaboration Features` :272
+- `#### 8. Advanced AI Integration` :279
+- `#### 9. Plugin System` :286
+- `#### 10. GUI/Web Interface` :293
+- `## Strategic Positioning` :302
+- `### Market Categories` :304
+- `### Unique Selling Proposition (USP)` :322
+- `## Success Metrics` :330
+- `### Short-Term (0-6 Months)` :332
+- `### Medium-Term (6-18 Months)` :339
+- `### Long-Term (18+ Months)` :347
+- `## Conclusion` :357
+
 ## examples/
 
 ### HelloWorld.java (48 rader)
@@ -303,6 +4020,19 @@ _(inga toppnivå-items)_
   - `void greet(String name)` :40
 - `class SimpleGreeter implements Greeter` :43
   - `@Override` :44
+
+### README.md (130 rader)
+- `# Examples — MCP Clients` :1
+- `## Prerequisites` :13
+- `## Quick usage` :22
+- `### Rust example` :24
+- `## Quick scripts & editor tasks (recommended)` :43
+- `### VS Code integration` :64
+- `### Zed, Gemini CLI and other environments` :76
+- `## Developer workflow (suggested)` :87
+- `## CI` :102
+- `## Troubleshooting` :109
+- `## Contributing` :118
 
 ### complex_test.qml (50 rader)
 _(inga toppnivå-items)_
@@ -451,6 +4181,19 @@ _(inga toppnivå-items)_
 
 ## examples/temporal-demo/
 
+### DEVELOPMENT_LOG.md (59 rader)
+- `# Gnaw-Notes Development Log` :1
+- `## Phase 1: Initial Simple Note-taker` :7
+- `### Step 1: Baseline` :10
+- `## Phase 2: Adding Temporal Metadata` :15
+- `### Step 2: Analysis` :18
+- `### Step 3: Injection` :24
+- `### Step 4: Logic Update` :27
+- `## Phase 3: The Time Machine Demo` :36
+- `### Step 5: Restore to Phase 1` :39
+- `## Why is this better than Git?` :51
+- `## History Snapshots` :58
+
 ### notes.py (8 rader)
 - `def save_note(text)` :2
 
@@ -459,8 +4202,33 @@ _(inga toppnivå-items)_
 
 ## extensions/gemini/
 
+### GEMINI.md (36 rader)
+- `# GnawTreeWriter Extension Guidelines` :1
+- `## 🚀 Core Mandate` :5
+- `## 🛠 Workflow` :10
+- `## 💡 Best Practices` :27
+- `## ⚠️ Troubleshooting` :34
+
+### README.md (21 rader)
+- `# GnawTreeWriter Extension for Gemini CLI` :1
+- `## Features` :5
+- `## Installation` :10
+- `## Usage` :17
+
 ### run_mcp.sh (14 rader)
 _(inga toppnivå-items)_
+
+## extensions/vscode/
+
+### README.md (53 rader)
+- `# GnawTreeWriter MCP — VSCode Extension` :1
+- `## Install` :10
+- `### Quick (open folder)` :12
+- `### Permanent (install from source)` :18
+- `### For end users (once published)` :32
+- `## Configuration` :36
+- `## What it does` :44
+- `## License` :51
 
 ## extensions/vscode/src/
 
@@ -474,6 +4242,17 @@ _(inga toppnivå-items)_
 - `function deactivate() {}` :133
 
 ## extensions/zed/
+
+### README.md (148 rader)
+- `# GnawTreeWriter — Zed dev extension (skiss & testinstruktioner)` :1
+- `## Snabböversikt (kort)` :14
+- `## Files som ingår i denna extension-skiss` :58
+- `## Hur fungerar `context_server_command` (koncept)` :68
+- `## Konfiguration och anpassning` :94
+- `## Testing (dev)` :108
+- `## Felsökning` :117
+- `## Säkerhet och CI` :137
+- `## Vill du att jag hjälper vidare?` :143
 
 ### build-dist.sh (215 rader)
 - `usage()` :28
@@ -580,7 +4359,7 @@ _(inga toppnivå-items)_
 ### auth_demo.rs (19 rader)
 _(inga toppnivå-items)_
 
-### cli.rs (8156 rader)
+### cli.rs (8167 rader)
 - `enum McpSubcommands` :28
 - `pub struct Cli` :73
 - `struct CodeIndexArgs<'a>` :112
@@ -661,44 +4440,44 @@ _(inga toppnivå-items)_
   - `fn device_mode_from_config_text(text: &str) -> Option<String>` :5002
   - `fn resolve_index_device_from_config() -> Option<String>` :5016
   - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :5022
-  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5072
-  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5090
-  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5107
-  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5154
-  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5219
-  - `fn handle_debug_hash(content: &str) -> Result<()>` :5264
-  - `fn handle_commands(json: bool) -> Result<()>` :5291
-  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5399
-  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5736
-  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5955
-  - `fn show_visual_diff(` :5981
-  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6055
-  - `fn handle_quick_insert(` :6151
-  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6229
-  - `fn handle_quick_replace(` :6258
-  - `fn handle_rename(` :6323
-  - `fn handle_clone(` :6335
-  - `fn handle_move(` :6412
-  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6511
-  - `fn handle_lint(` :6524
-  - `fn handle_rules_add(` :6649
-  - `fn handle_rules_list() -> Result<()>` :6693
-  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6720
-  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6853
-  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6868
-  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6961
-  - `fn handle_capabilities(json: bool) -> Result<()>` :6973
-  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :6989
-  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7068
-  - `async fn handle_health_check() -> Result<()>` :7241
-- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7476
-- `fn sense_confidence(` :7494
-- `fn print_diff(old: &str, new: &str)` :7523
-- `fn show_hint()` :7536
-- `fn list_nodes(` :7566
-- `fn resolve_content(` :7644
-- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7681
-- `pub fn command_names_for_test() -> Vec<String>` :7722
+  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5083
+  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5101
+  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5118
+  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5165
+  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5230
+  - `fn handle_debug_hash(content: &str) -> Result<()>` :5275
+  - `fn handle_commands(json: bool) -> Result<()>` :5302
+  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5410
+  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5747
+  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5966
+  - `fn show_visual_diff(` :5992
+  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6066
+  - `fn handle_quick_insert(` :6162
+  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6240
+  - `fn handle_quick_replace(` :6269
+  - `fn handle_rename(` :6334
+  - `fn handle_clone(` :6346
+  - `fn handle_move(` :6423
+  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6522
+  - `fn handle_lint(` :6535
+  - `fn handle_rules_add(` :6660
+  - `fn handle_rules_list() -> Result<()>` :6704
+  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6731
+  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6864
+  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6879
+  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6972
+  - `fn handle_capabilities(json: bool) -> Result<()>` :6984
+  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7000
+  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7079
+  - `async fn handle_health_check() -> Result<()>` :7252
+- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7487
+- `fn sense_confidence(` :7505
+- `fn print_diff(old: &str, new: &str)` :7534
+- `fn show_hint()` :7547
+- `fn list_nodes(` :7577
+- `fn resolve_content(` :7655
+- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7692
+- `pub fn command_names_for_test() -> Vec<String>` :7733
 
 ### lib.rs (11 rader)
 _(inga toppnivå-items)_
@@ -725,7 +4504,7 @@ _(inga toppnivå-items)_
 
 ## src/core/
 
-### address.rs (576 rader)
+### address.rs (646 rader)
 - `pub struct NodeRef` :35
 - `impl NodeRef` :43
   - `fn of(n: &TreeNode) -> Self` :44
@@ -733,14 +4512,15 @@ _(inga toppnivå-items)_
 - `fn is_leafish(t: &str) -> bool` :74
 - `fn deepest_at(` :89
 - `fn is_declaration_like(t: &str) -> bool` :130
-- `pub fn at_line(root: &TreeNode, line: usize) -> Option<ResolvedAddress>` :151
-- `pub fn at_position(root: &TreeNode, line: usize, col: usize) -> Option<ResolvedAddress>` :165
-- `pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>` :188
-- `fn is_named_item(t: &str) -> bool` :255
-- `pub fn enclosing_declaration(addr: &ResolvedAddress) -> Option<&NodeRef>` :287
-- `fn is_attached_trivia(t: &str) -> bool` :307
-- `pub fn declaration_for(root: &TreeNode, addr: &ResolvedAddress) -> Option<NodeRef>` :319
-- `fn find_by_path<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :381
+- `pub fn suggest_names(root: &TreeNode, query: &str, cap: usize) -> Vec<(String, usize)>` :157
+- `pub fn at_line(root: &TreeNode, line: usize) -> Option<ResolvedAddress>` :186
+- `pub fn at_position(root: &TreeNode, line: usize, col: usize) -> Option<ResolvedAddress>` :200
+- `pub fn named(root: &TreeNode, kind: &str, name: &str) -> Option<ResolvedAddress>` :223
+- `fn is_named_item(t: &str) -> bool` :290
+- `pub fn enclosing_declaration(addr: &ResolvedAddress) -> Option<&NodeRef>` :322
+- `fn is_attached_trivia(t: &str) -> bool` :342
+- `pub fn declaration_for(root: &TreeNode, addr: &ResolvedAddress) -> Option<NodeRef>` :354
+- `fn find_by_path<'a>(n: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :416
 
 ### age.rs (231 rader)
 - `pub struct LineAge` :31
@@ -956,29 +4736,30 @@ _(inga toppnivå-items)_
 - `pub fn resolve_symbols(conn: &Connection, symbol: &str) -> Result<Vec<SymbolSeed>>` :1013
 - `pub fn impact(` :1030
 
-### code_index.rs (722 rader)
+### code_index.rs (805 rader)
 - `fn item_category(kind: &str) -> Option<&'static str>` :33
-- `fn is_container(kind: &str) -> bool` :84
-- `pub struct IndexItem` :92
-- `pub(crate) const STORED_SIG_CAP: usize = 512` :110
-- `fn truncate_sig(sig: &str, max_len: usize) -> String` :114
-- `fn signature(node: &TreeNode) -> String` :124
-- `pub fn extract_items(root: &TreeNode) -> Vec<IndexItem>` :139
-- `pub fn parse_intros(text: &str) -> (BTreeMap<String, String>, Vec<String>)` :195
-- `pub struct CodeIndexOptions` :233
-- `impl Default for CodeIndexOptions` :240
-  - `fn default() -> Self` :241
-- `pub(crate) fn git_facts(root: &Path) -> (String, bool)` :262
-- `pub fn changed_files_from_git(root: &Path) -> Vec<String>` :286
-- `pub(crate) struct FileIndex` :311
-- `pub(crate) fn canonical_rel_path(root: &Path, path: &Path) -> String` :320
-- `pub(crate) fn render_doc(` :331
-- `fn render_item(i: &IndexItem, max_sig: usize) -> IndexItem` :483
-- `pub fn generate_index(root: &Path, opts: &CodeIndexOptions) -> anyhow::Result<String>` :496
-- `pub fn body_hash(body: &str) -> String` :544
-- `fn split_header_body(doc: &str) -> Option<(&str, &str)>` :550
-- `pub struct CheckResult` :556
-- `pub fn check_index(` :567
+- `fn is_container(kind: &str) -> bool` :91
+- `pub struct IndexItem` :99
+- `pub(crate) const STORED_SIG_CAP: usize = 512` :117
+- `fn truncate_sig(sig: &str, max_len: usize) -> String` :121
+- `fn signature(node: &TreeNode) -> String` :131
+- `pub fn extract_items(root: &TreeNode) -> Vec<IndexItem>` :146
+- `fn collect_sections(children: &[TreeNode], out: &mut Vec<IndexItem>)` :214
+- `pub fn parse_intros(text: &str) -> (BTreeMap<String, String>, Vec<String>)` :237
+- `pub struct CodeIndexOptions` :275
+- `impl Default for CodeIndexOptions` :282
+  - `fn default() -> Self` :283
+- `pub(crate) fn git_facts(root: &Path) -> (String, bool)` :304
+- `pub fn changed_files_from_git(root: &Path) -> Vec<String>` :328
+- `pub(crate) struct FileIndex` :353
+- `pub(crate) fn canonical_rel_path(root: &Path, path: &Path) -> String` :362
+- `pub(crate) fn render_doc(` :373
+- `fn render_item(i: &IndexItem, max_sig: usize) -> IndexItem` :525
+- `pub fn generate_index(root: &Path, opts: &CodeIndexOptions) -> anyhow::Result<String>` :538
+- `pub fn body_hash(body: &str) -> String` :586
+- `fn split_header_body(doc: &str) -> Option<(&str, &str)>` :592
+- `pub struct CheckResult` :598
+- `pub fn check_index(` :609
 
 ### code_index_coverage.rs (717 rader)
 - `pub struct TypeCoverage` :27
@@ -993,7 +4774,7 @@ _(inga toppnivå-items)_
 - `pub fn measure_scoped(conn: &Connection, scope: Option<&str>) -> Result<CoverageReport>` :197
 - `fn relations_total(conn: &Connection, scope: &str) -> anyhow::Result<i64>` :487
 
-### code_index_db.rs (2190 rader)
+### code_index_db.rs (2225 rader)
 - `pub const EXTRACTOR_VERSION: &str = "7"` :57
 - `const SCHEMA_VERSION: i32 = 4` :59
 - `const BUSY_TIMEOUT_MS: u64 = 5000` :60
@@ -1003,51 +4784,52 @@ _(inga toppnivå-items)_
 - `pub(crate) const IDENTITY_SCHEME_VERSION: &str = "1"` :146
 - `const SCHEMA_V4: &str = r#"` :153
 - `pub struct RefreshStats` :219
-- `pub struct RelationDelta` :245
-- `pub struct DbRun` :261
-- `pub fn db_path(root: &Path) -> PathBuf` :271
-- `pub fn resolve_index_root(root: &Path) -> PathBuf` :278
-- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :298
-- `fn open_and_migrate(path: &Path) -> Result<Connection>` :304
-- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :316
-- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :353
-- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :407
-- `pub fn open_existing(root: &Path) -> Result<Connection>` :443
-- `pub struct StoreStatus` :489
-- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :496
-- `fn store_is_newer(store: &str, mine: &str) -> bool` :519
-- `fn generation_key(opts: &CodeIndexOptions) -> String` :526
-- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :537
-- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :546
-- `fn upsert_file(` :557
-- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :610
-- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :632
-- `fn diff_relations(` :643
-- `pub fn refresh(` :702
-- `pub(crate) fn record_revision(` :889
-- `pub fn upsert_prose(` :955
-- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :985
-- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1096
-- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1126
-- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1140
-- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1182
-- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1247
-- `pub fn render(` :1260
-- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1274
-- `fn store_entities_relations(` :1323
-- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1389
-- `pub fn mark_stale(root: &Path, file_path: &str)` :1467
-- `pub fn content_hash(path: &Path) -> Option<String>` :1489
-- `pub fn is_stale(root: &Path, file: &str) -> bool` :1498
-- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1517
-- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1538
-- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1563
-- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1589
-- `pub fn load_relations_filtered(` :1602
-- `pub fn load_symbols_filtered(` :1651
-- `pub fn load_map(` :1687
-- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1757
-- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1763
+- `pub struct RelationDelta` :251
+- `pub struct DbRun` :267
+- `pub fn db_path(root: &Path) -> PathBuf` :277
+- `pub fn resolve_index_root(root: &Path) -> PathBuf` :284
+- `fn sidecar(path: &Path, suffix: &str) -> PathBuf` :304
+- `fn open_and_migrate(path: &Path) -> Result<Connection>` :310
+- `pub(crate) fn migrate_connection(conn: &Connection) -> Result<()>` :322
+- `fn repair_prose_columns(conn: &Connection) -> Result<()>` :359
+- `pub fn open_or_recreate(root: &Path) -> Result<(Connection, bool)>` :413
+- `pub fn open_existing(root: &Path) -> Result<Connection>` :449
+- `pub struct StoreStatus` :495
+- `pub fn store_status(root: &Path) -> Option<StoreStatus>` :502
+- `fn store_is_newer(store: &str, mine: &str) -> bool` :525
+- `fn generation_key(opts: &CodeIndexOptions) -> String` :532
+- `fn meta_get(conn: &Connection, key: &str) -> Result<Option<String>>` :543
+- `pub fn excluded_by_extension(conn: &Connection) -> Result<Option<String>>` :555
+- `fn meta_set(conn: &Connection, key: &str, value: &str) -> Result<()>` :559
+- `fn upsert_file(` :570
+- `fn agg_relations(conn: &Connection, file: &str) -> Result<BTreeMap<String, (i64, i64)>>` :623
+- `fn resolution_of(resolved: i64, count: i64) -> &'static str` :645
+- `fn diff_relations(` :656
+- `pub fn refresh(` :715
+- `pub(crate) fn record_revision(` :924
+- `pub fn upsert_prose(` :990
+- `pub(crate) fn sweep_prose_freshness(conn: &mut Connection) -> Result<()>` :1020
+- `pub fn load_prose(conn: &Connection, path: Option<&str>) -> Result<Vec<serde_json::Value>>` :1131
+- `pub fn file_hash(conn: &Connection, path: &str) -> Option<String>` :1161
+- `pub fn prose_summary(conn: &Connection, producer_available: bool) -> serde_json::Value` :1175
+- `pub(crate) fn load_index(conn: &Connection) -> Result<Vec<FileIndex>>` :1217
+- `fn load_warnings(conn: &Connection) -> Result<Vec<String>>` :1282
+- `pub fn render(` :1295
+- `pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun>` :1309
+- `fn store_entities_relations(` :1358
+- `fn resolve_unresolved_in_db(conn: &Connection) -> Result<()>` :1424
+- `pub fn mark_stale(root: &Path, file_path: &str)` :1502
+- `pub fn content_hash(path: &Path) -> Option<String>` :1524
+- `pub fn is_stale(root: &Path, file: &str) -> bool` :1533
+- `pub fn stale_files(root: &Path) -> std::collections::BTreeSet<String>` :1552
+- `pub fn load_entities(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1573
+- `pub fn load_items(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1598
+- `pub fn load_relations(conn: &Connection, prefix: Option<&str>) -> Result<Vec<serde_json::Value>>` :1624
+- `pub fn load_relations_filtered(` :1637
+- `pub fn load_symbols_filtered(` :1686
+- `pub fn load_map(` :1722
+- `pub fn load_symbols(conn: &Connection) -> Result<Vec<serde_json::Value>>` :1792
+- `pub fn is_busy_error(err: &anyhow::Error) -> bool` :1798
 
 ### composite.rs (205 rader)
 - `pub enum CompositeVerdict` :38
@@ -1069,17 +4851,17 @@ _(inga toppnivå-items)_
 - `pub enum ContentSource<'a>` :16
 - `pub fn create(path: &Path, source: ContentSource<'_>) -> Result<usize>` :27
 
-### curator.rs (709 rader)
+### curator.rs (710 rader)
 - `pub enum CurationStrategy` :22
 - `impl CurationStrategy` :33
   - `pub fn parse(s: &str) -> Self` :34
 - `pub struct CuratedFile` :46
 - `pub struct CuratedContext` :61
 - `pub fn curate_context(` :73
-- `fn score_by_relevance(files: &[PathBuf], root: &Path, task: &str) -> Vec<CuratedFile>` :188
-- `fn score_by_recent_changes(files: &[PathBuf], root: &Path) -> Vec<CuratedFile>` :256
-- `fn score_by_dependencies(files: &[PathBuf], root: &Path, target: &str) -> Vec<CuratedFile>` :303
-- `fn check_if_definition(tree: &TreeNode, target: &str) -> bool` :382
+- `fn score_by_relevance(files: &[PathBuf], root: &Path, task: &str) -> Vec<CuratedFile>` :189
+- `fn score_by_recent_changes(files: &[PathBuf], root: &Path) -> Vec<CuratedFile>` :257
+- `fn score_by_dependencies(files: &[PathBuf], root: &Path, target: &str) -> Vec<CuratedFile>` :304
+- `fn check_if_definition(tree: &TreeNode, target: &str) -> bool` :383
 
 ### daemon_identity.rs (331 rader)
 - `pub struct DaemonIdentity` :32
@@ -1738,7 +5520,7 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (614 rader)
+### text_edit.rs (648 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
 - `impl TextReplacement` :125
@@ -1754,9 +5536,10 @@ _(inga toppnivå-items)_
 - `impl From<anyhow::Error> for TextEditError` :219
   - `fn from(e: anyhow::Error) -> Self` :220
 - `pub fn apply_text_replacement(` :231
-- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :306
-- `pub struct LineInsertArgs<'a>` :335
-- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :362
+- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :313
+- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :329
+- `pub struct LineInsertArgs<'a>` :358
+- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :385
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
@@ -1960,7 +5743,7 @@ _(inga toppnivå-items)_
 - `pub fn apply_batch(operation: BatchOperation) -> Result<BatchResult>` :29
 - `pub struct BatchResult` :90
 
-### gnaw_sense.rs (977 rader)
+### gnaw_sense.rs (987 rader)
 - `pub struct GnawSenseBroker` :12
 - `pub(crate) fn truncate_preview(s: &str, max_chars: usize) -> String` :33
 - `const MAX_EMBED_NODES: usize = 24` :47
@@ -1994,8 +5777,8 @@ _(inga toppnivå-items)_
   - `fn get_current_index(&self, path: &str) -> usize` :613
   - `async fn index_file_cached(` :630
   - `async fn index_file_from_content(` :675
-  - `async fn index_file(` :725
-  - `fn extract_name_from_preview(&self, preview: &str) -> Option<String>` :776
+  - `async fn index_file(` :730
+  - `fn extract_name_from_preview(&self, preview: &str) -> Option<String>` :786
 
 ### harmony.rs (364 rader)
 - `pub struct Harmony` :21
@@ -2075,21 +5858,21 @@ _(inga toppnivå-items)_
 - `fn find_node_containing_line<'a>(` :981
 - `fn parse_edit_proposal(s: &str) -> Option<(usize, String)>` :1009
 
-### project_indexer.rs (337 rader)
+### project_indexer.rs (352 rader)
 - `pub struct ProjectIndexer` :10
 - `pub struct IndexReport` :18
-- `impl ProjectIndexer` :29
-  - `pub fn new(project_root: &Path) -> Result<Self>` :30
-  - `pub async fn index_all_report(&self, target_path: &Path) -> Result<IndexReport>` :42
-  - `fn trace_file(report: &IndexReport, file: &str)` :160
-  - `fn report_progress(report: &IndexReport)` :166
-  - `pub async fn index_all(&self, target_path: &Path) -> Result<usize>` :180
-  - `fn extract_module_doc(content: &str) -> String` :188
-- `pub(crate) fn extract_module_doc_pub(content: &str) -> String` :200
-- `impl ProjectIndexer` :217
-  - `fn cap_pending(pending: &mut Vec<(String, String, String)>) -> usize` :227
-  - `fn collect_pending(node: &TreeNode, acc: &mut Vec<(String, String, String)>)` :237
-  - `fn chunk_text(text: &str, size: usize, overlap: usize) -> Vec<String>` :268
+- `impl ProjectIndexer` :34
+  - `pub fn new(project_root: &Path) -> Result<Self>` :35
+  - `pub async fn index_all_report(&self, target_path: &Path) -> Result<IndexReport>` :47
+  - `fn trace_file(report: &IndexReport, file: &str)` :167
+  - `fn report_progress(report: &IndexReport)` :173
+  - `pub async fn index_all(&self, target_path: &Path) -> Result<usize>` :187
+  - `fn extract_module_doc(content: &str) -> String` :195
+- `pub(crate) fn extract_module_doc_pub(content: &str) -> String` :207
+- `impl ProjectIndexer` :224
+  - `fn cap_pending(pending: &mut Vec<(String, String, String)>) -> usize` :234
+  - `fn collect_pending(node: &TreeNode, acc: &mut Vec<(String, String, String)>)` :244
+  - `fn chunk_text(text: &str, size: usize, overlap: usize) -> Vec<String>` :283
 
 ### prompts.rs (174 rader)
 - `pub fn explain_prompt(file_path: &str, node_type: &str, node_content: &str) -> String` :7
@@ -2190,9 +5973,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (9048 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :8961
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :8976
+### mod.rs (9135 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9048
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9063
 
 ## src/parser/
 
@@ -2217,6 +6000,12 @@ _(inga toppnivå-items)_
 - `impl ParserEngineLegacy for CParser` :64
   - `fn parse_legacy(&self, source_code: &str) -> anyhow::Result<TreeNode>` :65
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :81
+
+### caps.rs (102 rader)
+- `pub fn structural_index_extensions() -> Vec<&'static str>` :30
+- `pub fn semantic_index_extensions() -> Vec<&'static str>` :40
+- `pub fn project_file_extensions() -> Vec<&'static str>` :50
+- `pub fn source_code_extensions() -> Vec<&'static str>` :59
 
 ### cmake.rs (33 rader)
 - `pub struct CMakeParser` :11
@@ -2326,7 +6115,7 @@ _(inga toppnivå-items)_
   - `fn parse_legacy(&self, source_code: &str) -> anyhow::Result<TreeNode>` :65
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :81
 
-### javascript.rs (82 rader)
+### javascript.rs (84 rader)
 - `pub struct JavaScriptParser` :5
 - `impl Default for JavaScriptParser` :7
   - `fn default() -> Self` :8
@@ -2335,8 +6124,8 @@ _(inga toppnivå-items)_
 - `impl ParserEngineLegacy for JavaScriptParser` :19
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :20
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :36
-- `impl JavaScriptParser` :41
-  - `fn build_tree(node: &tree_sitter::Node, source: &str, path: String) -> Result<TreeNode>` :42
+- `impl JavaScriptParser` :43
+  - `fn build_tree(node: &tree_sitter::Node, source: &str, path: String) -> Result<TreeNode>` :44
 
 ### json.rs (98 rader)
 - `pub struct JsonParser` :5
@@ -2381,33 +6170,34 @@ _(inga toppnivå-items)_
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :26
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :30
 
-### mod.rs (564 rader)
-- `pub struct TreeNode` :41
-- `pub fn char_col_pair(source: &str, start_byte: usize, end_byte: usize) -> (usize, usize)` :59
-- `pub fn tree_from_ts_node(node: &tree_sitter::Node, source: &str, path: String) -> TreeNode` :75
-- `pub fn parse_with_tree_sitter(` :111
-- `impl TreeNode` :124
-  - `pub fn find_path(&self, target_path: &str) -> Option<&TreeNode>` :126
-  - `pub fn get_name(&self) -> Option<String>` :140
-  - `pub fn find_node_at_line(&self, line: usize) -> Option<&TreeNode>` :228
-  - `pub fn find_parent_at_line(&self, line: usize) -> &TreeNode` :248
-- `pub trait ParserEngine` :299
-- `pub fn to_parse_result<T>(res: anyhow::Result<T>) -> ParseResult<T>` :312
-- `pub fn validate_file_detailed(path: &std::path::Path) -> Result<ValidationReport, SyntaxError>` :338
-- `pub struct ValidationReport` :389
-- `impl ValidationReport` :395
-  - `pub fn is_clean(&self) -> bool` :397
-- `pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError>` :402
-- `pub struct LegacyParserWrapper<P: ParserEngineLegacy>` :407
-- `impl<P: ParserEngineLegacy> LegacyParserWrapper<P>` :411
-  - `pub fn new(inner: P) -> Self` :412
-- `impl<P: ParserEngineLegacy> ParserEngine for LegacyParserWrapper<P>` :417
-  - `fn parse(&self, code: &str) -> ParseResult<TreeNode>` :418
-  - `fn get_supported_extensions(&self) -> Vec<&'static str>` :421
-- `pub trait ParserEngineLegacy` :426
-- `pub fn get_parser(file_path: &Path) -> anyhow::Result<Box<dyn ParserEngine>>` :430
-- `fn parser_for_special_filename(file_path: &Path) -> Option<Box<dyn ParserEngine>>` :513
-- `pub fn get_parser_for_language(language: &str) -> anyhow::Result<Box<dyn ParserEngine>>` :532
+### mod.rs (614 rader)
+- `pub struct TreeNode` :42
+- `pub fn char_col_pair(source: &str, start_byte: usize, end_byte: usize) -> (usize, usize)` :60
+- `pub fn tree_from_ts_node(node: &tree_sitter::Node, source: &str, path: String) -> TreeNode` :76
+- `pub fn parse_with_tree_sitter(` :112
+- `impl TreeNode` :125
+  - `pub fn find_path(&self, target_path: &str) -> Option<&TreeNode>` :127
+  - `pub fn get_name(&self) -> Option<String>` :141
+  - `pub fn find_node_at_line(&self, line: usize) -> Option<&TreeNode>` :229
+  - `pub fn find_parent_at_line(&self, line: usize) -> &TreeNode` :249
+- `pub trait ParserEngine` :300
+- `pub fn to_parse_result<T>(res: anyhow::Result<T>) -> ParseResult<T>` :313
+- `pub fn validate_file_detailed(path: &std::path::Path) -> Result<ValidationReport, SyntaxError>` :339
+- `pub struct ValidationReport` :390
+- `impl ValidationReport` :396
+  - `pub fn is_clean(&self) -> bool` :398
+- `pub fn validate_file(path: &std::path::Path) -> Result<usize, SyntaxError>` :403
+- `pub struct LegacyParserWrapper<P: ParserEngineLegacy>` :408
+- `impl<P: ParserEngineLegacy> LegacyParserWrapper<P>` :412
+  - `pub fn new(inner: P) -> Self` :413
+- `impl<P: ParserEngineLegacy> ParserEngine for LegacyParserWrapper<P>` :418
+  - `fn parse(&self, code: &str) -> ParseResult<TreeNode>` :419
+  - `fn get_supported_extensions(&self) -> Vec<&'static str>` :422
+- `pub trait ParserEngineLegacy` :427
+- `pub fn get_parser(file_path: &Path) -> anyhow::Result<Box<dyn ParserEngine>>` :431
+- `pub fn registered_extensions() -> Vec<&'static str>` :508
+- `fn parser_for_special_filename(file_path: &Path) -> Option<Box<dyn ParserEngine>>` :563
+- `pub fn get_parser_for_language(language: &str) -> anyhow::Result<Box<dyn ParserEngine>>` :582
 
 ### php.rs (82 rader)
 - `pub struct PhpParser` :5
@@ -2431,7 +6221,7 @@ _(inga toppnivå-items)_
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :26
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :30
 
-### python.rs (117 rader)
+### python.rs (121 rader)
 - `pub struct PythonParser` :3
 - `impl Default for PythonParser` :5
   - `fn default() -> Self` :6
@@ -2557,7 +6347,7 @@ _(inga toppnivå-items)_
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :26
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :30
 
-### typescript.rs (82 rader)
+### typescript.rs (84 rader)
 - `pub struct TypeScriptParser` :5
 - `impl Default for TypeScriptParser` :7
   - `fn default() -> Self` :8
@@ -2566,8 +6356,8 @@ _(inga toppnivå-items)_
 - `impl ParserEngineLegacy for TypeScriptParser` :19
   - `fn parse_legacy(&self, code: &str) -> anyhow::Result<TreeNode>` :20
   - `fn get_supported_extensions(&self) -> Vec<&'static str>` :36
-- `impl TypeScriptParser` :41
-  - `fn build_tree(node: &tree_sitter::Node, source: &str, path: String) -> Result<TreeNode>` :42
+- `impl TypeScriptParser` :43
+  - `fn build_tree(node: &tree_sitter::Node, source: &str, path: String) -> Result<TreeNode>` :44
 
 ### xml.rs (609 rader)
 - `pub struct XmlParser` :4
@@ -2609,6 +6399,9 @@ _(inga toppnivå-items)_
 - `fn main() {}` :1
 
 ## test_dir/
+
+### file1.md (3 rader)
+- `# Header` :1
 
 ### file2.css (2 rader)
 _(inga toppnivå-items)_
