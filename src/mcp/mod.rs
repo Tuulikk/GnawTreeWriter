@@ -2149,7 +2149,7 @@ pub mod mcp_server {
             json!({
                 "name": "batch",
                 "title": "Apply batch operations atomically",
-                "description": "Apply a batch of AST edit operations from a batch JSON file atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op) — ideal for mechanical coverage-style line inserts across many tests. See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
+                "description": "Apply a batch of AST edit operations from a batch JSON file atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. The `file` argument is the PATH to a JSON spec file on disk — there is no inline-operations form (2026-12-05 issue log: two detours before the file requirement was found). Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\"|\"replace_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op) — ideal for mechanical coverage-style line inserts across many tests; \"replace_text\" applies the quick_replace core (atomic multi-site text replacement, optional per-file expected_matches — a mismatch refuses the whole batch). See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -5091,6 +5091,58 @@ structured \"node\" field for the whole tree",
         }
     }
 
+    /// Per-class machine codes for the shared text-edit core's refusals
+    /// (audit 2026-12-05, R1). `core::text_edit::TextEditError` was designed
+    /// for exactly this — its doc says the MCP layer attaches a code per
+    /// class — but both quick tools flattened every refusal to ONE code, so
+    /// an agent could not tell "stale anchor" from "wrong count" without
+    /// parsing prose (the measured failure mode of the 2026-12-05 session).
+    /// `None` means "no dedicated class": the caller keeps its per-tool
+    /// catch-all code. Codes are append-only (docs/ERROR_CODES.md); the two
+    /// REFUSED codes stay as that catch-all.
+    fn text_edit_error_code(err: &crate::core::text_edit::TextEditError) -> Option<&'static str> {
+        use crate::core::text_edit::TextEditError;
+        match err {
+            TextEditError::NotFound { .. } => Some("E_TEXT_ANCHOR_NOT_FOUND"),
+            TextEditError::Identical => Some("E_TEXT_IDENTICAL_REPLACEMENT"),
+            TextEditError::MatchCountMismatch { .. } => Some("E_TEXT_MATCH_COUNT"),
+            TextEditError::WouldBreakSyntax { .. } => Some("E_TEXT_WOULD_BREAK_SYNTAX"),
+            TextEditError::Other(_) => None,
+        }
+    }
+
+    /// Structured facts riding alongside the code (audit 2026-12-05, R1):
+    /// integrations branch on `code`, these fields answer "why" without
+    /// re-reading prose. ERROR-PATH ONLY — the success path already carries
+    /// diff + counters. The file is re-read because the core's error
+    /// variants deliberately do not carry content; a failed re-read simply
+    /// omits the file-derived fields.
+    ///
+    /// Deliberately NOT included (audit §5.3, close-match-hint limit):
+    /// nearest-anchor or occurrence-line hints — a fuzzy "closest match"
+    /// must never steer toward an approximate edit, and for regex anchors
+    /// (`quick_insert`) line membership is not even well defined.
+    fn text_edit_error_data(err: &crate::core::text_edit::TextEditError, file_path: &str) -> Value {
+        use crate::core::text_edit::TextEditError;
+        match err {
+            TextEditError::Identical => json!({"old_equals_new": true}),
+            TextEditError::MatchCountMismatch { expected, actual } => {
+                json!({"expected": expected, "actual": actual})
+            }
+            TextEditError::WouldBreakSyntax { detail } => json!({"detail": detail}),
+            TextEditError::NotFound { .. } => {
+                let mut data = json!({});
+                if let Ok(content) = std::fs::read_to_string(file_path) {
+                    data["file_lines"] = json!(content.lines().count());
+                    data["file_content_hash"] =
+                        json!(format!("{:x}", md5::compute(content.as_bytes())));
+                }
+                data
+            }
+            TextEditError::Other(_) => json!({}),
+        }
+    }
+
     /// MCP surface for line-anchored insertion — the insertion counterpart to
     /// quick_replace, over the SAME shared core (`core::text_edit`), so undo
     /// covers it exactly like every other write.
@@ -5137,7 +5189,10 @@ structured \"node\" field for the whole tree",
                     })),
                 )
             }
-            Err(e) => tool_error_code(e.to_string(), "E_TEXT_INSERT_REFUSED"),
+            Err(e) => {
+                let code = text_edit_error_code(&e).unwrap_or("E_TEXT_INSERT_REFUSED");
+                tool_error_with_data(e.to_string(), code, text_edit_error_data(&e, file_path))
+            }
         }
     }
 
@@ -5232,7 +5287,10 @@ structured \"node\" field for the whole tree",
                     })),
                 )
             }
-            Err(e) => tool_error_code(e.to_string(), "E_TEXT_REPLACE_REFUSED"),
+            Err(e) => {
+                let code = text_edit_error_code(&e).unwrap_or("E_TEXT_REPLACE_REFUSED");
+                tool_error_with_data(e.to_string(), code, text_edit_error_data(&e, file_path))
+            }
         }
     }
 
@@ -9032,6 +9090,85 @@ use get_skeleton or list_nodes to see the names that exist"
             );
             assert!(result["data"].is_object());
             assert!(result["data"]["estimated_tokens"].is_u64());
+        }
+    }
+
+    #[cfg(test)]
+    mod text_edit_error_code_tests {
+        use super::*;
+
+        fn code_of(result: &Value) -> String {
+            result["code"].as_str().unwrap_or_default().to_string()
+        }
+
+        /// Two occurrences of `alpha` — enough for both the count and the
+        /// identical classes to fire deterministically.
+        fn write_sample(dir: &std::path::Path) -> String {
+            let fp = dir.join("sample.rs");
+            std::fs::write(&fp, "fn alpha() {}\nfn alpha() {}\n").unwrap();
+            fp.to_str().unwrap().to_string()
+        }
+
+        /// Audit 2026-12-05 R1: each refusal class gets its own code, so an
+        /// agent branches on `code` instead of interpreting prose — the
+        /// measured failure mode was four classes behind ONE code.
+        #[test]
+        fn quick_replace_maps_every_refusal_class_to_its_own_code() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = write_sample(dir.path());
+
+            // NotFound: the anchor is not in the file at all.
+            let res = handle_quick_replace_mcp(&fp, "fn missing() {}", "fn x() {}", None, false);
+            assert_eq!(res["isError"], json!(true));
+            assert_eq!(code_of(&res), "E_TEXT_ANCHOR_NOT_FOUND");
+            assert!(
+                res["file_content_hash"].is_string() && res["file_lines"].is_u64(),
+                "file fingerprint must ride with the code: {}",
+                res
+            );
+
+            // Identical: a no-op replacement.
+            let res = handle_quick_replace_mcp(&fp, "alpha", "alpha", None, false);
+            assert_eq!(code_of(&res), "E_TEXT_IDENTICAL_REPLACEMENT");
+            assert_eq!(res["old_equals_new"], json!(true));
+
+            // MatchCountMismatch: expected_matches disagrees with reality.
+            let res = handle_quick_replace_mcp(&fp, "alpha", "beta", Some(5), false);
+            assert_eq!(code_of(&res), "E_TEXT_MATCH_COUNT");
+            assert_eq!(res["expected"], json!(5));
+            assert_eq!(res["actual"], json!(2));
+
+            // WouldBreakSyntax: the result would not parse.
+            let res = handle_quick_replace_mcp(&fp, "alpha() {}", "alpha() {", None, false);
+            assert_eq!(code_of(&res), "E_TEXT_WOULD_BREAK_SYNTAX");
+            assert!(res["detail"].is_string());
+
+            // Other keeps the per-tool catch-all (append-only contract).
+            let res = handle_quick_replace_mcp(&fp, "", "x", None, false);
+            assert_eq!(code_of(&res), "E_TEXT_REPLACE_REFUSED");
+        }
+
+        /// quick_insert shares the core, so the shared classes map to the
+        /// SAME codes; its own catch-all stays for insert-specific refusals.
+        #[test]
+        fn quick_insert_shares_class_codes_and_keeps_its_catch_all() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = write_sample(dir.path());
+
+            // NotFound (literal anchor absent).
+            let res =
+                handle_quick_insert_mcp(&fp, "fn missing() {", "x", false, false, false, true);
+            assert_eq!(code_of(&res), "E_TEXT_ANCHOR_NOT_FOUND");
+
+            // unique with several matches -> the shared count class.
+            let res = handle_quick_insert_mcp(&fp, "fn alpha", "x", true, false, false, true);
+            assert_eq!(code_of(&res), "E_TEXT_MATCH_COUNT");
+            assert_eq!(res["expected"], json!(1));
+            assert_eq!(res["actual"], json!(2));
+
+            // Empty anchor -> insert-specific Other -> catch-all preserved.
+            let res = handle_quick_insert_mcp(&fp, "", "x", false, false, false, true);
+            assert_eq!(code_of(&res), "E_TEXT_INSERT_REFUSED");
         }
     }
 }

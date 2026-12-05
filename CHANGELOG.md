@@ -8,6 +8,32 @@ positionella parametrar (`file_path`, `anchor`, `literal`, `content`,
 (clippy too_many_arguments). Positionella anropare i lib-konsumenter måste
 uppdateras; MCP- och CLI-ytorna ändras endast med nyckeln `literal` (nedan).
 
+### Added — Per-klass felkoder för quick_replace/quick_insert + batch-doc-sync (2026-12-05)
+
+Audit 2026-12-05 (`docs/AGENT_TOOL_AUDIT_2026-12-05.md`, R1 + R5). Den delade
+kärnan `TextEditError` var designad för per-klass-koder (dess doc säger att
+MCP-lagret kan bifoga en kod), men båda quick-verktygen krossade alla
+nekar till EN kod — fyra åtskilda klasser med fyra olika motåtgärder bakom
+`E_TEXT_REPLACE_REFUSED`/`E_TEXT_INSERT_REFUSED`, vilket tvingade
+fritexttolkning (det uppmätta felmodet). Nu, per nekarlass:
+
+* `E_TEXT_ANCHOR_NOT_FOUND` — söktext/ankareens 0 träffar; svaret bär
+  `file_content_hash` + `file_lines` (färsk fingeravtryck för omläsning).
+* `E_TEXT_IDENTICAL_REPLACEMENT` — `old_string` == `new_string` (no-op).
+* `E_TEXT_MATCH_COUNT` — `expected_matches` skiljer sig åt eller `unique`
+  fann flera; svaret bär `expected`/`actual`.
+* `E_TEXT_WOULD_BREAK_SYNTAX` — resultatet skulle lämna filen omöjlig att
+  parsa; svaret bär `detail`.
+
+De två REFUSED-koderna behålls som per-verktygs catch-alls för `Other`
+(append-only-kontraktet i `docs/ERROR_CODES.md`). Medvetet EJ med:
+nearest-anchor-/occurrence-line-hints — en close-match-hint får aldrig styra
+mot en ungefärlig ändring. Batch-sync (R5): katalogbeskrivningen för `batch`
+säger uttryckligen att `file` är en sökväg till en spec-fil (ingen
+inline-form) och listar `replace_text`; `BATCH_USAGE.md` har fått en
+replace_text-sektion, uppdaterad operationstyp-lista och en not om
+namnförvirringen kring `file` (sökväg i anropet vs målfil i specen).
+
 ### Added — Markdown i hela index-/sökkedjan + capability-registret (2026-12-02)
 
 Markdown var fullt parserad sedan 0.x, men osynlig för allt UTANför editorn:

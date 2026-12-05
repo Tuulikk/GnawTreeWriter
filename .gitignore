@@ -21,6 +21,7 @@ mcp_test.log
 !evals/*.json
 !extensions/gemini/gemini-extension.json
 !.github/hooks/*.json
+!docs/tool-selection-matrix.json
 
 # GnawGuard Auto-ignore
 GnawData/

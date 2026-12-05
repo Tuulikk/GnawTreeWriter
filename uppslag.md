@@ -13,6 +13,44 @@
 
 ---
 
+## 2026-12-05 — Auditvågen: per-klass felkoder (R1) + batch-doc-sync (R5); R2–R6 förslag endast
+
+**Påstående:** auditen (`docs/AGENT_TOOL_AUDIT_2026-12-05.md`) fastslog att
+quick_replace/quick_insert krossade fyra åtskilda nekarlasser till EN kod —
+ett uppmätt felmode (fyra klasser bakom en kod, fritexttolkning). Fixat:
+varje klass har egen kod (`E_TEXT_ANCHOR_NOT_FOUND`,
+`E_TEXT_IDENTICAL_REPLACEMENT`, `E_TEXT_MATCH_COUNT`,
+`E_TEXT_WOULD_BREAK_SYNTAX`) + struktur (file_content_hash/file_lines,
+expected/actual, detail); `E_TEXT_REPLACE_REFUSED`/`E_TEXT_INSERT_REFUSED`
+behålls som catch-alls (append-only-kontraktet). BATCH_USAGE.md +
+katalogbeskrivningen speglar nu binären (replace_text + filkravet). Bevis:
+`text_edit_error_code_tests` (2 test, hermetiska tempfile) +
+`integration_error_codes_documented` (båda riktningarna) gröna; clippy
+`-D warnings` ren.
+
+**Kvar (dokumenterat, inte gömt):**
+- R2–R4 och R6 i auditdokumentet är FÖRSLAG — beskrivna INNAN
+  implementation, inte byggda (breda skills/hooks/arkitekturändringar kräver
+  operatörens godkännande).
+- Host-meddelandet "- file: Missing key" kan GTW inte fixa (OpenCode Code
+  Mode:s schemavalidering — grep-verifierat frånvarande i GTW:s källa);
+  triage-not i issue-loggens 2026-12-05-post.
+- Close-match-hints (nearest_anchors/occurrence_lines) medvetet INTE
+  byggda — en hint får aldrig peka mot en ungefärlig ändring (audit §5.3).
+- M13-posten i `GTW_MCP_ISSUE_LOG.md` (annan agents GnawRelay-session,
+  mtime 14:41 före denna session) committad med ärlig härkomst +
+  triage-tillägg — repots tillstånd är gemensamt ägt.
+
+**Verifiering:** hel svit + commit-build-gaten (`RESULT ok`); MCP-ytan
+bevisad via testerna, CLI-ytan oförändrad av R1 (felkoderna är MCP-kontrakt —
+CLI renderar humana meddelanden via anyhow, samma core under).
+
+**Om fel:** sync-testet är grinden — saknas en kod i någon riktning faller
+det; får TextEditError en ny variant tvingar `text_edit_error_code`:s
+utmattande match ett medvetet val (ny kod eller medveten catch-all).
+
+---
+
 ## 2026-12-02 — Markdown-adoptionen: genomförd, fyra trådar kvar (belagt, medvetet deferat)
 
 **Påstående:** Markdown täcker nu orientering/navigering/sökning/redigering/

@@ -60,6 +60,11 @@ gnawtreewriter diff-to-batch <diff_file> [--output <batch.json>] [--preview]
 }
 ```
 
+> **Naming note (2026-12-05 issue log):** the MCP `batch` tool's `file`
+> argument is the PATH to the spec file described here, while the `file`
+> key INSIDE each operation names the TARGET file to edit. Same word, two
+> roles — the tool description states the file requirement explicitly.
+
 ### insert_text — anchored text splices
 
 `insert_text` targets TEXT, not node paths: it finds the UNIQUE
@@ -86,6 +91,37 @@ gnawtreewriter batch ops.json --preview
 gnawtreewriter batch ops.json
 ```
 
+### replace_text — atomic multi-site text replacement
+
+`replace_text` reuses the SAME core as the standalone `quick_replace`
+tool (`core::text_edit::apply_text_replacement`), so batch and
+single-file replacement cannot diverge in validation or safety.
+
+- **Fields:** `file`, `old_string`, `new_string`, and optional
+  `expected_matches` (per file).
+- **Absent `expected_matches`:** replace EVERY occurrence in the file.
+- **Present `expected_matches`:** a checked assertion — a mismatch
+  refuses the whole batch (nothing is written).
+- **Same guards as every op:** an absent anchor, an identical
+  replacement, or a result that would not parse rejects the entire
+  batch before any write; preview shows the combined diff.
+
+Why this op exists: a mechanical multi-site change is often "replace
+this repeated call shape in three files, atomically" — N separate
+`quick_replace` calls have no all-or-nothing, and N node edits must
+each carry a whole function body.
+
+Usage (one operation):
+```json
+{
+  "type": "replace_text",
+  "file": "src/lib.rs",
+  "old_string": "use old_crate::Thing;",
+  "new_string": "use new_crate::Thing;",
+  "expected_matches": 1
+}
+```
+
 ## When to Use Which Approach
 
 ### Use Batch Operations When:
@@ -109,9 +145,11 @@ gnawtreewriter batch ops.json
 ## Operation Types
 
 ### Batch Operation Types
-1. **Edit**: Replace node content
+1. **Edit**: Replace node content (AST path)
 2. **Insert**: Add new content at position (0=top, 1=bottom, 2=after props)
 3. **Delete**: Remove a node
+4. **Insert_text**: Splice raw content around a UNIQUE text anchor (see above)
+5. **Replace_text**: Text-anchored replacement via the quick_replace core (see above)
 
 ### Quick Command Modes
 1. **Node-Edit**: AST-based editing at specific node path
