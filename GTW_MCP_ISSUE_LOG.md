@@ -2767,6 +2767,61 @@ first_changed_line, caps-driftvakter), hel svit 692 gröna, clippy `-D warnings`
 ren, no-default-features grön, pack-skill --check OK.
 
 
+## 2026-12-05 — batch-specen måste ligga i FIL; katalog-texten säger det inte — 2 omvägar innan rätt anropsform hittades
+
+**Kontext:** GTW via OpenCode Code Mode (MCP), GnawRelay-repot, audit-korrektion
+F-11 i tests/audits.rs. Situationen: två textbyten i samma fil där
+MELLANLÄGETET är syntaktiskt ogiltigt (stänga en funktion + trimma filslut) —
+exakt batchens atomaritetsfall. quick_replace nekade båda enskilda stegen
+(syntaxgrinden bedömer hela filen efter varje edit — korrekt, men
+mellanläget är ogiltigt).
+
+| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+|---|---|---|---|
+| batch | {description, operations:[{type:"replace_text", file_path, old_string, new_string}, …]} (INLINE) | atomär applicering | Invalid arguments: "- file: Missing key" — kryptiskt; inget pekar på att specen ska vara en FIL |
+| quick_replace (steg 1) | stäng disputed-fn före testet | ok | korrekt NEKAD: "invalid syntax" — grinden fungerar men enskilda steg kan inte lösa fallet |
+| quick_replace (steg 2) | trimma filslut | ok | korrekt NEKAD — intermediate är ogiltigt |
+| batch | {file: spec.json}, operationer med file_path | applicering | "Failed to parse batch JSON … see BATCH_USAGE.md" (hjälpsam!) |
+| batch (KORREKT) | spec-fil med {description, operations:[{type:"replace_text", file, old_string, new_string}]} | atomär applicering | FUNKAR: preview visar kombinerad diff mot SLUTLÄGET; apply ok; ogiltigt slutläge → "Batch failed and was rolled back: Validation failed … Syntax error" (atomitet bevisad) |
+
+**Omväg som användes:** OpenCodes inbyggda edit-verktyg (två oberoende editer —
+acceptabelt eftersom mellanläget bara existerade ögonblickligen, men det är
+exakt den rutan batchen är tänkt att stänga; harnessens shadow-checkpoint
+fångade säkerheten).
+
+**Bedömning (vid triage):**
+- [x] Använt fel — delvis: filkravet står i signaturen ("Path to the batch JSON
+  spec") men Code Mode-katalogens beskrivning nämner vare sig filkrav eller
+  spec-format; nyckeln heter file (sökväg) i anropet och file i specens
+  operationer — samma ord, två betydelser i samma anropsfamilj.
+- [x] Saknad funktion/dok-brist: (a) felmeddelande 1 ("- file: Missing key")
+  saknar pekaren till BATCH_USAGE.md som felmeddelande 2 har — kopiera den
+  ledningen; (b) BATCH_USAGE.md listar INTE replace_text bland
+  operationstyperna (endast edit/insert/delete/insert_text), medan den körande
+  MCP-binären ACCEPTERAR replace_text i specen (bevisat med preview + apply) —
+  doc-drift mellan BATCH_USAGE.md och binären.
+
+**Varför det spelar roll:** batchens atomaritet är exakt det svar agenter behöver
+när syntaxgrinden nekar enskilda steg — men den är oanvändbar om man inte
+hittar spec-formatet. Två omvägar kostade tid och en tillfällig fallback till
+o-AST-validerad redigering (inbyggd edit) — samma mönster GTW_INSTRUCTIONS
+varnar för ("tysta fallbacks"). Snabb fix: kopiera BATCH_USAGE-länkningen till
+"- file: Missing key"-felet, nämn filkravet i katalogbeskrivningen, och synka
+BATCH_USAGE.md med binärens operations-typer.
+
+**Triage (2026-12-05, auditvågen — docs/AGENT_TOOL_AUDIT_2026-12-05.md R5):**
+del (a) är inte genomförbar i GTW: "- file: Missing key" är HOST-genererat
+(OpenCode Code Mode:s schemavalidering av `batch` avvisar anropet innan GTW:s
+kod körs — strängen finns inte i GTW:s källa, grep-verifierat). GTW kan inte
+lägga till en pekare i ett meddelande det inte själv skriver. Det som är
+genomförbart gjordes i samma våg: (1) katalogbeskrivningen för `batch` säger
+nu uttryckligen att `file` är en sökväg till en spec-fil (ingen inline-form),
+(2) BATCH_USAGE.md har fått replace_text-sektion + uppdaterad
+operationstyp-lista + en not om namnförvirringen kring `file` (sökväg i
+anropet vs MÅLFIL i specens operationer — samma ord, två roller), (3) MCP-felvägens
+befintliga pekare till BATCH_USAGE.md (`mod.rs` batch parse-fel) var redan
+korrekt — bekräftad, inte ändrad.
+
 
 
 
