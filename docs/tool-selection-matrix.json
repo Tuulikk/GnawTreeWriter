@@ -1,0 +1,130 @@
+{
+  "schema": "gtw-tool-selection/v1",
+  "generated": "2026-12-05",
+  "license_note": "ASCII-only machine data per AGENTS.md language rule",
+  "prose_rationale": "docs/AGENT_TOOL_AUDIT_2026-12-05.md",
+  "authority": "GTW_INSTRUCTIONS.md is the live 50-tool surface; this matrix is a decision aid, not a replacement",
+
+  "decision_rules": [
+    { "need": "where is X implemented (no file name)", "first": "sense", "then": ["code_index", "search_nodes"], "wrong_path": "grep -rn (matches calls, comments, strings alike)" },
+    { "need": "what does this file contain", "first": "get_skeleton", "then": ["analyze"], "wrong_path": "cat (2000 lines to see 12 signatures)" },
+    { "need": "exact node for a line or name", "first": "locate", "then": [], "wrong_path": "guess node_path from memory (stale)" },
+    { "need": "read one function/section", "first": "read_node", "then": [], "wrong_path": "read whole file" },
+    { "need": "check syntax before editing", "first": "validate", "then": [], "wrong_path": "edit then discover breakage" },
+    { "need": "what breaks if I change X", "first": "code_index impact", "then": ["code_index touches"], "wrong_path": "guess or read whole repo" },
+    { "need": "which files matter for task Y", "first": "curate", "then": ["investigate"], "wrong_path": "read everything" },
+    { "need": "choose an edit method", "first": "guide situation=edit method", "then": [], "wrong_path": "pick quick_replace by habit" }
+  ],
+
+  "edit_choice": [
+    { "change": "exact literal text swap, change smaller than node", "tool": "quick_replace", "why": "text-level FLOOR; no node path needed; syntax gate + undo", "caution": "replaces ALL occurrences; never loop a replace whose new text contains old text" },
+    { "change": "insert lines after a known line/pattern", "tool": "quick_insert", "why": "anchor is REGEX per line; unique:true refuses bulk landing", "caution": "escape metacharacters; literal:true for exact text; content lands AFTER matched line (sibling-append trap)" },
+    { "change": "modify a named node (function/struct/class/Markdown section)", "tool": "edit_node", "why": "target cannot silently mismatch; pass expect_name/expect_kind for stale-path guard (E_PATH_STALE)", "caution": "must send the COMPLETE node content" },
+    { "change": "structural insert at a position", "tool": "insert_node", "why": "parent_path + position; 0=prepend, 1=append; two highest slots unreachable by design", "caution": "position len+1 means APPEND (Motor2 bridge encoding)" },
+    { "change": "intent without a known path", "tool": "semantic_edit", "why": "GTW finds the node from prose; answer carries confidence + candidates", "caution": "verify semantic_match before trusting" },
+    { "change": "several files atomically", "tool": "batch", "why": "all-or-nothing; syntax validated before any write", "caution": "spec must be a FILE (BATCH_USAGE.md); the 'file' key means spec path AND per-op target" },
+    { "change": "remove a node for real", "tool": "delete_node", "why": "edit_node with empty content leaves the container", "caution": "same B1 guard" },
+    { "change": "reorder/move a node", "tool": "move_node", "why": "structural move with duplicate guard (E_MOVE_WOULD_DUPLICATE)", "caution": "address a CHILD path, not root (2026-11-27 duplication bug)" },
+    { "change": "undo a bad edit", "tool": "undo", "why": "transaction log, not git checkout", "caution": "M3: never git checkout/restore GTW edits" }
+  ],
+
+  "tool_classes": [
+    { "class": "orient", "tools": ["guide", "explore", "summarize", "analyze", "get_skeleton", "list_nodes"], "when": "understand structure before touching" },
+    { "class": "find", "tools": ["sense", "search_semantic", "search_nodes", "investigate", "locate"], "when": "locate a target without knowing the file" },
+    { "class": "read", "tools": ["read_node", "explain", "validate"], "when": "exact content or syntax gate" },
+    { "class": "describe", "tools": ["describe", "claims", "describe_queue"], "when": "L2 model-assisted description (optional enrichment, never a gate)" },
+    { "class": "edit", "tools": ["edit_node", "insert_node", "move_node", "delete_node", "preview_edit", "edit_ask", "quick_replace", "quick_insert", "diff"], "when": "validated precise change" },
+    { "class": "semantic_edit", "tools": ["semantic_edit", "semantic_insert"], "when": "intent without path" },
+    { "class": "coordinate", "tools": ["batch", "undo", "redo"], "when": "atomic multi-file or recovery" },
+    { "class": "create_repair", "tools": ["scaffold", "heal"], "when": "new file or parse-repair (heal fixes BALANCE not STRUCTURE, M9)" },
+    { "class": "history_status", "tools": ["history", "stats", "doctor"], "when": "what changed / is GTW healthy" },
+    { "class": "ai_context", "tools": ["compress", "pack", "curate", "diff_since", "save_state"], "when": "token-aware analysis" },
+    { "class": "index", "tools": ["index_project", "index_entities", "index_relations", "code_index"], "when": "structure/knowledge graph" },
+    { "class": "lint_rules", "tools": ["lint", "add_rule"], "when": "pattern linting / custom rules" },
+    { "class": "scan", "tools": ["claim_scan", "island_scan"], "when": "doc-claims vs store facts / pub surfaces without coupling" },
+    { "class": "report", "tools": ["get_semantic_report"], "when": "code-quality report with source quotes" }
+  ],
+
+  "error_recovery": [
+    {
+      "error_class": "stale_anchor",
+      "current_signal": "text 'search text not found' under code E_TEXT_REPLACE_REFUSED",
+      "proposed_code": "E_TEXT_ANCHOR_NOT_FOUND",
+      "cause": "anchor taken from memory; file changed since read (fmt, other agent, own earlier edit)",
+      "deterministic_action": "re-read the file (read_node/search_nodes); retry with FRESH text only",
+      "agent_must_judge": "what the file looks like now",
+      "never": "approximate or fuzzy edit from a close-match hint"
+    },
+    {
+      "error_class": "identical_replacement",
+      "current_signal": "text 'replacement is identical to the search text' under E_TEXT_REPLACE_REFUSED",
+      "proposed_code": "E_TEXT_IDENTICAL_REPLACEMENT",
+      "cause": "old_string == new_string (a probe, or a no-op retry)",
+      "deterministic_action": "supply a replacement that actually differs; if the edit is already done, stop",
+      "agent_must_judge": "whether the intended change was already applied",
+      "never": "re-issue the identical call"
+    },
+    {
+      "error_class": "wrong_match_count",
+      "current_signal": "text 'expected N occurrence(s) ... but found M' under E_TEXT_REPLACE_REFUSED",
+      "proposed_code": "E_TEXT_MATCH_COUNT",
+      "cause": "expected_matches disagrees with reality; anchor is not what you think",
+      "deterministic_action": "re-read; the anchor appears more/less often than assumed",
+      "agent_must_judge": "whether all occurrences SHOULD change (then keep) or the anchor must narrow",
+      "never": "lower expected_matches to force a pass"
+    },
+    {
+      "error_class": "would_break_syntax",
+      "current_signal": "text 'invalid syntax' under E_TEXT_REPLACE_REFUSED (intermediate state invalid)",
+      "proposed_code": "E_TEXT_WOULD_BREAK_SYNTAX",
+      "cause": "the edit makes the file unparseable; often a legitimate multi-step change whose MIDDLE state is invalid",
+      "deterministic_action": "use batch (atomic) or reorder steps so every committed state parses",
+      "agent_must_judge": "which intermediate states must be valid",
+      "never": "split into single edits that each break the file"
+    },
+    {
+      "error_class": "param_naming",
+      "current_signal": "Invalid arguments / Missing key (e.g. oldString vs old_string, inline batch spec)",
+      "proposed_code": "E_BAD_ARGUMENTS (schema-level, host)",
+      "cause": "wrong parameter name or shape; batch spec must be a FILE",
+      "deterministic_action": "check the tool inputSchema; batch spec in a file per BATCH_USAGE.md",
+      "agent_must_judge": "nothing once the schema is read",
+      "never": "guess parameter names across attempts"
+    },
+    {
+      "error_class": "stale_node_path",
+      "current_signal": "E_PATH_STALE (expect_name/expect_kind mismatch)",
+      "proposed_code": "E_PATH_STALE (exists)",
+      "cause": "node_path replayed after the tree shifted",
+      "deterministic_action": "re-run search_nodes/locate for a fresh path; retry with corrected expect_*",
+      "agent_must_judge": "whether the node still exists",
+      "never": "write to the wrong node to satisfy a stale path"
+    }
+  ],
+
+  "preventive_checks_before_edit": [
+    { "check": "old_string == new_string", "owner": "GTW core (Identical variant)", "action": "refuse; return class so agent stops probing" },
+    { "check": "anchor read in a PREVIOUS tool result", "owner": "agent + GTW", "action": "re-read before edit; GTW returns current occurrences on refusal" },
+    { "check": "parameter names against inputSchema", "owner": "agent", "action": "read schema on first use of a tool per session" },
+    { "check": "file revision (content hash)", "owner": "GTW could return", "action": "propose file_content_hash in refusal so agent can prove staleness" },
+    { "check": "intermediate-state validity for multi-step edits", "owner": "agent", "action": "choose batch or a step order where every commit parses" }
+  ],
+
+  "measurement_hooks": {
+    "existing": [
+      ".gnawtreewriter_tool_usage.json (per-tool calls/failures)",
+      "opencode.db session_part (full error text per call)",
+      "GTW_MCP_ISSUE_LOG.md (logged incidents)",
+      "GnawRelay lessons (hits counters)",
+      "GnawRelay board (escalation threads)"
+    ],
+    "proposed_fields": [
+      "error_class per failed call",
+      "recovery_attempted (re-read yes/no)",
+      "attempts_to_resolution per edit task",
+      "tool_switches per task",
+      "time_to_resolved_edit",
+      "tokens_per_task"
+    ]
+  }
+}
