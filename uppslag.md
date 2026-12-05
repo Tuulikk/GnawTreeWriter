@@ -13,6 +13,52 @@
 
 ---
 
+## 2026-12-05 — Självrefererande code-index-artefakt: gateens engångscycle konvergerar inte (belagt, omväg verifierad)
+
+**Påstående:** `code-index.md` indexerar sig självt (eget radantal + egna
+section-radnummer), så varje rendering citerar den FÖREGÅENDE filens
+tillstånd. `scripts/commit-build.sh`-grindens steg 6 (fix → commit →
+check) kan därför inte konvergera på en cykel: fix-renderingen citerar
+den gamla filen (6893), committen utlöser post-commit-hooken som renderar
+om från den nya filen (6943/6944), och slutlig `--check` jämför
+committerad body mot färsk render → `RESULT fail:code-index` trots att
+test + build var gröna.
+
+**Bevis (2026-12-05, rev 047bcab → e45c66b):** mätning i working-trädet:
+diffen mellan committerad artefakt och hooken-render var exakt
+body-hash-raden + "6893→6943 rader" (2 ställen) + ~396 egna
+section-radnummer. Iteration nådde fixpunkt: 5 på varandra följande
+`--check --fix`-körningar gav identisk fil (md5 3c84ff18..., 6944 rader,
+självcitat "6944 rader" = filens EGET radantal). Hoakens `--db`-render
+och grindens DB-fria render ger SAMMA fixpunkt (md5 oförändrad — mätt).
+Committerad 52a7825; därefter höll hooken trädet rent (fixpunkt ⇒
+om-rendering = identisk fil) och `--check` gav exit 0 (PIPESTATUS-mätt).
+
+**Hur det verifieras:** `for i in 1 2 3; do gnawtreewriter code-index .
+--check --fix; md5sum code-index.md; done` — identisk md5 = fixpunkt.
+`git status --short` efter en artefakt-commit ska vara TOMT; tom =
+convergerad, ej-tom = inte convergerad ännu.
+
+**Status:** `belagt`. Omväg som användes: iterera render tills md5
+stabiliserar, committa därpå — den committade filen citerar då sitt EGET
+radantal, vilket är just det CI:färska render-jämförelsen kräver.
+
+**Förslag (INTE implementerat — release-maskineri kräver
+operatörsgodkännande):** grindens steg 6 bör iterera `--check --fix` tills
+`git diff --quiet code-index.md` (max ~3 iterationer) innan commit, så
+självrefererande artefakter konvergerar utan mänskligt ingripande. Samma
+klass som M8/lärdom 17: body-hash-stämpeln löste git-rev-självreferensen,
+radantalet-självreferensen förblev. Fixpunkten är stabil så länge
+rubrikmängden är stabil; ändringar som tillägger/raderar rubriker flyttar
+den, men konvergerar igen på 1–2 iterationer.
+
+**Om det är fel:** om en framtida rendering ändå skiljer vid påstådd
+fixpunkt (t.ex. radantal som kryper över en tiopotensgräns), failar
+loopen i förslaget ärligt efter max iterationer — ingen försämring mot
+dagens läge. Lita aldrig på md5-stabilitet ensam: `--check` är grinden.
+
+---
+
 ## 2026-12-05 — Auditvågen: per-klass felkoder (R1) + batch-doc-sync (R5); R2–R6 förslag endast
 
 **Påstående:** auditen (`docs/AGENT_TOOL_AUDIT_2026-12-05.md`) fastslog att
