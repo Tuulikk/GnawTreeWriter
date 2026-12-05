@@ -2822,6 +2822,40 @@ anropet vs MÅLFIL i specens operationer — samma ord, två roller), (3) MCP-fe
 befintliga pekare till BATCH_USAGE.md (`mod.rs` batch parse-fel) var redan
 korrekt — bekräftad, inte ändrad.
 
+## 2026-12-06 — insert_node: ny toppnivå-node nästas in i en befintlig funktions kropp (GnawAssistant)
+
+**Situation:** `src/trail.rs` skapades med `scaffold` (fräsch fil),
+därefter `insert_node {parent_path: "0", position: 2}` för att infoga
+funktioner som toppnivå-noder. Svaret sa "Content inserted. Diff: 197
+lines" — men skeletonen efteråt visade att ett senare insert
+(`position: 10`) hade `#[cfg(test)] mod tests`-innehållet hamnat
+INUTI `trail_path()`-funktionens kropp, med rester av funktionens
+gamla kodtext kvar efter modulen. Filen parsades formellt friskt
+(syntaxgrinden godkände), men strukturen var fel: testmodulen
+nästlade i en annans funktions kodled.
+
+**Konsekvens:** två manuella steg krävdes för att laga strukturen.
+Det emellanliggande tillståndet var otillåtet för syntaxgrinden
+(trasig Rust emellan), så edit-verktyget blev undantaget — loggat
+här i stället för tyst.
+
+**Mönstret:** `position` verkar vara ett barn-index RELATIVT
+`parent_path` — men infogningen hamnade under en befintlig nod i
+trädet trots `parent_path: "0"` (filroten). Ingen av
+katalogbeskrivningens exempel täcker "infoga en helt ny
+toppnivå-deklaration efter de sista befintliga". Felmeddelandet
+saknades — svaret sa "Content inserted" utan varning om
+nästlingsbeteendet.
+
+**Omväg (vald):** för ny-fil-bygande: scaffolda hela filen med allt
+innehåll (parse-validerat), eller använd `edit_node` på befintliga
+noder + `quick_replace` för inkapsling. `insert_node` bör
+reserveras för verkligt strukturella lyft (metoder in i en
+befintlig klass), inte för ny-fil-bygande.
+
+**Status:** ottriage-rad för GTW-ägaren. Känd kringgående lösning
+finns; riskklass: tyst felstruktur vid tillfredsställande svar.
+
 
 
 
