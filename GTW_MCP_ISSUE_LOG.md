@@ -2856,6 +2856,23 @@ befintlig klass), inte för ny-fil-bygande.
 **Status:** ottriage-rad för GTW-ägaren. Känd kringgående lösning
 finns; riskklass: tyst felstruktur vid tillfredsställande svar.
 
+**Triage (2026-12-06, uppföljningsvågen):** kodläsning kan INTE bekräfta
+buggen från kontraktet ensamt. `insert_node` nekar positioner förbi
+räckvidd FÖRE någon skrivning sedan 2026-11-27 (`E_POSITION_UNREACHABLE`,
+mod.rs: `position >= 3 && position > child_slots + 2` → namngiven error,
+inget skrivs), och en position INOM räckvidd är per kontraktet alltid en
+toppnivå-insättning (N ≥ 3 = före child N-3) — den kan inte hamna inuti en
+funktionskropp. Två förklaringar kvarstår: (a) `child_slots ≥ 8` gjorde
+position 10 legal toppnivå och nästlingen uppstod i ett senare steg i
+sekvensen (posten nämner två manuella lagningar och att ett edit-verktyg
+tillfälligt nekade emellanläget), eller (b) en okänd grotta som kräver
+originalfilen/sekvensen för att bevisas. `src/trail.rs` finns inte längre
+(aldrig committerad — git-historik tom), så fyndet kan inte reproduceras
+från artefakten. **Status: kvar som ANVÄNT-FEL?-misstänkt** (M6: en
+observation, ingen repro); kringgåendet är dokumenterat och giltigt.
+Om (b) någonsin bevisas: svarets "Content inserted" ska då även namnge
+resolvad position — det är den avgränsade fixen.
+
 
 
 
