@@ -154,7 +154,7 @@ inte i jsonc-instructions listan) och instruerade döda verktyg; ren dödfil.
 | 3 | "37 verktyg" i två injicerade ytor mot test-enforced 50 | **[V][G] → 50** |
 | 4 | session-prep ↔ gnawdriver-drive överlapp: pre-flight-sektionen (auth/gate/provider/spec/övervakning) är gnawdriver-körningslära | **[V][R]** bo i drive-skillen, cross-ref från session-prep |
 | 5 | gtw-nudge-text i två källor (tool-guard.js deployad + gtw-nudge.js odeployad) | **[V][R extern]** enkel källa i addons-repot |
-| 6 | skills är kopior utom gnawtreewriter (symlink) — driftmönster mot käll-repos | **[V][R]** symlink/generera |
+| 6 | skills var kopior utom gnawtreewriter (symlink) — driftmönster mot käll-repos | **[V][G] 2026-12-06:** doktrinen (addons README §32 "källkod i projektet, config-katalogen är runtime") generaliserad — alla 8 skills har nu git-trackade källor i ägande repo (gnawdriver `skills/` ×4, GnawRelay `skills/` ×1, addons `skills/` ×2, GTW root ×1) och deployment är per-fil-symlinks; alla 4 instruktionskopior ersatta av repo-pathsg i jsonc (GTW_INSTRUCTIONS-mönstret); tom `instructions/` borttagen. Undantag (runtime-config, måste bo i configkatalogen): opencode.json/jsonc, skill-triggers.json, cli/config/service.json. **Fynd:** GnawRelay-repot har ingen remote (lokalt-only — käll-commit `358f32f` finns ej backupad). |
 | 7 | 6 `.bak`-filer i configkatalogen — underhållsbrus | **[V][R]** städa mellan sessioner |
 | 8 | gnawdriver-drive-triggern pinnar vid ett enda omnämnande av "gnawdriver" — bred (fired på denna uppgift utan Motor2-arbete) men billig (400 tokens, advise) | **[V]** observation, ingen ändring |
 | 9 | memory-server-MCP-posten disabled med ÅTERSTART-not | **[V]** korrekt — rörs ej |
@@ -209,11 +209,23 @@ anmodan om memory-server-resterna + små riskfria korrigeringar):**
 4. `instructions/gnawtreewriter.md`: 37 → 50 (live-propagerad, §4).
 5. Repo: `docs/tool-selection-matrix.json` → **v2** (hela miljön) + detta
    dokument.
+6. **Driftkonfig-migrering (§32-doktrinen genomförd på alla ytor):** 11
+   källfiler skapade i ägande repos (gnawdriver `43ddf63`: 4 skills +
+   gnawdriver-scope-instruktion; GnawRelay `358f32f`: gnawrelay-skill;
+   addons `f73c69e`: tool-guard/session-prep-skills + kunskapsordning;
+   GTW: `docs/instructions/gnawtreewriter.md`) — 7 skill-kopior ersatta med
+   per-fil-symlinks, 4 instruktionskopior ersatta av repo-pathsg i jsonc,
+   tomma `instructions/` borttagen. **Live-propagering bevisad** (system-
+   update: gamla pathsg "gäller inte längre", repo-pathsg injiceras).
+   Undantag (machine-runtime-config måste bo i configkatalogen — OpenCode
+   läser den där): opencode.json/jsonc, skill-triggers.json (pluginens
+   datafil), cli/config/service.json. **[Fynd]** GnawRelay-repot saknar
+   remote — koordineringsserverns källkod är lokalt-only (ej backupad).
 
 **[R] Rekommenderat (ej genomfört — beslut krävs):**
 
 - §6:4 session-prep/gnawdriver-drive överlappet (flytta pre-flight-sektionen).
-- §6:6 skill-symlink-mönstret för övriga skills (driftsäkerhet).
+- Skapa remote för GnawRelay-repot (backup).
 - §6:7 städning av `.bak`-filer (mellan sessioner).
 - En **trigger** i `skill-triggers.json` för dokubase/relay-kontext? Endast om
   ett mätt behov finns — triggerspam är dyrare än tystnad; mekanismen är
@@ -223,8 +235,8 @@ anmodan om memory-server-resterna + små riskfria korrigeringar):**
   vägledningen; det är upptäckbarhet i ögonblicket av valet, inte prosa att
   ignorera.
 
-**Tas bort/förenklas:** memory-resterna (gjort). Inget mer just nu —
-utvärdera §6:5–7 separat.
+**Tas bort/förenklas:** memory-resterna, instruktionskopiorna, tomma
+`instructions/`-katalogen (gjort). Inget mer just nu.
 
 ---
 

@@ -38,24 +38,35 @@
 
   "skills_review": [
     { "name": "gnawtreewriter", "source": "symlink to repo SKILL.md", "status": "live, 50 tools", "changed": "2026-12-05 (tool count)" },
-    { "name": "gnawdriver-drive", "source": "copy", "status": "live, pinned trigger on gnawdriver|motor2|flow", "changed": "no" },
-    { "name": "gnawdriver-data", "source": "copy", "status": "live", "changed": "no" },
-    { "name": "gnawdriver-mcp-health", "source": "copy", "status": "live", "changed": "no" },
-    { "name": "gnawdriver-project", "source": "copy", "status": "live", "changed": "no" },
-    { "name": "gnawrelay", "source": "copy", "status": "live", "changed": "no" },
-    { "name": "tool-guard", "source": "copy", "status": "live (file(1) misclassifies as JavaScript due to JS code blocks; content is valid markdown)", "changed": "no" },
-    { "name": "session-prep", "source": "copy", "status": "live, repaired", "changed": "2026-12-06: steps 1-3 dead memory_* calls replaced with GnawRelay (relay_board_inbox / relay_info_find / relay_capabilities)" },
+    { "name": "gnawdriver-drive", "source": "symlink to gnawdriver repo skills/gnawdriver-drive/SKILL.md (adopted 2026-12-06, 43ddf63)", "status": "live, pinned trigger on gnawdriver|motor2|flow", "changed": "2026-12-06 (repo source adopted)" },
+    { "name": "gnawdriver-data", "source": "symlink to gnawdriver repo skills/gnawdriver-data/SKILL.md (adopted 2026-12-06)", "status": "live", "changed": "2026-12-06 (repo source adopted)" },
+    { "name": "gnawdriver-mcp-health", "source": "symlink to gnawdriver repo skills/gnawdriver-mcp-health/SKILL.md (adopted 2026-12-06)", "status": "live", "changed": "2026-12-06 (repo source adopted)" },
+    { "name": "gnawdriver-project", "source": "symlink to gnawdriver repo skills/gnawdriver-project/SKILL.md (adopted 2026-12-06)", "status": "live", "changed": "2026-12-06 (repo source adopted)" },
+    { "name": "gnawrelay", "source": "symlink to GnawRelay repo skills/gnawrelay/SKILL.md (adopted 2026-12-06, 358f32f; repo is local-only, no remote)", "status": "live", "changed": "2026-12-06 (repo source adopted)" },
+    { "name": "tool-guard", "source": "symlink to gnaw-agent-addons repo skills/tool-guard/SKILL.md (adopted 2026-12-06; file(1) misclassifies as JavaScript due to JS code blocks - content is valid markdown)", "status": "live", "changed": "2026-12-06 (repo source adopted; frontmatter MIT -> MPL-2.0)" },
+    { "name": "session-prep", "source": "symlink to gnaw-agent-addons repo skills/session-prep/SKILL.md (adopted 2026-12-06)", "status": "live, repaired", "changed": "2026-12-06: steps 1-3 dead memory_* calls replaced with GnawRelay (relay_board_inbox / relay_info_find / relay_capabilities); MPL-2.0 frontmatter; repo source adopted" },
     { "name": "memory-server", "source": "copy (source retained in memory-server repo .opencode/skills/)", "status": "REMOVED 2026-12-06 (instructed ~20 dead memory_* tools, EOL 2026-12-01)", "changed": "removed" },
     { "name": "opencode", "source": "platform (shipped with OpenCode)", "status": "live", "changed": "no" },
     { "name": "report", "source": "platform", "status": "live", "changed": "no" }
   ],
 
+  "deployment_review": {
+    "doctrine": "gnaw-agent-addons README 32: source lives in the project, the config dir is runtime; per-file symlinks, never directory symlinks (V2 lesson)",
+    "state_2026_12_06": "ALL 8 skills symlink to repo sources; ALL 5 instructions registered by absolute repo path in opencode.jsonc; ~/.config/opencode/instructions/ removed (empty). Live propagation proven (system-update diff: old paths no longer apply, repo paths injected).",
+    "runtime_config_exceptions": [
+      "opencode.json / opencode.jsonc (machine-level config OpenCode reads there)",
+      "skill-triggers.json (skill-triggers plugin data file)",
+      "cli.json / config.json / service.json (runtime)"
+    ],
+    "finding": "GnawRelay repo has NO remote - coordination server source is local-only, not backed up (commit 358f32f local)"
+  },
+
   "instructions_review": [
-    { "file": "kunskapsordning.md", "status": "registered, current (MemoryServer EOL note)" },
-    { "file": "gnawtreewriter.md", "status": "registered, FIXED 2026-12-06: '37 MCP tools' -> '50' (live-injection diff proven)" },
-    { "file": "gnawdriver-scope.md", "status": "registered, current" },
-    { "file": "GTW_INSTRUCTIONS.md (repo)", "status": "registered, authoritative 50-tool table, test-synced" },
-    { "file": "dokubase.md", "status": "registered, current" },
+    { "file": "kunskapsordning.md", "status": "registered by repo path (gnaw-agent-addons docs/instructions, adopted 2026-12-06), current (MemoryServer EOL note)" },
+    { "file": "gnawtreewriter.md", "status": "registered by repo path (GnawTreeWriter docs/instructions, adopted 2026-12-06), FIXED 2026-12-06: '37 MCP tools' -> '50' (live-injection diff proven)" },
+    { "file": "gnawdriver-scope.md", "status": "registered by repo path (gnawdriver docs/instructions, adopted 2026-12-06), current" },
+    { "file": "GTW_INSTRUCTIONS.md (repo root)", "status": "registered by repo path since before, authoritative 50-tool table, test-synced" },
+    { "file": "dokubase.md", "status": "registered by repo path (Gnaw-Dokubase docs/instructions, adopted 2026-12-06), current" },
     { "file": "memory-server.md", "status": "REMOVED 2026-12-06 (unregistered dead file, instructing dead tools)" }
   ],
 
@@ -249,7 +260,8 @@
       "session-prep: dead memory_* steps replaced with GnawRelay path; description + cross-repo rule + why-i-exist updated",
       "instructions/gnawtreewriter.md: 37 -> 50 tools (live-injection diff proven)",
       "this matrix upgraded to v2 (whole environment)",
-      "license wave: 3 skill frontmatters MIT -> MPL-2.0; gnaw-agent-addons LICENSE + package.json license/name corrected; M13 recovery of deployed-but-uncommitted tool-guard surf-nudge + loop-guard waves (tests green, pushed)" 
+      "license wave: 3 skill frontmatters MIT -> MPL-2.0; gnaw-agent-addons LICENSE + package.json license/name corrected; M13 recovery of deployed-but-uncommitted tool-guard surf-nudge + loop-guard waves (tests green, pushed)",
+      "deployment migration (doctrine README 32 enforced everywhere): 11 skill/instruction sources adopted into owning repos (gnawdriver 43ddf63, GnawRelay 358f32f, addons f73c69e, Gnaw-Dokubase c09c3e2, GTW docs/instructions), 7 skill copies -> per-file symlinks, 4 instruction copies -> repo-path registration, empty instructions/ dir removed; live propagation proven" 
     ],
     "recommended_not_implemented": [
       "move session-prep's gnawdriver pre-flight section into gnawdriver-drive skill (overlap)",
