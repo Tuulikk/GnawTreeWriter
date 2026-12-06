@@ -57,7 +57,7 @@ calls below in this skill mean `await tools.gnawtreewriter.<name>({...})` inside
 `execute`. Group discovery and preview, inspect the result, then write:
 
 ```js
-// optional discovery: exact names + signatures for the 37 tools
+// optional discovery: exact names + signatures for the 50 tools
 const hits = search({ namespace: "gnawtreewriter", query: "edit" });
 
 // discovery and reads can share one execute call:

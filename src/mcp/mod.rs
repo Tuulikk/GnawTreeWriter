@@ -1569,6 +1569,7 @@ pub mod mcp_server {
             "heal",
             "history",
             "stats",
+            #[cfg(feature = "ai")]
             "index_project",
         ]
         .iter()
@@ -4122,6 +4123,7 @@ or list_nodes for a flat index of this file.",
     /// which extracts the knowledge graph. Long runs happen in the
     /// background (poll with action=status) so the call never outruns
     /// client timeouts.
+    #[cfg(feature = "ai")]
     fn handle_index_project(state: Arc<AppState>, action: &str) -> Value {
         use std::sync::atomic::Ordering;
         match action {
@@ -6671,7 +6673,7 @@ structured \"node\" field for the whole tree",
                         }
                         Err(e) => {
                             bump_duplex_metric(&state.project_root, "rejected");
-                            tool_error_code(format!("sense failed: {} — `gnawtreewriter ai status` checks the model; on repeat fall back to search_nodes/grep and log it in GTW_MCP_ISSUE_LOG.md", e), "E_EDIT_REJECTED")
+                            tool_error_code(format!("sense failed: {} — `gnawtreewriter ai status` checks the model; on repeat fall back to search_nodes/grep and log it in GTW_MCP_ISSUE_LOG.md", e), "E_SEMANTIC_SEARCH_FAILED")
                         }
                     }
                 }
@@ -6891,6 +6893,7 @@ structured \"node\" field for the whole tree",
         ("Is GTW alive and sane in this repo?", "doctor", "doctor {}"),
         ("What did GTW change just now?", "history", "history {\"limit\": 5}"),
         ("How big is this codebase?", "stats", "stats {}"),
+        #[cfg(feature = "ai")]
         ("Build/refresh the search index satellite sense needs", "index_project", "index_project {\"action\": \"start\"} (poll: {\"action\": \"status\"})"),
         ("Plain-language explanation of code", "explain", "explain {\"file_path\": \"src/core/batch.rs\", \"node\": \"1.2\"}"),
         ("Find text inside one file", "search_nodes", "search_nodes {\"file_path\": \"cli.rs\", \"pattern\": \"handle_lint\"}"),

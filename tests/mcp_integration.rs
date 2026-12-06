@@ -1327,6 +1327,9 @@ fn integration_error_codes_documented() {
 /// index satellite sense searches (index_entities = knowledge graph).
 /// Status must be safe to poll — never kicks a run — and unknown actions
 /// fail loudly with the valid ones.
+/// (ai-gated: index_project exists only under the ai feature — same gating
+/// as its dispatch arm; the no-ai build has no such tool to status.)
+#[cfg(feature = "ai")]
 #[tokio::test]
 async fn integration_mcp_index_project_status() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;

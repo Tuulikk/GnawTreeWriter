@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Fixed — mcp-utan-ai-kombinationen bröt kompilering + felkodad sökfelkod (2026-12-06)
+
+* **`src/mcp/mod.rs`:** kombinationen `--no-default-features --features mcp`
+  (av CI:n obetryckt — validate.yml kör bara `default` och helt tomma
+  features) kompilerade INTE: `handle_index_project` saknade den
+  `#[cfg(feature = "ai")]`-gating som dess dispatch-arm och schema-push
+  redan hade, så `state.index_run`/`llm::ProjectIndexer` saknades utan `ai`
+  (5 kompileringsfel, mätt exit 101). Nu gated — och
+  `dispatched_tool_names_for_test` enumerar `index_project` under samma
+  cfg, så parity-testet håller i båda kombinationerna.
+* **Ny felkod `E_SEMANTIC_SEARCH_FAILED`** (append-only, registry-syncad):
+  `semantic_insert`'s ankarsökningssteg felkodat — ett sökfel (modell/index)
+  rapporterades med `E_EDIT_REJECTED` fast inget write ens försökts;
+  agent:ar som aggregerar på kod klassade det som edit-avvisande. `sense`
+  själv degraderar till lexikalisk sökning och påverkas inte.
+
 ### BREAKING (lib)
 
 `apply_line_insert` tar nu EN `LineInsertArgs`-struct i stället för åtta
