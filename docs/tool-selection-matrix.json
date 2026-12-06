@@ -229,13 +229,27 @@
     ]
   },
 
+  "license_review": {
+    "standard": "MPL-2.0 (established Gnaw-Software project standard per operator; open but file-level copyleft - changes to MPL-licensed code must not be hidden behind a permissive license)",
+    "conflicting_found": [
+      "skills/gnawrelay SKILL.md frontmatter MIT",
+      "skills/session-prep SKILL.md frontmatter MIT",
+      "skills/tool-guard SKILL.md frontmatter MIT",
+      "gnaw-agent-addons: no LICENSE file at all; package.json had pre-rename name 'opencode-plugins' and no license field"
+    ],
+    "provenance": "gnaw-agent-addons is OUR repo: remote github.com/Tuulikk/gnaw-agent-addons, 52/53 commits by tuulikk@gmail.com, Gnaw-Software family dir, referenced as sibling in GTW AGENTS.md -> change mandate confirmed",
+    "corrections": "3 frontmatters -> MPL-2.0; LICENSE (full MPL-2.0 text) added; package.json name+license fixed; .gnawtreewriter_backups/ gitignored; M13 recovery waves committed and pushed (b308a2d tool-guard surf-nudge, b56fe37 loop-guard, ef9fa33 license)",
+    "remaining_conflicts": "none (grep-verified 2026-12-06 across config skills and all repo .opencode sources)"
+  },
+
   "environment_changes_2026_12_06": {
     "implemented": [
       "removed dead skills/memory-server (source retained in memory-server repo)",
       "removed unregistered dead instructions/memory-server.md",
       "session-prep: dead memory_* steps replaced with GnawRelay path; description + cross-repo rule + why-i-exist updated",
       "instructions/gnawtreewriter.md: 37 -> 50 tools (live-injection diff proven)",
-      "this matrix upgraded to v2 (whole environment)"
+      "this matrix upgraded to v2 (whole environment)",
+      "license wave: 3 skill frontmatters MIT -> MPL-2.0; gnaw-agent-addons LICENSE + package.json license/name corrected; M13 recovery of deployed-but-uncommitted tool-guard surf-nudge + loop-guard waves (tests green, pushed)" 
     ],
     "recommended_not_implemented": [
       "move session-prep's gnawdriver pre-flight section into gnawdriver-drive skill (overlap)",

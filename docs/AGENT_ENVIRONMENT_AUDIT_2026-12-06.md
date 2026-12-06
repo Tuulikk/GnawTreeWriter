@@ -244,6 +244,59 @@ utvärdera §6:5–7 separat.
 
 ---
 
+## 9b. Licensinriktning (2026-12-06, operatörens etablerade standard) [V][G]
+
+**Standarden:** MPL-2.0 — öppen men fil-nivå copyleft; ändringar i
+MPL-licensierad kod ska inte kunna döljas bakom en permissiv licens (MIT).
+Detta är projektstandarden sedan länge (alla Gnaw-Software-repos LICENSE +
+GTW:s `Cargo.toml license = "MPL-2.0"`). **Inte ett nytt beslut** — körningen
+hade saknat det.
+
+**Verifierade fynd:**
+1. Tre config-skills deklarerade `license: MIT` (gnawrelay, session-prep,
+   tool-guard) — skapade jun–jul 2026, utanför alla repo-gates (driftkatalog
+   har ingen commit-build/CI/sync-test), frontmatter sannolikt kopierad från
+   OpenCode-skillmallar (MIT är ekosystemdefault).
+2. `gnaw-agent-addons` — proveniens granskad: remote
+   `github.com/Tuulikk/gnaw-agent-addons`, 52/53 commits av
+   `tuulikk@gmail.com`, familjekatalogen, refererat som systerverk i GTW:s
+   AGENTS.md → **vårt repo, ändringsmandat finns.** Repot hade **ingen
+   LICENSE-fil alls** + package.json bar pre-rename-namnet
+   (`opencode-plugins`, repo bytte namn 11-20) utan license-fält.
+3. M13-vidkomst: repot bar okommitterat arbete — `tool-guard.js`
+   (surf-nudge-integrationen, deployad sedan 11-27) och `loop-guard.js` +
+   test + package.json-testrad (deployad sedan 12-03) var **aldrig
+   committerade**. Bevisat sammanhängande (repots 5 testsviter gröna:
+   72+108+64+62+21 kontroller) och committerat med ärlig härkomst.
+4. MemoryServer-källans SKILL.md (memory-server-repot) saknar licensrad —
+   MIT:en fanns bara i den (nu borttagna) driftkopians frontmatter.
+5. Efter korrigering: **noll** `license: MIT` i skills-katalogen + alla
+   `.opencode`-källor (grep-verifierat).
+
+**Genomförda korrigeringar:**
+- 3 frontmatters MIT → MPL-2.0 (driftkopior).
+- addons-repot: `LICENSE` (full MPL-2.0-text, som syskonen),
+  `package.json` name → `gnaw-agent-addons` + `"license": "MPL-2.0"`,
+  `.gitignore` + `.gnawtreewriter_backups/` (GTW-skuggartefakter).
+- M13-vågor committerade + pushade: `b308a2d` (tool-guard surf-nudge),
+  `b56fe37` (loop-guard), `ef9fa33` (licens/metadata). main i sync med
+  origin.
+
+**Varför tidigare agenter inte förde vidare inriktningen (ärlig rotorsak):**
+(1) filerna bor i driftkatalogen — utanför varje grind, sync-test och
+M1–M14-mekanism som annars fångar avvikelser i projektfiler; (2) skill-
+frontmatter har ingen mall i vår miljö som ärver projektlicensen — MIT var
+kopierad default; (3) ingen licenskolumn fanns i skill-inventeringar (även
+denna audits §2 saknade den till operatören frågade) — kontrollen fanns
+inte, alltså utfördes den inte; (4) repos idkade standarden korrekt
+(LICENSE + Cargo.toml), så avvikelsen var osynlig där man faktiskt letade.
+
+**Hållbarhet [R]:** lägg `license`-fältet i framtida skill-inventeringar
+(matrisens `skills_review` bär det nu) och överväg en grep-grind mot
+`license: MIT` i deployeringskällor — liknande ERROR_CODES-sync-testet.
+
+---
+
 ## 10. Beslut för operatören
 
 1. **R3-nu läsning:** loop-guard (deployad 3 dec) täcker redan
