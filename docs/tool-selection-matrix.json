@@ -1,9 +1,97 @@
 {
-  "schema": "gtw-tool-selection/v1",
-  "generated": "2026-12-05",
+  "schema": "gtw-tool-selection/v2",
+  "generated": "2026-12-06",
   "license_note": "ASCII-only machine data per AGENTS.md language rule",
-  "prose_rationale": "docs/AGENT_TOOL_AUDIT_2026-12-05.md",
-  "authority": "GTW_INSTRUCTIONS.md is the live 50-tool surface; this matrix is a decision aid, not a replacement",
+  "prose_rationale": "docs/AGENT_ENVIRONMENT_AUDIT_2026-12-06.md (+ v1 rationale in docs/AGENT_TOOL_AUDIT_2026-12-05.md)",
+  "authority": "GTW_INSTRUCTIONS.md is the live 50-tool surface; this matrix is a decision aid, not a replacement. v2 covers the WHOLE agent environment: GTW, gnawdriver, OpenCode built-ins, dokubase, GnawRelay, automation.",
+
+  "environment": {
+    "config_surfaces": [
+      "~/.config/opencode/opencode.json (model + providers: polystrata local, kindi)",
+      "~/.config/opencode/opencode.jsonc (instructions, permissions, plugins, mcp)",
+      "~/.config/opencode/skill-triggers.json (keyword + tool rules, advise mode, 400 token budget)",
+      "~/.config/opencode/instructions/ (5 registered)",
+      "~/.config/opencode/skills/ (8 dirs + 2 platform skills)",
+      "~/.config/opencode/plugins/ (5 symlinks to gnaw-agent-addons + GnawRelay client)"
+    ],
+    "mcp_servers": [
+      "gnawdriver (motor2 :9300)",
+      "gnawdriver-test (:9301)",
+      "gnawdriver-ekobit (:8081)",
+      "gnawdriver-jobseeker (:9410)",
+      "gnawdriver-jobseeker-test (:9411)",
+      "gnawtreewriter (stdio)",
+      "gnawrelay (per-project key via GNAWRELAY_PROJECT_KEY_FILE)",
+      "dokubase (per-project .dokubase.db)",
+      "dokubase-global (~/.dokubase/global.db)",
+      "memory-server (disabled, EOL 2026-12-01, restore note in config - do not touch)"
+    ],
+    "guards_active": [
+      "tool-guard.js (blocks unsafe bash writes; carries the GTW edit nudge; imports surf-nudge)",
+      "gnawdriver-guard.js (blocks grep/sed/awk/jq/cat on data files, sqlite3 in command position, parser layers on driver output)",
+      "loop-guard.js (denies 3rd identical command; digit-incremental parallel detector, threshold 10)",
+      "permissions deny-list (sed -i / perl -i / dd / tee / truncate / git checkout|restore|reset|clean|rebase / force-push / /tmp edits)",
+      "preflight.js (orientation report before work)",
+      "surf-nudge.js (advisory, active as library via tool-guard import)"
+    ]
+  },
+
+  "skills_review": [
+    { "name": "gnawtreewriter", "source": "symlink to repo SKILL.md", "status": "live, 50 tools", "changed": "2026-12-05 (tool count)" },
+    { "name": "gnawdriver-drive", "source": "copy", "status": "live, pinned trigger on gnawdriver|motor2|flow", "changed": "no" },
+    { "name": "gnawdriver-data", "source": "copy", "status": "live", "changed": "no" },
+    { "name": "gnawdriver-mcp-health", "source": "copy", "status": "live", "changed": "no" },
+    { "name": "gnawdriver-project", "source": "copy", "status": "live", "changed": "no" },
+    { "name": "gnawrelay", "source": "copy", "status": "live", "changed": "no" },
+    { "name": "tool-guard", "source": "copy", "status": "live (file(1) misclassifies as JavaScript due to JS code blocks; content is valid markdown)", "changed": "no" },
+    { "name": "session-prep", "source": "copy", "status": "live, repaired", "changed": "2026-12-06: steps 1-3 dead memory_* calls replaced with GnawRelay (relay_board_inbox / relay_info_find / relay_capabilities)" },
+    { "name": "memory-server", "source": "copy (source retained in memory-server repo .opencode/skills/)", "status": "REMOVED 2026-12-06 (instructed ~20 dead memory_* tools, EOL 2026-12-01)", "changed": "removed" },
+    { "name": "opencode", "source": "platform (shipped with OpenCode)", "status": "live", "changed": "no" },
+    { "name": "report", "source": "platform", "status": "live", "changed": "no" }
+  ],
+
+  "instructions_review": [
+    { "file": "kunskapsordning.md", "status": "registered, current (MemoryServer EOL note)" },
+    { "file": "gnawtreewriter.md", "status": "registered, FIXED 2026-12-06: '37 MCP tools' -> '50' (live-injection diff proven)" },
+    { "file": "gnawdriver-scope.md", "status": "registered, current" },
+    { "file": "GTW_INSTRUCTIONS.md (repo)", "status": "registered, authoritative 50-tool table, test-synced" },
+    { "file": "dokubase.md", "status": "registered, current" },
+    { "file": "memory-server.md", "status": "REMOVED 2026-12-06 (unregistered dead file, instructing dead tools)" }
+  ],
+
+  "hooks_review": [
+    { "hook": "tool-guard.js", "deployed": true, "evidence": "fires GTW nudge on edits this session" },
+    { "hook": "gnawdriver-guard.js", "deployed": true, "evidence": "blocked 2 calls this session (pipe on db-surf output; grep pipeline)" },
+    { "hook": "loop-guard.js", "deployed": true, "evidence": "not triggered this session; covers most of audit proposal R3" },
+    { "hook": "preflight.js", "deployed": true, "evidence": "1 orientation report this session" },
+    { "hook": "gnawrelay-client.js", "deployed": true, "evidence": "honest off-state per config comment (identity model pending)" },
+    { "hook": "skill-triggers.js", "deployed": "registered in jsonc", "evidence": "5+ marker injections this session" },
+    { "hook": "gnaw-opencode-checkpoint", "deployed": "registered in jsonc", "evidence": "checkpoint shadow on every edit" },
+    { "hook": "opencode-ensure", "deployed": "registered in jsonc", "evidence": "llm_services :8787" },
+    { "hook": "gtw-nudge.js", "deployed": false, "note": "text lives in deployed tool-guard.js; single-source it in the addons repo" },
+    { "hook": "memory-integration.js", "deployed": false, "note": "dead after MemoryServer EOL" },
+    { "hook": "surf-nudge.js", "deployed": "as library via tool-guard import", "evidence": "fired on db reads this session" },
+    { "hook": "hud.js / checkpoint.js / trigger-core.js", "deployed": false, "note": "checkpoint.js superseded by the package; trigger-core is a library" }
+  ],
+
+  "task_routing": [
+    { "task": "file structure overview", "first": "gtw.get_skeleton", "then": ["gtw.analyze"], "alternative_when": "raw content or prose judgement -> built-in read with offset/limit", "why": "AST node paths, token-efficient", "never": "cat the whole file" },
+    { "task": "where is X implemented", "first": "gtw.sense", "then": ["gtw.code_index", "gnawdriver span --definitions"], "alternative_when": "quick declaration scan -> span; exact text -> grep in code", "why": "semantic + structure with denominators", "never": "grep -rn as the first answer (matches calls, comments, strings alike)" },
+    { "task": "text search in CODE", "first": "builtin grep", "then": ["gtw.search_nodes (AST patterns/alternation)", "gnawdriver span (declarations)"], "alternative_when": "searching DATA files -> surf", "why": "exact text is grep's domain", "never": "grep on data files (guard blocks)" },
+    { "task": "search/read DATA FILES (jsonl/csv/tsv/logs)", "first": "gnawdriver surf (--contains/--where/--fields)", "then": ["surf --json-path", "surf --format text"], "alternative_when": "GTW history for GTW edits", "why": "honest accounting, match:true per record, navigable large answers, .gz auto", "never": "grep/jq/tail on data files; pipes or parser layers on driver output" },
+    { "task": "read a large file", "first": "builtin read (offset/limit)", "then": ["gtw.read_node (named node)", "gnawdriver surf --fields (data)"], "alternative_when": "node-addressed reading -> read_node", "why": "line-numbered host evidence", "never": "full-file dump without purpose" },
+    { "task": "edit CODE", "first": "gtw.edit_node / gtw.quick_replace / gtw.quick_insert", "then": ["built-in edit (prose, comments-only, unsupported file types)"], "alternative_when": "prose files -> built-in edit is enough", "why": "syntax gate BEFORE write + transactional undo", "never": "sed -i / tee / dd (permission deny); git checkout of edits (M3/deny)" },
+    { "task": "structural change, multi-file", "first": "gtw.batch", "then": ["gtw.insert_node", "gtw.move_node"], "alternative_when": "one-off change -> single edit_node", "why": "atomic, validated before any write", "never": "assume heal fixes structure (M9: balance, not nesting); saved patch without git apply --check + parse (M10)" },
+    { "task": "investigate errors, logs, run history", "first": "gnawdriver surf / log-grep / flow-history / llama_processes", "then": ["gtw.history (GTW edits)", "gnawdriver db-surf (databases)"], "alternative_when": "GTW edit forensics -> GTW history + transaction log", "why": "honest accounting; physical reality over registry", "never": "tail/grep on data files; memory counting of Pass^N" },
+    { "task": "databases (local, read-first)", "first": "gnawdriver db-surf / db_find / db_rel", "then": [], "alternative_when": "writes -> driver two-phase write (plan-hash + backup + undo journal)", "why": "read-only, validated table names, FK walk, handles 16 GB WAL", "never": "sqlite3 in the shell (guard blocks)" },
+    { "task": "documentation as structured data", "first": "dokubase_stats -> get_view -> create/update/clear_dirty", "then": [], "alternative_when": "human prose in repo -> markdown files (GTW indexes them)", "why": "dirty flags, levels, relations - docs as data", "never": "documenting in session context or dead memory tools" },
+    { "task": "cross-session memory / coordination", "first": "gnawrelay relay_board_* / relay_info_find / relay_capabilities / relay_declare_work", "then": ["relay export archive (~/.gnawrelay/export/) for MemoryServer history"], "alternative_when": "", "why": "only living mechanism after MemoryServer EOL", "never": "memory_* tools (removed)" },
+    { "task": "E2E flows (Motor2 etc)", "first": "motor2_flow_run MCP background:true + motor2_wait_events", "then": ["flow_history for Pass^N", "evidence artifacts"], "alternative_when": "", "why": "system-visible turn, mailbox wake-up", "never": "bash/nohup/& (guard rule flow-start-i-shell); curl loops; hand-built wait loops" },
+    { "task": "scheduling / repetition", "first": "automation.create (cron/at/event)", "then": [], "alternative_when": "", "why": "recurring or one-off jobs without sleeping", "never": "sleep loops in shell" },
+    { "task": "web knowledge", "first": "websearch / webfetch", "then": [], "alternative_when": "local knowledge FIRST per kunskapsordning (relay_info_find + docs)", "why": "", "never": "" },
+    { "task": "heavy investigations", "first": "subagents (explore / code-digger / docs-digger / general)", "then": [], "alternative_when": "", "why": "context isolation, parallelism", "never": "reading the whole repo in the main session" },
+    { "task": "checkpoint / restore", "first": "checkpoint / undo / restore / verify (shadow system)", "then": ["gtw.undo for GTW edits (transaction log)"], "alternative_when": "", "why": "automatic shadows + named milestones", "never": "git checkout/restore (M3, permission deny)" }
+  ],
 
   "decision_rules": [
     { "need": "where is X implemented (no file name)", "first": "sense", "then": ["code_index", "search_nodes"], "wrong_path": "grep -rn (matches calls, comments, strings alike)" },
@@ -20,8 +108,8 @@
     { "change": "exact literal text swap, change smaller than node", "tool": "quick_replace", "why": "text-level FLOOR; no node path needed; syntax gate + undo", "caution": "replaces ALL occurrences; never loop a replace whose new text contains old text" },
     { "change": "insert lines after a known line/pattern", "tool": "quick_insert", "why": "anchor is REGEX per line; unique:true refuses bulk landing", "caution": "escape metacharacters; literal:true for exact text; content lands AFTER matched line (sibling-append trap)" },
     { "change": "modify a named node (function/struct/class/Markdown section)", "tool": "edit_node", "why": "target cannot silently mismatch; pass expect_name/expect_kind for stale-path guard (E_PATH_STALE)", "caution": "must send the COMPLETE node content" },
-    { "change": "structural insert at a position", "tool": "insert_node", "why": "parent_path + position; 0=prepend, 1=append; two highest slots unreachable by design", "caution": "position len+1 means APPEND (Motor2 bridge encoding)" },
-    { "change": "intent without a known path", "tool": "semantic_edit", "why": "GTW finds the node from prose; answer carries confidence + candidates", "caution": "verify semantic_match before trusting" },
+    { "change": "structural insert at a position", "tool": "insert_node", "why": "parent_path + position; 0=prepend, 1=append; two highest slots unreachable by design", "caution": "position len+1 means APPEND (Motor2 bridge encoding); out-of-range positions are REFUSED pre-write (E_POSITION_UNREACHABLE)" },
+    { "change": "intent without a known path", "tool": "semantic_edit", "why": "GTW finds the node from prose; answer carries confidence + candidates", "caution": "verify semantic_match before trusting; anchor-lookup failure is E_SEMANTIC_SEARCH_FAILED (2026-12-06), not an edit refusal" },
     { "change": "several files atomically", "tool": "batch", "why": "all-or-nothing; syntax validated before any write", "caution": "spec must be a FILE (BATCH_USAGE.md); the 'file' key means spec path AND per-op target" },
     { "change": "remove a node for real", "tool": "delete_node", "why": "edit_node with empty content leaves the container", "caution": "same B1 guard" },
     { "change": "reorder/move a node", "tool": "move_node", "why": "structural move with duplicate guard (E_MOVE_WOULD_DUPLICATE)", "caution": "address a CHILD path, not root (2026-11-27 duplication bug)" },
@@ -47,18 +135,16 @@
 
   "error_recovery": [
     {
-      "error_class": "stale_anchor",
-      "current_signal": "text 'search text not found' under code E_TEXT_REPLACE_REFUSED",
-      "proposed_code": "E_TEXT_ANCHOR_NOT_FOUND",
+      "error_class": "anchor_not_found",
+      "code": "E_TEXT_ANCHOR_NOT_FOUND (LIVE since 2026-12-05)",
       "cause": "anchor taken from memory; file changed since read (fmt, other agent, own earlier edit)",
-      "deterministic_action": "re-read the file (read_node/search_nodes); retry with FRESH text only",
+      "deterministic_action": "re-read the file (read_node/search_nodes); retry with FRESH text only; file_content_hash + file_lines ride in the result",
       "agent_must_judge": "what the file looks like now",
       "never": "approximate or fuzzy edit from a close-match hint"
     },
     {
       "error_class": "identical_replacement",
-      "current_signal": "text 'replacement is identical to the search text' under E_TEXT_REPLACE_REFUSED",
-      "proposed_code": "E_TEXT_IDENTICAL_REPLACEMENT",
+      "code": "E_TEXT_IDENTICAL_REPLACEMENT (LIVE since 2026-12-05)",
       "cause": "old_string == new_string (a probe, or a no-op retry)",
       "deterministic_action": "supply a replacement that actually differs; if the edit is already done, stop",
       "agent_must_judge": "whether the intended change was already applied",
@@ -66,26 +152,31 @@
     },
     {
       "error_class": "wrong_match_count",
-      "current_signal": "text 'expected N occurrence(s) ... but found M' under E_TEXT_REPLACE_REFUSED",
-      "proposed_code": "E_TEXT_MATCH_COUNT",
+      "code": "E_TEXT_MATCH_COUNT (LIVE since 2026-12-05)",
       "cause": "expected_matches disagrees with reality; anchor is not what you think",
-      "deterministic_action": "re-read; the anchor appears more/less often than assumed",
+      "deterministic_action": "re-read; the anchor appears more/less often than assumed; expected/actual ride in the result",
       "agent_must_judge": "whether all occurrences SHOULD change (then keep) or the anchor must narrow",
       "never": "lower expected_matches to force a pass"
     },
     {
       "error_class": "would_break_syntax",
-      "current_signal": "text 'invalid syntax' under E_TEXT_REPLACE_REFUSED (intermediate state invalid)",
-      "proposed_code": "E_TEXT_WOULD_BREAK_SYNTAX",
+      "code": "E_TEXT_WOULD_BREAK_SYNTAX (LIVE since 2026-12-05)",
       "cause": "the edit makes the file unparseable; often a legitimate multi-step change whose MIDDLE state is invalid",
-      "deterministic_action": "use batch (atomic) or reorder steps so every committed state parses",
+      "deterministic_action": "use batch (atomic) or reorder steps so every committed state parses; detail rides in the result",
       "agent_must_judge": "which intermediate states must be valid",
       "never": "split into single edits that each break the file"
     },
     {
+      "error_class": "semantic_search_failed",
+      "code": "E_SEMANTIC_SEARCH_FAILED (LIVE since 2026-12-06)",
+      "cause": "the semantic search itself errored (model runtime/index) - semantic_insert's anchor lookup has no lexical fallback",
+      "deterministic_action": "gnawtreewriter ai status; on repeat fall back to locate/list_nodes + insert_node; log in GTW_MCP_ISSUE_LOG.md",
+      "agent_must_judge": "whether the index/model is missing vs broken",
+      "never": "interpret it as an edit refusal (nothing was written)"
+    },
+    {
       "error_class": "param_naming",
-      "current_signal": "Invalid arguments / Missing key (e.g. oldString vs old_string, inline batch spec)",
-      "proposed_code": "E_BAD_ARGUMENTS (schema-level, host)",
+      "code": "host schema validation (e.g. oldString vs old_string; batch spec inline)",
       "cause": "wrong parameter name or shape; batch spec must be a FILE",
       "deterministic_action": "check the tool inputSchema; batch spec in a file per BATCH_USAGE.md",
       "agent_must_judge": "nothing once the schema is read",
@@ -93,38 +184,66 @@
     },
     {
       "error_class": "stale_node_path",
-      "current_signal": "E_PATH_STALE (expect_name/expect_kind mismatch)",
-      "proposed_code": "E_PATH_STALE (exists)",
+      "code": "E_PATH_STALE (expect_name/expect_kind mismatch)",
       "cause": "node_path replayed after the tree shifted",
       "deterministic_action": "re-run search_nodes/locate for a fresh path; retry with corrected expect_*",
       "agent_must_judge": "whether the node still exists",
       "never": "write to the wrong node to satisfy a stale path"
+    },
+    {
+      "error_class": "edit_rejected_catch_all",
+      "code": "E_EDIT_REJECTED (10 call sites: edit_node, insert_node, delete_node, redo, batch preview)",
+      "cause": "validation/guardian rejection; registry row covers only the validation part - redo/batch-preview are not 'rejections' per se",
+      "deterministic_action": "read the message details; preview_edit first",
+      "agent_must_judge": "which sub-class fired",
+      "never": "loop the same call; PROPOSED SPLIT (not implemented): per-tool or per-class codes, R1 pattern"
     }
   ],
 
   "preventive_checks_before_edit": [
-    { "check": "old_string == new_string", "owner": "GTW core (Identical variant)", "action": "refuse; return class so agent stops probing" },
-    { "check": "anchor read in a PREVIOUS tool result", "owner": "agent + GTW", "action": "re-read before edit; GTW returns current occurrences on refusal" },
+    { "check": "old_string == new_string", "owner": "GTW core (Identical variant)", "action": "refuse; class code returned (E_TEXT_IDENTICAL_REPLACEMENT)" },
+    { "check": "anchor read in a PREVIOUS tool result", "owner": "agent + GTW", "action": "re-read before edit; GTW returns current occurrences + file_content_hash on refusal (LIVE since 2026-12-05)" },
     { "check": "parameter names against inputSchema", "owner": "agent", "action": "read schema on first use of a tool per session" },
-    { "check": "file revision (content hash)", "owner": "GTW could return", "action": "propose file_content_hash in refusal so agent can prove staleness" },
-    { "check": "intermediate-state validity for multi-step edits", "owner": "agent", "action": "choose batch or a step order where every commit parses" }
+    { "check": "file revision (content hash)", "owner": "GTW", "action": "LIVE since 2026-12-05: file_content_hash + file_lines in refusal data" },
+    { "check": "intermediate-state validity for multi-step edits", "owner": "agent", "action": "choose batch or a step order where every commit parses" },
+    { "check": "degenerate call loops", "owner": "loop-guard (deployed 2026-12-03)", "action": "3rd identical command denied; digit-incremental parallel loops denied at threshold 10" }
   ],
 
   "measurement_hooks": {
     "existing": [
       ".gnawtreewriter_tool_usage.json (per-tool calls/failures)",
+      ".gnawtreewriter_session.jsonl (transaction log)",
       "opencode.db session_part (full error text per call)",
+      "gnawdriver tools-usage (24548 logical calls measured 2026-12-06; per-origin)",
       "GTW_MCP_ISSUE_LOG.md (logged incidents)",
       "GnawRelay lessons (hits counters)",
       "GnawRelay board (escalation threads)"
     ],
     "proposed_fields": [
-      "error_class per failed call",
+      "error_class per failed call (R2 - cheap now that per-class codes exist)",
       "recovery_attempted (re-read yes/no)",
       "attempts_to_resolution per edit task",
       "tool_switches per task",
       "time_to_resolved_edit",
       "tokens_per_task"
+    ]
+  },
+
+  "environment_changes_2026_12_06": {
+    "implemented": [
+      "removed dead skills/memory-server (source retained in memory-server repo)",
+      "removed unregistered dead instructions/memory-server.md",
+      "session-prep: dead memory_* steps replaced with GnawRelay path; description + cross-repo rule + why-i-exist updated",
+      "instructions/gnawtreewriter.md: 37 -> 50 tools (live-injection diff proven)",
+      "this matrix upgraded to v2 (whole environment)"
+    ],
+    "recommended_not_implemented": [
+      "move session-prep's gnawdriver pre-flight section into gnawdriver-drive skill (overlap)",
+      "symlink/generate remaining skills from their repos (only gnawtreewriter is linked today)",
+      "single-source the GTW nudge text in gnaw-agent-addons (tool-guard.js vs gtw-nudge.js)",
+      "archive undeployed addon sources (gtw-nudge, memory-integration, hud, checkpoint)",
+      "clean 6 .bak files in the opencode config dir (between sessions)",
+      "R2 telemetry fields; R3 delta (cross-session error-class counting in GnawRelay)"
     ]
   }
 }
