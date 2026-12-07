@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 18eae76ab5c4b4af824aa1e75d104da5
+> Body-hash: 100d2bbab3c4178c91b7b933d812307f
 
 ## Träd
 
@@ -23,8 +23,8 @@
   GAP-REPORT-2026-10-04.md (246 rader)
   GNAW_ARCHITECT_SKILL.md (39 rader)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
-  GTW_INSTRUCTIONS.md (67 rader)
-  GTW_MCP_ISSUE_LOG.md (2878 rader)
+  GTW_INSTRUCTIONS.md (54 rader)
+  GTW_MCP_ISSUE_LOG.md (2903 rader)
   GTW_RAPPORT_2026-11-01.md (105 rader)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
   GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
@@ -71,7 +71,7 @@
   Zed-history1.md (2592 rader)
   build.rs (66 rader)
   code-index-visions.md (267 rader)
-  code-index.md (6975 rader)
+  code-index.md (6983 rader)
   color_test.rs (1 rader)
   demo_workflow.sh (53 rader)
   sync-docs.sh (146 rader)
@@ -135,6 +135,7 @@ docs/
   FUTURE_CONCEPTS.md (55 rader)
   GNAWSENSE_SPEC.md (65 rader)
   GNAWTREEWRITER_EXTENSIONS.md (1209 rader)
+  GTW_REFERENCE.md (86 rader)
   GUARDIAN_V2_PLAN.md (392 rader)
   HANDOVER-LATEST.md (230 rader)
   HISTORY_STORAGE_DESIGN.md (569 rader)
@@ -168,7 +169,7 @@ docs/
   ZED_SNIPPET.md (111 rader)
   gnaw-unified-interactive-environment.md (279 rader)
 docs/instructions/
-  gnawtreewriter.md (44 rader)
+  gnawtreewriter.md (16 rader)
 docs/releases/
   v0.6.0.md (490 rader)
   v0.6.1.md (95 rader)
@@ -900,12 +901,11 @@ tests/
 - `## 2. `insert_node` med position utanför modulen rapporterar framgång` :29
 - `## Kontext` :41
 
-### GTW_INSTRUCTIONS.md (67 rader)
-- `### Redigeringsmetod: parametertabell för redigeringsfamiljen (gnawdriver dogfooding 2026-11-30)` :26
-- `## Diagnostisk kedja (standard-arbetsflöde)` :46
-- `## Varför AST-nivå istället för textnivå` :58
+### GTW_INSTRUCTIONS.md (54 rader)
+- `## När GTW — inte edit` :9
+- `## Kärnprinciper` :37
 
-### GTW_MCP_ISSUE_LOG.md (2878 rader)
+### GTW_MCP_ISSUE_LOG.md (2903 rader)
 - `# GTW MCP — fel- och avvikelselogg` :1
 - `## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen` :12
 - `## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade` :46
@@ -985,6 +985,7 @@ tests/
 - `## 2026-12-02 — Markdown osynlig för hela index-/sökkedjan (capability-registret, nu FIXAT)` :2736
 - `## 2026-12-05 — batch-specen måste ligga i FIL; katalog-texten säger det inte — 2 omvägar innan rätt anropsfor…` :2770
 - `## 2026-12-06 — insert_node: ny toppnivå-node nästas in i en befintlig funktions kropp (GnawAssistant)` :2825
+- `## 2026-12-07 — insert_node/after_node landade på fel position i AGENTS.md (Motor2-omorganiseringen)` :2876
 
 ### GTW_RAPPORT_2026-11-01.md (105 rader)
 - `# GTW MCP-rapport från Motor2 — buggar och feature-önskningar` :1
@@ -1785,408 +1786,409 @@ tests/
 - `### Arkitektur och utveckling` :247
 - `## Övergripande mål` :254
 
-### code-index.md (6975 rader)
+### code-index.md (6983 rader)
 - `# CODE-INDEX — GnawTreeWriter` :1
 - `## Träd` :9
-- `## ./` :413
-- `### ADDON_ARCHITECTURE_PROPOSAL.md (285 rader)` :415
-- `### AGENTS.md (1686 rader)` :436
-- `### AGENT_GUIDELINES_TEMPLATE.md (358 rader)` :533
-- `### AI_AGENT_TEST_SCENARIOS.md (32 rader)` :571
-- `### ALF.md (64 rader)` :580
-- `### BATCH_USAGE.md (167 rader)` :590
-- `### CHANGELOG.md (2190 rader)` :610
-- `### CONTRIBUTING.md (382 rader)` :794
-- `### CRUSH_INTEGRATION_GUIDE.md (417 rader)` :830
-- `### FEEDBACK_FRAN_MOTOR2_2026-11-12.md (70 rader)` :868
-- `### GAP-REPORT-2026-10-04.md (246 rader)` :876
-- `### GNAW_ARCHITECT_SKILL.md (39 rader)` :887
-- `### GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)` :897
-- `### GTW_INSTRUCTIONS.md (67 rader)` :903
-- `### GTW_MCP_ISSUE_LOG.md (2878 rader)` :908
-- `### GTW_RAPPORT_2026-11-01.md (105 rader)` :989
-- `### GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)` :1004
-- `### GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)` :1018
-- `### GTW_RAPPORT_2026-11-28-move-node-och-position.md (179 rader)` :1027
-- `### INSTALLATION_ISSUE.md (116 rader)` :1040
-- `### ISSUE_BODY.md (118 rader)` :1060
-- `### KNOWN_ISSUES.md (209 rader)` :1081
-- `### LANGUAGE_SUPPORT_PLAN.md (303 rader)` :1116
-- `### MPL-2.0-GUIDE.md (377 rader)` :1153
-- `### README.md (534 rader)` :1193
-- `### RELEASE_NOTES_v0.10.0.md (58 rader)` :1230
-- `### RELEASE_NOTES_v0.11.0.md (47 rader)` :1239
-- `### RELEASE_NOTES_v0.12.0.md (53 rader)` :1247
-- `### RELEASE_NOTES_v0.13.0.md (46 rader)` :1255
-- `### RELEASE_NOTES_v0.14.0.md (51 rader)` :1264
-- `### RELEASE_NOTES_v0.15.0.md (53 rader)` :1273
-- `### RELEASE_NOTES_v0.16.0.md (50 rader)` :1281
-- `### RELEASE_NOTES_v0.17.0.md (67 rader)` :1290
-- `### RELEASE_NOTES_v0.18.0.md (73 rader)` :1299
-- `### RELEASE_NOTES_v0.19.0.md (57 rader)` :1309
-- `### RELEASE_NOTES_v0.20.1.md (78 rader)` :1318
-- `### RELEASE_NOTES_v0.21.0.md (90 rader)` :1328
-- `### RELEASE_NOTES_v0.23.0.md (83 rader)` :1340
-- `### RELEASE_NOTES_v0.24.0.md (65 rader)` :1349
-- `### RELEASE_NOTES_v0.25.0.md (73 rader)` :1358
-- `### RELEASE_NOTES_v0.25.1.md (45 rader)` :1368
-- `### RELEASE_NOTES_v0.26.0.md (82 rader)` :1375
-- `### RELEASE_NOTES_v0.26.1.md (62 rader)` :1387
-- `### RELEASE_NOTES_v0.3.0.md (198 rader)` :1394
-- `### RELEASE_NOTES_v0.3.3.md (127 rader)` :1408
-- `### RELEASE_NOTES_v0.3.4.md (170 rader)` :1423
-- `### RELEASE_NOTES_v0.4.0.md (250 rader)` :1453
-- `### RELEASE_NOTES_v0.5.0.md (245 rader)` :1481
-- `### RELEASE_NOTES_v0.9.6.md (86 rader)` :1511
-- `### RELEASE_NOTES_v0.9.7.md (57 rader)` :1526
-- `### RELEASE_NOTES_v0.9.8.md (37 rader)` :1536
-- `### RELEASE_PROCESS.md (638 rader)` :1543
-- `### REPO_STRATEGY_DISCUSSION.md (324 rader)` :1596
-- `### ROADMAP.md (579 rader)` :1627
-- `### SKILL.md (256 rader)` :1640
-- `### TCARV_1_0.md (152 rader)` :1653
-- `### TCARV_ADDON_AUTO.md (48 rader)` :1658
-- `### TCARV_ADDON_TAC.md (68 rader)` :1665
-- `### Zed-history1.md (2592 rader)` :1674
-- `### build.rs (66 rader)` :1763
-- `### code-index-visions.md (267 rader)` :1767
-- `### code-index.md (6975 rader)` :1788
-- `### color_test.rs (1 rader)` :2191
-- `### demo_workflow.sh (53 rader)` :2194
-- `### sync-docs.sh (146 rader)` :2197
-- `### test.go (5 rader)` :2200
-- `### test.py (1 rader)` :2203
-- `### test.qml (12 rader)` :2206
-- `### test_add_prop.qml (17 rader)` :2209
-- `### test_preview.rs (1 rader)` :2212
-- `### test_sense.rs (7 rader)` :2215
-- `### test_transaction.py (2 rader)` :2219
-- `### test_transaction2.py (2 rader)` :2222
-- `### uppslag.md (1996 rader)` :2225
-- `## GnawTreeWriter_docs/` :2287
-- `### AGENTS.md (378 rader)` :2289
-- `### AI_AGENT_TEST_SCENARIOS.md (504 rader)` :2332
-- `### ARCHITECTURE.md (142 rader)` :2396
-- `### CHANGELOG.md (102 rader)` :2422
-- `### CONTRIBUTING.md (323 rader)` :2442
-- `### DEVELOPER_REPORT.md (131 rader)` :2472
-- `### FUTURE_CONCEPTS.md (55 rader)` :2483
-- `### INDEX.md (188 rader)` :2496
-- `### KNOWN_ISSUES.md (172 rader)` :2528
-- `### LLM_INTEGRATION.md (259 rader)` :2561
-- `### MAINTENANCE.md (206 rader)` :2593
-- `### MULTI_AGENT_DEVELOPMENT.md (277 rader)` :2619
-- `### QML_EXAMPLES.md (363 rader)` :2669
-- `### README.md (727 rader)` :2715
-- `### RECIPES.md (454 rader)` :2796
-- `### ROADMAP.md (283 rader)` :2837
-- `### TESTING.md (439 rader)` :2865
-- `## docs/` :2910
-- `### AGENT_ENVIRONMENT_AUDIT_2026-12-06.md (325 rader)` :2912
-- `### AGENT_GTW_ADOPTION_AUDIT_2026-11-26.md (685 rader)` :2927
-- `### AGENT_MEMORY_SPEC.md (591 rader)` :2970
-- `### AGENT_TOOL_AUDIT_2026-12-05.md (599 rader)` :3017
-- `### AI_FRIENDLY.md (78 rader)` :3062
-- `### ANSLUTNING-gemensam-cpubudget-2026-11-28.md (81 rader)` :3076
-- `### ARCHITECTURE.md (142 rader)` :3087
-- `### ATERKOPPLING-till-GTW-2026-11-28.md (125 rader)` :3113
-- `### BACKUP_STORAGE_AND_TIME_TRAVEL.md (233 rader)` :3127
-- `### BACKUP_SYSTEM_FEEDBACK.md (129 rader)` :3144
-- `### BAKGRUNDSINDEXERING-resurslage-2026-11-28.md (123 rader)` :3161
-- `### BENCHMARK_REPOMIX.md (68 rader)` :3172
-- `### BINDNINGSOBSERVATIONER.md (25 rader)` :3178
-- `### BRIEF-FROM-MOTOR2-2026-10-05.md (62 rader)` :3184
-- `### CHAIN_INVESTIGATION_2026-11-27.md (188 rader)` :3192
-- `### CODE_INDEX_AGENT_ADOPTION.md (181 rader)` :3204
-- `### CODE_INDEX_INFORMATIONSMOTOR_UTVECKLINGSPLAN.md (192 rader)` :3220
-- `### CODE_INDEX_RELATION_HISTORY_PROPOSAL.md (403 rader)` :3236
-- `### CODE_INDEX_SCAN_TOOLS_PROPOSAL.md (280 rader)` :3252
-- `### CODE_INDEX_SQLITE_DESIGN.md (248 rader)` :3270
-- `### COMPARATIVE_THINKER_ADAPTATION_PLAN.md (1106 rader)` :3286
-- `### COMPOSITE_CLASS_2026-11-27.md (90 rader)` :3334
-- `### CONTRIBUTION_PROVENANCE.md (61 rader)` :3343
-- `### DESTRUCTIVE_DEBUGGING_ASSESSMENT.md (244 rader)` :3350
-- `### DEVELOPER_REPORT.md (131 rader)` :3369
-- `### EDITOR_INTEGRATION.md (206 rader)` :3380
-- `### ERROR_CODES.md (39 rader)` :3395
-- `### EVAL-MARKDOWN-VAL-2026-12-02.md (68 rader)` :3398
-- `### FALSKT-GRONA-BESKED-2026-11-28.md (259 rader)` :3408
-- `### FUTURE_CONCEPTS.md (55 rader)` :3427
-- `### GNAWSENSE_SPEC.md (65 rader)` :3440
-- `### GNAWTREEWRITER_EXTENSIONS.md (1209 rader)` :3454
-- `### GUARDIAN_V2_PLAN.md (392 rader)` :3496
-- `### HANDOVER-LATEST.md (230 rader)` :3523
-- `### HISTORY_STORAGE_DESIGN.md (569 rader)` :3536
-- `### HRM_VISION.md (24 rader)` :3569
-- `### L2_MODEL_ASSISTED_CLASSIFICATION.md (345 rader)` :3576
-- `### LAZY_GUIDE.md (42 rader)` :3600
-- `### LLM_INTEGRATION.md (259 rader)` :3609
-- `### LOCAL_MODEL_BAKEOFF.md (390 rader)` :3641
-- `### MCP.md (106 rader)` :3672
-- `### MCP_PARITY_INVENTORY.md (136 rader)` :3688
-- `### MNT_DIRECTORY_EXPLAINED.md (46 rader)` :3699
-- `### MULTI_AGENT_DEVELOPMENT.md (277 rader)` :3707
-- `### ONION_SKIN_MODEL.md (67 rader)` :3757
-- `### QML_EXAMPLES.md (363 rader)` :3764
-- `### RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md (292 rader)` :3810
-- `### RECIPES.md (454 rader)` :3834
-- `### REINDEX_MOTOR2_2026-11-27.md (107 rader)` :3875
-- `### REPOMIX_ANALYSIS.md (451 rader)` :3884
-- `### RULES_ENGINE_SPEC.md (181 rader)` :3917
-- `### SAMORDNAD-BEDOMNING-II-2026-11-28.md (71 rader)` :3932
-- `### SAMORDNAD-BEDOMNING-optout-2026-11-28.md (66 rader)` :3940
-- `### SENSE_ARCHITECTURE_AND_ROOT_CAUSE.md (298 rader)` :3949
-- `### SENSE_CALIBRATION_2026-11-27.md (72 rader)` :3965
-- `### SPAN_CONTRACT.md (144 rader)` :3972
-- `### STALE_MCP_DAEMONS_2026-11-27.md (97 rader)` :3983
-- `### SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)` :3992
-- `### TAG_FEATURES.md (277 rader)` :4004
-- `### TESTING.md (446 rader)` :4030
-- `### VIEWS_MODEL.md (148 rader)` :4075
-- `### WORK_SAMPLE_2026-11-27.md (82 rader)` :4086
-- `### ZED_SNIPPET.md (111 rader)` :4094
-- `### gnaw-unified-interactive-environment.md (279 rader)` :4105
-- `## docs/instructions/` :4136
-- `### gnawtreewriter.md (44 rader)` :4138
-- `## docs/releases/` :4143
-- `### v0.6.0.md (490 rader)` :4145
-- `### v0.6.1.md (95 rader)` :4191
-- `## docs/vision/` :4202
-- `### VISION_AND_ROADMAP_ANALYSIS.md (385 rader)` :4204
-- `## examples/` :4248
-- `### HelloWorld.java (48 rader)` :4250
-- `### README.md (130 rader)` :4263
-- `### complex_test.qml (50 rader)` :4276
-- `### debug_loading.rs (17 rader)` :4279
-- `### demo.py (48 rader)` :4282
-- `### example.c (83 rader)` :4290
-- `### example.cpp (179 rader)` :4296
-- `### example.php (20 rader)` :4299
-- `### example.py (15 rader)` :4305
-- `### example.qml (13 rader)` :4311
-- `### example.rs (4 rader)` :4314
-- `### example.sh (181 rader)` :4317
-- `### example.ts (15 rader)` :4327
-- `### hello.c (14 rader)` :4331
-- `### hello.cpp (33 rader)` :4336
-- `### hello.sh (31 rader)` :4343
-- `### hello.zig (49 rader)` :4348
-- `### mcp_client.rs (300 rader)` :4354
-- `### measure_backup_content.rs (81 rader)` :4365
-- `### measure_history.rs (155 rader)` :4368
-- `### measure_history2.rs (92 rader)` :4371
-- `### measure_parse_cost.rs (50 rader)` :4374
-- `### node_mcp_client.js (287 rader)` :4378
-- `### python_complex.py (20 rader)` :4387
-- `### python_mcp_client.py (275 rader)` :4394
-- `### qml_complex.qml (41 rader)` :4409
-- `### typescript_complex.ts (47 rader)` :4412
-- `## examples/temporal-demo/` :4421
-- `### DEVELOPMENT_LOG.md (59 rader)` :4423
-- `### notes.py (8 rader)` :4436
-- `### restore_demo.sh (20 rader)` :4439
-- `## extensions/gemini/` :4442
-- `### GEMINI.md (36 rader)` :4444
-- `### README.md (21 rader)` :4451
-- `### run_mcp.sh (14 rader)` :4457
-- `## extensions/vscode/` :4460
-- `### README.md (53 rader)` :4462
-- `## extensions/vscode/src/` :4472
-- `### extension.js (135 rader)` :4474
-- `## extensions/zed/` :4483
-- `### README.md (148 rader)` :4485
-- `### build-dist.sh (215 rader)` :4496
-- `## extensions/zed/scripts/` :4499
-- `### mcp-client.sh (127 rader)` :4501
-- `### mcp-serve.sh (168 rader)` :4505
-- `### mcp-stop.sh (141 rader)` :4508
-- `### test-mcp.sh (172 rader)` :4511
-- `## extensions/zed/src/` :4516
-- `### lib.rs (34 rader)` :4518
-- `## scripts/` :4526
-- `### benchmark_ai.sh (66 rader)` :4528
-- `### build-gpu.sh (128 rader)` :4532
-- `### check-license.sh (14 rader)` :4535
-- `### claim-scan-gate.sh (56 rader)` :4538
-- `### commit-build.sh (232 rader)` :4541
-- `### daemon-hygiene.sh (236 rader)` :4545
-- `### dist-rev.sh (525 rader)` :4548
-- `### gtw_adoption_report.py (118 rader)` :4557
-- `### mcp-client.sh (127 rader)` :4562
-- `### mcp-parity.py (207 rader)` :4566
-- `### mcp-serve.sh (198 rader)` :4572
-- `### mcp-stop.sh (141 rader)` :4575
-- `### pack-skill.sh (77 rader)` :4578
-- `### test-mcp.sh (172 rader)` :4581
-- `## scripts/hooks/` :4586
-- `### block-text-replace.py (258 rader)` :4588
-- `## src/` :4596
-- `### auth_demo.rs (19 rader)` :4598
-- `### cli.rs (8167 rader)` :4601
-- `### lib.rs (11 rader)` :4721
-- `### main.rs (77 rader)` :4724
-- `### network.rs (14 rader)` :4727
-- `### version.rs (335 rader)` :4731
-- `## src/core/` :4744
-- `### address.rs (646 rader)` :4746
-- `### age.rs (231 rader)` :4764
-- `### alf.rs (122 rader)` :4774
-- `### anchor.rs (166 rader)` :4788
-- `### attribution.rs (397 rader)` :4800
-- `### backup.rs (659 rader)` :4831
-- `### batch.rs (1215 rader)` :4844
-- `### binding_observations.rs (457 rader)` :4863
-- `### blast.rs (310 rader)` :4886
-- `### blueprint.rs (182 rader)` :4904
-- `### capabilities.rs (377 rader)` :4913
-- `### claim_scan.rs (554 rader)` :4926
-- `### code_graph.rs (1670 rader)` :4943
-- `### code_index.rs (805 rader)` :4978
-- `### code_index_coverage.rs (717 rader)` :5003
-- `### code_index_db.rs (2225 rader)` :5016
-- `### composite.rs (205 rader)` :5073
-- `### compress.rs (487 rader)` :5081
-- `### create_file.rs (99 rader)` :5089
-- `### curator.rs (710 rader)` :5093
-- `### daemon_identity.rs (331 rader)` :5105
-- `### describe_queue.rs (496 rader)` :5118
-- `### diagnostics.rs (1792 rader)` :5127
-- `### diff_parser.rs (586 rader)` :5188
-- `### edit_delta.rs (749 rader)` :5202
-- `### experiment.rs (556 rader)` :5230
-- `### explore.rs (567 rader)` :5259
-- `### file_walker.rs (158 rader)` :5275
-- `### gnaw_diff.rs (267 rader)` :5281
-- `### gnaw_find.rs (380 rader)` :5297
-- `### gnaw_graph.rs (366 rader)` :5310
-- `### gnaw_refactor.rs (369 rader)` :5325
-- `### guardian.rs (332 rader)` :5342
-- `### healer.rs (297 rader)` :5354
-- `### index_entities.rs (1118 rader)` :5368
-- `### index_levels.rs (313 rader)` :5395
-- `### index_relations.rs (1155 rader)` :5406
-- `### inspect.rs (514 rader)` :5435
-- `### island_scan.rs (687 rader)` :5453
-- `### label_manager.rs (95 rader)` :5474
-- `### macro_dispatcher.rs (249 rader)` :5485
-- `### mod.rs (5345 rader)` :5505
-- `### pack.rs (749 rader)` :5572
-- `### parse_cache.rs (119 rader)` :5590
-- `### project_root.rs (186 rader)` :5603
-- `### report.rs (86 rader)` :5611
-- `### restoration_engine.rs (451 rader)` :5620
-- `### rules.rs (1289 rader)` :5644
-- `### scaffold.rs (274 rader)` :5690
-- `### secrets.rs (401 rader)` :5702
-- `### state.rs (164 rader)` :5715
-- `### state_head.rs (465 rader)` :5726
-- `### stats.rs (335 rader)` :5737
-- `### tag_manager.rs (297 rader)` :5745
-- `### text_edit.rs (648 rader)` :5762
-- `### token_count.rs (150 rader)` :5783
-- `### transaction_log.rs (906 rader)` :5793
-- `### undo_redo.rs (1434 rader)` :5844
-- `### visualizer.rs (200 rader)` :5882
-- `### visualizer_test.rs (82 rader)` :5891
-- `## src/llm/` :5900
-- `### ai_manager.rs (1898 rader)` :5902
-- `### batch.rs (96 rader)` :5979
-- `### gnaw_sense.rs (987 rader)` :5985
-- `### harmony.rs (364 rader)` :6022
-- `### impact_analyzer.rs (197 rader)` :6035
-- `### llm_integration.rs (266 rader)` :6045
-- `### mod.rs (28 rader)` :6062
-- `### pipeline.rs (1038 rader)` :6065
-- `### project_indexer.rs (352 rader)` :6100
-- `### prompts.rs (174 rader)` :6116
-- `### recall_eval.rs (365 rader)` :6128
-- `### relational_index.rs (684 rader)` :6135
-- `### semantic_index.rs (2401 rader)` :6154
-- `## src/mcp/` :6213
-- `### mod.rs (9275 rader)` :6215
-- `## src/parser/` :6219
-- `### bash.rs (84 rader)` :6221
-- `### c.rs (84 rader)` :6232
-- `### caps.rs (102 rader)` :6243
-- `### cmake.rs (33 rader)` :6249
-- `### cpp.rs (84 rader)` :6259
-- `### csharp.rs (82 rader)` :6270
-- `### css.rs (33 rader)` :6282
-- `### dart.rs (82 rader)` :6292
-- `### error.rs (35 rader)` :6304
-- `### generic.rs (56 rader)` :6312
-- `### go.rs (80 rader)` :6323
-- `### html.rs (82 rader)` :6334
-- `### java.rs (84 rader)` :6346
-- `### javascript.rs (84 rader)` :6357
-- `### json.rs (98 rader)` :6369
-- `### kotlin.rs (80 rader)` :6381
-- `### make.rs (33 rader)` :6392
-- `### markdown.rs (33 rader)` :6402
-- `### mod.rs (614 rader)` :6412
-- `### php.rs (82 rader)` :6441
-- `### powershell.rs (33 rader)` :6453
-- `### python.rs (121 rader)` :6463
-- `### qml.rs (104 rader)` :6475
-- `### qml_tree_sitter.rs (96 rader)` :6487
-- `### ruby.rs (33 rader)` :6499
-- `### rust.rs (267 rader)` :6509
-- `### slint.rs (117 rader)` :6522
-- `### sql.rs (82 rader)` :6534
-- `### svelte.rs (82 rader)` :6546
-- `### swift.rs (80 rader)` :6558
-- `### text.rs (52 rader)` :6569
-- `### toml.rs (33 rader)` :6579
-- `### typescript.rs (84 rader)` :6589
-- `### xml.rs (609 rader)` :6601
-- `### yaml.rs (33 rader)` :6614
-- `### zig.rs (84 rader)` :6624
-- `## tag_test/` :6635
-- `### test.rs (1 rader)` :6637
-- `## test_dir/` :6640
-- `### file1.md (3 rader)` :6642
-- `### file2.css (2 rader)` :6645
-- `### fix_list_nodes.rs (16 rader)` :6648
-- `### fix_search.rs (16 rader)` :6651
-- `### fix_skeleton.rs (16 rader)` :6654
-- `### fix_skeleton_final.rs (16 rader)` :6657
-- `### test1.py (1 rader)` :6660
-- `### test2.rs (1 rader)` :6663
-- `## tests/` :6666
-- `### ai_modernbert_tests.rs (184 rader)` :6668
-- `### attached_attributes_region.rs (171 rader)` :6674
-- `### b1_path_validation.rs (106 rader)` :6682
-- `### binding_negative.rs (52 rader)` :6691
-- `### binding_observations.rs (106 rader)` :6695
-- `### cli_behaviour.rs (194 rader)` :6701
-- `### cli_contract.rs (33 rader)` :6713
-- `### code_index_check.rs (117 rader)` :6716
-- `### code_index_db.rs (390 rader)` :6725
-- `### code_index_fixtures.rs (563 rader)` :6739
-- `### code_index_json_flag.rs (92 rader)` :6747
-- `### doc_comment_handling.rs (123 rader)` :6751
-- `### edit_multibyte_regression.rs (113 rader)` :6760
-- `### edit_node_insert_regression.rs (180 rader)` :6765
-- `### edit_node_midline_block_regression.rs (152 rader)` :6774
-- `### gnaw_sense_integration.rs (72 rader)` :6780
-- `### heal_advice.rs (48 rader)` :6783
-- `### import_targets.rs (77 rader)` :6787
-- `### insert_position.rs (555 rader)` :6798
-- `### insert_position_contract.rs (137 rader)` :6819
-- `### legacy_parser_surgical_edit.rs (194 rader)` :6827
-- `### locate_prose.rs (99 rader)` :6840
-- `### mcp_integration.rs (2963 rader)` :6849
-- `### mcp_parity.rs (336 rader)` :6880
-- `### move_node_regression.rs (153 rader)` :6890
-- `### phase3_graph.rs (106 rader)` :6897
-- `### phase4_runners.rs (161 rader)` :6906
-- `### quick_insert_literal.rs (131 rader)` :6914
-- `### quick_insert_universal_anchor.rs (111 rader)` :6921
-- `### relational_integration.rs (55 rader)` :6928
-- `### relational_placement.rs (148 rader)` :6931
-- `### span_contract.rs (262 rader)` :6941
-- `### t6_canonical_ids.rs (206 rader)` :6955
-- `### undo_across_processes.rs (212 rader)` :6963
+- `## ./` :414
+- `### ADDON_ARCHITECTURE_PROPOSAL.md (285 rader)` :416
+- `### AGENTS.md (1686 rader)` :437
+- `### AGENT_GUIDELINES_TEMPLATE.md (358 rader)` :534
+- `### AI_AGENT_TEST_SCENARIOS.md (32 rader)` :572
+- `### ALF.md (64 rader)` :581
+- `### BATCH_USAGE.md (167 rader)` :591
+- `### CHANGELOG.md (2190 rader)` :611
+- `### CONTRIBUTING.md (382 rader)` :795
+- `### CRUSH_INTEGRATION_GUIDE.md (417 rader)` :831
+- `### FEEDBACK_FRAN_MOTOR2_2026-11-12.md (70 rader)` :869
+- `### GAP-REPORT-2026-10-04.md (246 rader)` :877
+- `### GNAW_ARCHITECT_SKILL.md (39 rader)` :888
+- `### GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)` :898
+- `### GTW_INSTRUCTIONS.md (54 rader)` :904
+- `### GTW_MCP_ISSUE_LOG.md (2903 rader)` :908
+- `### GTW_RAPPORT_2026-11-01.md (105 rader)` :990
+- `### GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)` :1005
+- `### GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)` :1019
+- `### GTW_RAPPORT_2026-11-28-move-node-och-position.md (179 rader)` :1028
+- `### INSTALLATION_ISSUE.md (116 rader)` :1041
+- `### ISSUE_BODY.md (118 rader)` :1061
+- `### KNOWN_ISSUES.md (209 rader)` :1082
+- `### LANGUAGE_SUPPORT_PLAN.md (303 rader)` :1117
+- `### MPL-2.0-GUIDE.md (377 rader)` :1154
+- `### README.md (534 rader)` :1194
+- `### RELEASE_NOTES_v0.10.0.md (58 rader)` :1231
+- `### RELEASE_NOTES_v0.11.0.md (47 rader)` :1240
+- `### RELEASE_NOTES_v0.12.0.md (53 rader)` :1248
+- `### RELEASE_NOTES_v0.13.0.md (46 rader)` :1256
+- `### RELEASE_NOTES_v0.14.0.md (51 rader)` :1265
+- `### RELEASE_NOTES_v0.15.0.md (53 rader)` :1274
+- `### RELEASE_NOTES_v0.16.0.md (50 rader)` :1282
+- `### RELEASE_NOTES_v0.17.0.md (67 rader)` :1291
+- `### RELEASE_NOTES_v0.18.0.md (73 rader)` :1300
+- `### RELEASE_NOTES_v0.19.0.md (57 rader)` :1310
+- `### RELEASE_NOTES_v0.20.1.md (78 rader)` :1319
+- `### RELEASE_NOTES_v0.21.0.md (90 rader)` :1329
+- `### RELEASE_NOTES_v0.23.0.md (83 rader)` :1341
+- `### RELEASE_NOTES_v0.24.0.md (65 rader)` :1350
+- `### RELEASE_NOTES_v0.25.0.md (73 rader)` :1359
+- `### RELEASE_NOTES_v0.25.1.md (45 rader)` :1369
+- `### RELEASE_NOTES_v0.26.0.md (82 rader)` :1376
+- `### RELEASE_NOTES_v0.26.1.md (62 rader)` :1388
+- `### RELEASE_NOTES_v0.3.0.md (198 rader)` :1395
+- `### RELEASE_NOTES_v0.3.3.md (127 rader)` :1409
+- `### RELEASE_NOTES_v0.3.4.md (170 rader)` :1424
+- `### RELEASE_NOTES_v0.4.0.md (250 rader)` :1454
+- `### RELEASE_NOTES_v0.5.0.md (245 rader)` :1482
+- `### RELEASE_NOTES_v0.9.6.md (86 rader)` :1512
+- `### RELEASE_NOTES_v0.9.7.md (57 rader)` :1527
+- `### RELEASE_NOTES_v0.9.8.md (37 rader)` :1537
+- `### RELEASE_PROCESS.md (638 rader)` :1544
+- `### REPO_STRATEGY_DISCUSSION.md (324 rader)` :1597
+- `### ROADMAP.md (579 rader)` :1628
+- `### SKILL.md (256 rader)` :1641
+- `### TCARV_1_0.md (152 rader)` :1654
+- `### TCARV_ADDON_AUTO.md (48 rader)` :1659
+- `### TCARV_ADDON_TAC.md (68 rader)` :1666
+- `### Zed-history1.md (2592 rader)` :1675
+- `### build.rs (66 rader)` :1764
+- `### code-index-visions.md (267 rader)` :1768
+- `### code-index.md (6981 rader)` :1789
+- `### color_test.rs (1 rader)` :2193
+- `### demo_workflow.sh (53 rader)` :2196
+- `### sync-docs.sh (146 rader)` :2199
+- `### test.go (5 rader)` :2202
+- `### test.py (1 rader)` :2205
+- `### test.qml (12 rader)` :2208
+- `### test_add_prop.qml (17 rader)` :2211
+- `### test_preview.rs (1 rader)` :2214
+- `### test_sense.rs (7 rader)` :2217
+- `### test_transaction.py (2 rader)` :2221
+- `### test_transaction2.py (2 rader)` :2224
+- `### uppslag.md (1996 rader)` :2227
+- `## GnawTreeWriter_docs/` :2289
+- `### AGENTS.md (378 rader)` :2291
+- `### AI_AGENT_TEST_SCENARIOS.md (504 rader)` :2334
+- `### ARCHITECTURE.md (142 rader)` :2398
+- `### CHANGELOG.md (102 rader)` :2424
+- `### CONTRIBUTING.md (323 rader)` :2444
+- `### DEVELOPER_REPORT.md (131 rader)` :2474
+- `### FUTURE_CONCEPTS.md (55 rader)` :2485
+- `### INDEX.md (188 rader)` :2498
+- `### KNOWN_ISSUES.md (172 rader)` :2530
+- `### LLM_INTEGRATION.md (259 rader)` :2563
+- `### MAINTENANCE.md (206 rader)` :2595
+- `### MULTI_AGENT_DEVELOPMENT.md (277 rader)` :2621
+- `### QML_EXAMPLES.md (363 rader)` :2671
+- `### README.md (727 rader)` :2717
+- `### RECIPES.md (454 rader)` :2798
+- `### ROADMAP.md (283 rader)` :2839
+- `### TESTING.md (439 rader)` :2867
+- `## docs/` :2912
+- `### AGENT_ENVIRONMENT_AUDIT_2026-12-06.md (325 rader)` :2914
+- `### AGENT_GTW_ADOPTION_AUDIT_2026-11-26.md (685 rader)` :2929
+- `### AGENT_MEMORY_SPEC.md (591 rader)` :2972
+- `### AGENT_TOOL_AUDIT_2026-12-05.md (599 rader)` :3019
+- `### AI_FRIENDLY.md (78 rader)` :3064
+- `### ANSLUTNING-gemensam-cpubudget-2026-11-28.md (81 rader)` :3078
+- `### ARCHITECTURE.md (142 rader)` :3089
+- `### ATERKOPPLING-till-GTW-2026-11-28.md (125 rader)` :3115
+- `### BACKUP_STORAGE_AND_TIME_TRAVEL.md (233 rader)` :3129
+- `### BACKUP_SYSTEM_FEEDBACK.md (129 rader)` :3146
+- `### BAKGRUNDSINDEXERING-resurslage-2026-11-28.md (123 rader)` :3163
+- `### BENCHMARK_REPOMIX.md (68 rader)` :3174
+- `### BINDNINGSOBSERVATIONER.md (25 rader)` :3180
+- `### BRIEF-FROM-MOTOR2-2026-10-05.md (62 rader)` :3186
+- `### CHAIN_INVESTIGATION_2026-11-27.md (188 rader)` :3194
+- `### CODE_INDEX_AGENT_ADOPTION.md (181 rader)` :3206
+- `### CODE_INDEX_INFORMATIONSMOTOR_UTVECKLINGSPLAN.md (192 rader)` :3222
+- `### CODE_INDEX_RELATION_HISTORY_PROPOSAL.md (403 rader)` :3238
+- `### CODE_INDEX_SCAN_TOOLS_PROPOSAL.md (280 rader)` :3254
+- `### CODE_INDEX_SQLITE_DESIGN.md (248 rader)` :3272
+- `### COMPARATIVE_THINKER_ADAPTATION_PLAN.md (1106 rader)` :3288
+- `### COMPOSITE_CLASS_2026-11-27.md (90 rader)` :3336
+- `### CONTRIBUTION_PROVENANCE.md (61 rader)` :3345
+- `### DESTRUCTIVE_DEBUGGING_ASSESSMENT.md (244 rader)` :3352
+- `### DEVELOPER_REPORT.md (131 rader)` :3371
+- `### EDITOR_INTEGRATION.md (206 rader)` :3382
+- `### ERROR_CODES.md (39 rader)` :3397
+- `### EVAL-MARKDOWN-VAL-2026-12-02.md (68 rader)` :3400
+- `### FALSKT-GRONA-BESKED-2026-11-28.md (259 rader)` :3410
+- `### FUTURE_CONCEPTS.md (55 rader)` :3429
+- `### GNAWSENSE_SPEC.md (65 rader)` :3442
+- `### GNAWTREEWRITER_EXTENSIONS.md (1209 rader)` :3456
+- `### GTW_REFERENCE.md (86 rader)` :3498
+- `### GUARDIAN_V2_PLAN.md (392 rader)` :3506
+- `### HANDOVER-LATEST.md (230 rader)` :3533
+- `### HISTORY_STORAGE_DESIGN.md (569 rader)` :3546
+- `### HRM_VISION.md (24 rader)` :3579
+- `### L2_MODEL_ASSISTED_CLASSIFICATION.md (345 rader)` :3586
+- `### LAZY_GUIDE.md (42 rader)` :3610
+- `### LLM_INTEGRATION.md (259 rader)` :3619
+- `### LOCAL_MODEL_BAKEOFF.md (390 rader)` :3651
+- `### MCP.md (106 rader)` :3682
+- `### MCP_PARITY_INVENTORY.md (136 rader)` :3698
+- `### MNT_DIRECTORY_EXPLAINED.md (46 rader)` :3709
+- `### MULTI_AGENT_DEVELOPMENT.md (277 rader)` :3717
+- `### ONION_SKIN_MODEL.md (67 rader)` :3767
+- `### QML_EXAMPLES.md (363 rader)` :3774
+- `### RAPPORT-MARKDOWN-UPPTAGNING-2026-12-01.md (292 rader)` :3820
+- `### RECIPES.md (454 rader)` :3844
+- `### REINDEX_MOTOR2_2026-11-27.md (107 rader)` :3885
+- `### REPOMIX_ANALYSIS.md (451 rader)` :3894
+- `### RULES_ENGINE_SPEC.md (181 rader)` :3927
+- `### SAMORDNAD-BEDOMNING-II-2026-11-28.md (71 rader)` :3942
+- `### SAMORDNAD-BEDOMNING-optout-2026-11-28.md (66 rader)` :3950
+- `### SENSE_ARCHITECTURE_AND_ROOT_CAUSE.md (298 rader)` :3959
+- `### SENSE_CALIBRATION_2026-11-27.md (72 rader)` :3975
+- `### SPAN_CONTRACT.md (144 rader)` :3982
+- `### STALE_MCP_DAEMONS_2026-11-27.md (97 rader)` :3993
+- `### SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)` :4002
+- `### TAG_FEATURES.md (277 rader)` :4014
+- `### TESTING.md (446 rader)` :4040
+- `### VIEWS_MODEL.md (148 rader)` :4085
+- `### WORK_SAMPLE_2026-11-27.md (82 rader)` :4096
+- `### ZED_SNIPPET.md (111 rader)` :4104
+- `### gnaw-unified-interactive-environment.md (279 rader)` :4115
+- `## docs/instructions/` :4146
+- `### gnawtreewriter.md (16 rader)` :4148
+- `## docs/releases/` :4151
+- `### v0.6.0.md (490 rader)` :4153
+- `### v0.6.1.md (95 rader)` :4199
+- `## docs/vision/` :4210
+- `### VISION_AND_ROADMAP_ANALYSIS.md (385 rader)` :4212
+- `## examples/` :4256
+- `### HelloWorld.java (48 rader)` :4258
+- `### README.md (130 rader)` :4271
+- `### complex_test.qml (50 rader)` :4284
+- `### debug_loading.rs (17 rader)` :4287
+- `### demo.py (48 rader)` :4290
+- `### example.c (83 rader)` :4298
+- `### example.cpp (179 rader)` :4304
+- `### example.php (20 rader)` :4307
+- `### example.py (15 rader)` :4313
+- `### example.qml (13 rader)` :4319
+- `### example.rs (4 rader)` :4322
+- `### example.sh (181 rader)` :4325
+- `### example.ts (15 rader)` :4335
+- `### hello.c (14 rader)` :4339
+- `### hello.cpp (33 rader)` :4344
+- `### hello.sh (31 rader)` :4351
+- `### hello.zig (49 rader)` :4356
+- `### mcp_client.rs (300 rader)` :4362
+- `### measure_backup_content.rs (81 rader)` :4373
+- `### measure_history.rs (155 rader)` :4376
+- `### measure_history2.rs (92 rader)` :4379
+- `### measure_parse_cost.rs (50 rader)` :4382
+- `### node_mcp_client.js (287 rader)` :4386
+- `### python_complex.py (20 rader)` :4395
+- `### python_mcp_client.py (275 rader)` :4402
+- `### qml_complex.qml (41 rader)` :4417
+- `### typescript_complex.ts (47 rader)` :4420
+- `## examples/temporal-demo/` :4429
+- `### DEVELOPMENT_LOG.md (59 rader)` :4431
+- `### notes.py (8 rader)` :4444
+- `### restore_demo.sh (20 rader)` :4447
+- `## extensions/gemini/` :4450
+- `### GEMINI.md (36 rader)` :4452
+- `### README.md (21 rader)` :4459
+- `### run_mcp.sh (14 rader)` :4465
+- `## extensions/vscode/` :4468
+- `### README.md (53 rader)` :4470
+- `## extensions/vscode/src/` :4480
+- `### extension.js (135 rader)` :4482
+- `## extensions/zed/` :4491
+- `### README.md (148 rader)` :4493
+- `### build-dist.sh (215 rader)` :4504
+- `## extensions/zed/scripts/` :4507
+- `### mcp-client.sh (127 rader)` :4509
+- `### mcp-serve.sh (168 rader)` :4513
+- `### mcp-stop.sh (141 rader)` :4516
+- `### test-mcp.sh (172 rader)` :4519
+- `## extensions/zed/src/` :4524
+- `### lib.rs (34 rader)` :4526
+- `## scripts/` :4534
+- `### benchmark_ai.sh (66 rader)` :4536
+- `### build-gpu.sh (128 rader)` :4540
+- `### check-license.sh (14 rader)` :4543
+- `### claim-scan-gate.sh (56 rader)` :4546
+- `### commit-build.sh (232 rader)` :4549
+- `### daemon-hygiene.sh (236 rader)` :4553
+- `### dist-rev.sh (525 rader)` :4556
+- `### gtw_adoption_report.py (118 rader)` :4565
+- `### mcp-client.sh (127 rader)` :4570
+- `### mcp-parity.py (207 rader)` :4574
+- `### mcp-serve.sh (198 rader)` :4580
+- `### mcp-stop.sh (141 rader)` :4583
+- `### pack-skill.sh (77 rader)` :4586
+- `### test-mcp.sh (172 rader)` :4589
+- `## scripts/hooks/` :4594
+- `### block-text-replace.py (258 rader)` :4596
+- `## src/` :4604
+- `### auth_demo.rs (19 rader)` :4606
+- `### cli.rs (8167 rader)` :4609
+- `### lib.rs (11 rader)` :4729
+- `### main.rs (77 rader)` :4732
+- `### network.rs (14 rader)` :4735
+- `### version.rs (335 rader)` :4739
+- `## src/core/` :4752
+- `### address.rs (646 rader)` :4754
+- `### age.rs (231 rader)` :4772
+- `### alf.rs (122 rader)` :4782
+- `### anchor.rs (166 rader)` :4796
+- `### attribution.rs (397 rader)` :4808
+- `### backup.rs (659 rader)` :4839
+- `### batch.rs (1215 rader)` :4852
+- `### binding_observations.rs (457 rader)` :4871
+- `### blast.rs (310 rader)` :4894
+- `### blueprint.rs (182 rader)` :4912
+- `### capabilities.rs (377 rader)` :4921
+- `### claim_scan.rs (554 rader)` :4934
+- `### code_graph.rs (1670 rader)` :4951
+- `### code_index.rs (805 rader)` :4986
+- `### code_index_coverage.rs (717 rader)` :5011
+- `### code_index_db.rs (2225 rader)` :5024
+- `### composite.rs (205 rader)` :5081
+- `### compress.rs (487 rader)` :5089
+- `### create_file.rs (99 rader)` :5097
+- `### curator.rs (710 rader)` :5101
+- `### daemon_identity.rs (331 rader)` :5113
+- `### describe_queue.rs (496 rader)` :5126
+- `### diagnostics.rs (1792 rader)` :5135
+- `### diff_parser.rs (586 rader)` :5196
+- `### edit_delta.rs (749 rader)` :5210
+- `### experiment.rs (556 rader)` :5238
+- `### explore.rs (567 rader)` :5267
+- `### file_walker.rs (158 rader)` :5283
+- `### gnaw_diff.rs (267 rader)` :5289
+- `### gnaw_find.rs (380 rader)` :5305
+- `### gnaw_graph.rs (366 rader)` :5318
+- `### gnaw_refactor.rs (369 rader)` :5333
+- `### guardian.rs (332 rader)` :5350
+- `### healer.rs (297 rader)` :5362
+- `### index_entities.rs (1118 rader)` :5376
+- `### index_levels.rs (313 rader)` :5403
+- `### index_relations.rs (1155 rader)` :5414
+- `### inspect.rs (514 rader)` :5443
+- `### island_scan.rs (687 rader)` :5461
+- `### label_manager.rs (95 rader)` :5482
+- `### macro_dispatcher.rs (249 rader)` :5493
+- `### mod.rs (5345 rader)` :5513
+- `### pack.rs (749 rader)` :5580
+- `### parse_cache.rs (119 rader)` :5598
+- `### project_root.rs (186 rader)` :5611
+- `### report.rs (86 rader)` :5619
+- `### restoration_engine.rs (451 rader)` :5628
+- `### rules.rs (1289 rader)` :5652
+- `### scaffold.rs (274 rader)` :5698
+- `### secrets.rs (401 rader)` :5710
+- `### state.rs (164 rader)` :5723
+- `### state_head.rs (465 rader)` :5734
+- `### stats.rs (335 rader)` :5745
+- `### tag_manager.rs (297 rader)` :5753
+- `### text_edit.rs (648 rader)` :5770
+- `### token_count.rs (150 rader)` :5791
+- `### transaction_log.rs (906 rader)` :5801
+- `### undo_redo.rs (1434 rader)` :5852
+- `### visualizer.rs (200 rader)` :5890
+- `### visualizer_test.rs (82 rader)` :5899
+- `## src/llm/` :5908
+- `### ai_manager.rs (1898 rader)` :5910
+- `### batch.rs (96 rader)` :5987
+- `### gnaw_sense.rs (987 rader)` :5993
+- `### harmony.rs (364 rader)` :6030
+- `### impact_analyzer.rs (197 rader)` :6043
+- `### llm_integration.rs (266 rader)` :6053
+- `### mod.rs (28 rader)` :6070
+- `### pipeline.rs (1038 rader)` :6073
+- `### project_indexer.rs (352 rader)` :6108
+- `### prompts.rs (174 rader)` :6124
+- `### recall_eval.rs (365 rader)` :6136
+- `### relational_index.rs (684 rader)` :6143
+- `### semantic_index.rs (2401 rader)` :6162
+- `## src/mcp/` :6221
+- `### mod.rs (9275 rader)` :6223
+- `## src/parser/` :6227
+- `### bash.rs (84 rader)` :6229
+- `### c.rs (84 rader)` :6240
+- `### caps.rs (102 rader)` :6251
+- `### cmake.rs (33 rader)` :6257
+- `### cpp.rs (84 rader)` :6267
+- `### csharp.rs (82 rader)` :6278
+- `### css.rs (33 rader)` :6290
+- `### dart.rs (82 rader)` :6300
+- `### error.rs (35 rader)` :6312
+- `### generic.rs (56 rader)` :6320
+- `### go.rs (80 rader)` :6331
+- `### html.rs (82 rader)` :6342
+- `### java.rs (84 rader)` :6354
+- `### javascript.rs (84 rader)` :6365
+- `### json.rs (98 rader)` :6377
+- `### kotlin.rs (80 rader)` :6389
+- `### make.rs (33 rader)` :6400
+- `### markdown.rs (33 rader)` :6410
+- `### mod.rs (614 rader)` :6420
+- `### php.rs (82 rader)` :6449
+- `### powershell.rs (33 rader)` :6461
+- `### python.rs (121 rader)` :6471
+- `### qml.rs (104 rader)` :6483
+- `### qml_tree_sitter.rs (96 rader)` :6495
+- `### ruby.rs (33 rader)` :6507
+- `### rust.rs (267 rader)` :6517
+- `### slint.rs (117 rader)` :6530
+- `### sql.rs (82 rader)` :6542
+- `### svelte.rs (82 rader)` :6554
+- `### swift.rs (80 rader)` :6566
+- `### text.rs (52 rader)` :6577
+- `### toml.rs (33 rader)` :6587
+- `### typescript.rs (84 rader)` :6597
+- `### xml.rs (609 rader)` :6609
+- `### yaml.rs (33 rader)` :6622
+- `### zig.rs (84 rader)` :6632
+- `## tag_test/` :6643
+- `### test.rs (1 rader)` :6645
+- `## test_dir/` :6648
+- `### file1.md (3 rader)` :6650
+- `### file2.css (2 rader)` :6653
+- `### fix_list_nodes.rs (16 rader)` :6656
+- `### fix_search.rs (16 rader)` :6659
+- `### fix_skeleton.rs (16 rader)` :6662
+- `### fix_skeleton_final.rs (16 rader)` :6665
+- `### test1.py (1 rader)` :6668
+- `### test2.rs (1 rader)` :6671
+- `## tests/` :6674
+- `### ai_modernbert_tests.rs (184 rader)` :6676
+- `### attached_attributes_region.rs (171 rader)` :6682
+- `### b1_path_validation.rs (106 rader)` :6690
+- `### binding_negative.rs (52 rader)` :6699
+- `### binding_observations.rs (106 rader)` :6703
+- `### cli_behaviour.rs (194 rader)` :6709
+- `### cli_contract.rs (33 rader)` :6721
+- `### code_index_check.rs (117 rader)` :6724
+- `### code_index_db.rs (390 rader)` :6733
+- `### code_index_fixtures.rs (563 rader)` :6747
+- `### code_index_json_flag.rs (92 rader)` :6755
+- `### doc_comment_handling.rs (123 rader)` :6759
+- `### edit_multibyte_regression.rs (113 rader)` :6768
+- `### edit_node_insert_regression.rs (180 rader)` :6773
+- `### edit_node_midline_block_regression.rs (152 rader)` :6782
+- `### gnaw_sense_integration.rs (72 rader)` :6788
+- `### heal_advice.rs (48 rader)` :6791
+- `### import_targets.rs (77 rader)` :6795
+- `### insert_position.rs (555 rader)` :6806
+- `### insert_position_contract.rs (137 rader)` :6827
+- `### legacy_parser_surgical_edit.rs (194 rader)` :6835
+- `### locate_prose.rs (99 rader)` :6848
+- `### mcp_integration.rs (2963 rader)` :6857
+- `### mcp_parity.rs (336 rader)` :6888
+- `### move_node_regression.rs (153 rader)` :6898
+- `### phase3_graph.rs (106 rader)` :6905
+- `### phase4_runners.rs (161 rader)` :6914
+- `### quick_insert_literal.rs (131 rader)` :6922
+- `### quick_insert_universal_anchor.rs (111 rader)` :6929
+- `### relational_integration.rs (55 rader)` :6936
+- `### relational_placement.rs (148 rader)` :6939
+- `### span_contract.rs (262 rader)` :6949
+- `### t6_canonical_ids.rs (206 rader)` :6963
+- `### undo_across_processes.rs (212 rader)` :6971
 
 ### color_test.rs (1 rader)
 _(inga toppnivå-items)_
@@ -3493,6 +3495,14 @@ _(inga toppnivå-items)_
 - `### Phase 3: Lower Priority (Future)` :1185
 - `## Summary` :1192
 
+### GTW_REFERENCE.md (86 rader)
+- `# GTW — Detaljerad referens (läs vid behov)` :1
+- `## Anropsrecept (inuti `execute`-verktyget)` :10
+- `## Verktygskatalog med användning` :27
+- `## Redigeringsmetod: parametertabell för redigeringsfamiljen (gnawdriver dogfooding 2026-11-30)` :48
+- `## Diagnostisk kedja (standard-arbetsflöde)` :68
+- `## Varför AST-nivå istället för textnivå` :80
+
 ### GUARDIAN_V2_PLAN.md (392 rader)
 - `# Guardian v2 — Designplan: detektera "bad edits" även när AST:n är korrekt` :1
 - `## Bakgrund` :7
@@ -4135,10 +4145,8 @@ _(inga toppnivå-items)_
 
 ## docs/instructions/
 
-### gnawtreewriter.md (44 rader)
-- `# GnawTreeWriter (GTW) — AST-medveten kodeditering` :1
-- `## Anropsrecept (inuti `execute`-verktyget)` :7
-- `## När GTW — inte edit` :26
+### gnawtreewriter.md (16 rader)
+- `# GnawTreeWriter (GTW) — flyttad (injiceras inte längre)` :1
 
 ## docs/releases/
 
