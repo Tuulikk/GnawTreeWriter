@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 100d2bbab3c4178c91b7b933d812307f
+> Body-hash: ce0fad32aeaaaa09227b321cd33c719c
 
 ## Träd
 
@@ -1851,7 +1851,7 @@ tests/
 - `### Zed-history1.md (2592 rader)` :1675
 - `### build.rs (66 rader)` :1764
 - `### code-index-visions.md (267 rader)` :1768
-- `### code-index.md (6981 rader)` :1789
+- `### code-index.md (6983 rader)` :1789
 - `### color_test.rs (1 rader)` :2193
 - `### demo_workflow.sh (53 rader)` :2196
 - `### sync-docs.sh (146 rader)` :2199
