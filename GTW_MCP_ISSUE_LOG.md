@@ -2873,6 +2873,31 @@ observation, ingen repro); kringgåendet är dokumenterat och giltigt.
 Om (b) någonsin bevisas: svarets "Content inserted" ska då även namnge
 resolvad position — det är den avgränsade fixen.
 
+## 2026-12-07 — insert_node/after_node landade på fel position i AGENTS.md (Motor2-omorganiseringen)
+
+**Kontext:** Motor2:s AGENTS-omorganisering (plan-agents-reorganisering.md);
+`insert_node {after_node: "0.34"}` efter `locate` som rapporterat "node 0.34
+[section] 32. Installabilitet" — innehållet (nya §33) landade INTE efter
+§32:s sektion utan INUTI nästa sektion (efter §34:s rubrik). Samma mönster i
+andra anropet: `after_node` från en `locate` vars retur var en sträng-okoordinerad
+text ("resolved by name: node 0.63 ...") — fallback-path 0.63 gav fotnot inuti
+§61 i stället för dokumentslutet. Åtgärdat i Motor2 via textankare (edit-verktyget).
+
+| # | Anrop | Parametrar | Resultat |
+|---|---|---|---|
+| 1 | insert_node | {after_node: "0.34", content: §33} | §33 landade inuti §34:s sektion (efter dess rubrik), inte efter §32 |
+| 2 | insert_node | {after_node: "0.63", content: footer} | fotnoten landade inuti §61, inte dokumentslutet |
+
+**Förväntat:** `after_node: <section-path>` = infoga EFTER den sektionens
+SLUT (innan nästa syskons rubrik). **Faktiskt:** innehållet landade efter
+sektionens RUBRIK (dvs. inuti sektionen) — eller på helt annan position när
+after_node var hämtad ur en sträng-retur från locate. **Omväg:** textankare
+(edit-verktyget) med exakt omgivning — fungerade första försöket. **Bedömning:**
+(b) bugg ELLER (a) använt fel — `after_node`-semantiken är otydlig: returen
+från `locate` är en prosasträng utan maskinläsbart path-fält, och efter_node
+tolkades olikt förväntan i båda fallen. Bevis: diff-utdrag ovan (grep
+"## 33. Deployad" i AGENTS.md-historiken 2026-12-07, pre-fix-läge).
+
 
 
 
