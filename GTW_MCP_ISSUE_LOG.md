@@ -2898,6 +2898,22 @@ från `locate` är en prosasträng utan maskinläsbart path-fält, och efter_nod
 tolkades olikt förväntan i båda fallen. Bevis: diff-utdrag ovan (grep
 "## 33. Deployad" i AGENTS.md-historiken 2026-12-07, pre-fix-läge).
 
+## 2026-12-11 — Motor2-session (A3/organ-routing-paketet): quick_insert/quick_replace-ankare missade på whitespace
+
+- **Verktyg:** gnawtreewriter quick_insert + quick_replace (Code Mode).
+- **Symptom:** två av sju anrop: "search text not found — 0 occurrence(s)"
+  trots att ankartexten fanns (verifierad via grep/sed omedelbart före).
+  Ankare: manager.rs test-avslut `assert!(Arc::ptr_eq(&unchanged_global, &global));\n    }`
+  och sessions.rs test-modul-avslut. Fyra andra anrop mot SAMMA filer med
+  längre ankare träffade korrekt.
+- **Arbetsväg (1 omväg per §35.2):** built-in edit-verktyg med exakt text ur
+  sed-utläsning — båda redigeringarna landade, AST-validering via
+  cargo check + full testsvit grön.
+- **Mönster:** korta avslutsankare (`}\n    }`) verkar whitespace-normaliseras
+  olikt filens faktiska innehåll (trolig trailing-whitespace/blankline-skillnad
+  mellan min läsning och GTW:s matchning). Längre unika ankare (5+ rader med
+  innehåll) träffade felfritt i samma pass.
+
 
 
 
