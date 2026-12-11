@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: ce0fad32aeaaaa09227b321cd33c719c
+> Body-hash: 9d05a1ab384f929a0c6c80204b50f70d
 
 ## Träd
 
@@ -24,7 +24,7 @@
   GNAW_ARCHITECT_SKILL.md (39 rader)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
   GTW_INSTRUCTIONS.md (54 rader)
-  GTW_MCP_ISSUE_LOG.md (2903 rader)
+  GTW_MCP_ISSUE_LOG.md (2919 rader)
   GTW_RAPPORT_2026-11-01.md (105 rader)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
   GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
@@ -244,7 +244,7 @@ scripts/hooks/
   block-text-replace.py (258 rader)
 src/
   auth_demo.rs (19 rader)
-  cli.rs (8167 rader)
+  cli.rs (8176 rader)
   lib.rs (11 rader)
   main.rs (77 rader)
   network.rs (14 rader)
@@ -304,7 +304,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (648 rader)
+  text_edit.rs (720 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -325,7 +325,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (9275 rader)
+  mod.rs (9332 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -905,7 +905,7 @@ tests/
 - `## När GTW — inte edit` :9
 - `## Kärnprinciper` :37
 
-### GTW_MCP_ISSUE_LOG.md (2903 rader)
+### GTW_MCP_ISSUE_LOG.md (2919 rader)
 - `# GTW MCP — fel- och avvikelselogg` :1
 - `## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen` :12
 - `## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade` :46
@@ -986,6 +986,7 @@ tests/
 - `## 2026-12-05 — batch-specen måste ligga i FIL; katalog-texten säger det inte — 2 omvägar innan rätt anropsfor…` :2770
 - `## 2026-12-06 — insert_node: ny toppnivå-node nästas in i en befintlig funktions kropp (GnawAssistant)` :2825
 - `## 2026-12-07 — insert_node/after_node landade på fel position i AGENTS.md (Motor2-omorganiseringen)` :2876
+- `## 2026-12-11 — Motor2-session (A3/organ-routing-paketet): quick_insert/quick_replace-ankare missade på whites…` :2901
 
 ### GTW_RAPPORT_2026-11-01.md (105 rader)
 - `# GTW MCP-rapport från Motor2 — buggar och feature-önskningar` :1
@@ -4606,7 +4607,7 @@ _(inga toppnivå-items)_
 ### auth_demo.rs (19 rader)
 _(inga toppnivå-items)_
 
-### cli.rs (8167 rader)
+### cli.rs (8176 rader)
 - `enum McpSubcommands` :28
 - `pub struct Cli` :73
 - `struct CodeIndexArgs<'a>` :112
@@ -4702,29 +4703,29 @@ _(inga toppnivå-items)_
   - `fn handle_quick_insert(` :6162
   - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6240
   - `fn handle_quick_replace(` :6269
-  - `fn handle_rename(` :6334
-  - `fn handle_clone(` :6346
-  - `fn handle_move(` :6423
-  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6522
-  - `fn handle_lint(` :6535
-  - `fn handle_rules_add(` :6660
-  - `fn handle_rules_list() -> Result<()>` :6704
-  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6731
-  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6864
-  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6879
-  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6972
-  - `fn handle_capabilities(json: bool) -> Result<()>` :6984
-  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7000
-  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7079
-  - `async fn handle_health_check() -> Result<()>` :7252
-- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7487
-- `fn sense_confidence(` :7505
-- `fn print_diff(old: &str, new: &str)` :7534
-- `fn show_hint()` :7547
-- `fn list_nodes(` :7577
-- `fn resolve_content(` :7655
-- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7692
-- `pub fn command_names_for_test() -> Vec<String>` :7733
+  - `fn handle_rename(` :6343
+  - `fn handle_clone(` :6355
+  - `fn handle_move(` :6432
+  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6531
+  - `fn handle_lint(` :6544
+  - `fn handle_rules_add(` :6669
+  - `fn handle_rules_list() -> Result<()>` :6713
+  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6740
+  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6873
+  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6888
+  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6981
+  - `fn handle_capabilities(json: bool) -> Result<()>` :6993
+  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7009
+  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7088
+  - `async fn handle_health_check() -> Result<()>` :7261
+- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7496
+- `fn sense_confidence(` :7514
+- `fn print_diff(old: &str, new: &str)` :7543
+- `fn show_hint()` :7556
+- `fn list_nodes(` :7586
+- `fn resolve_content(` :7664
+- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7701
+- `pub fn command_names_for_test() -> Vec<String>` :7742
 
 ### lib.rs (11 rader)
 _(inga toppnivå-items)_
@@ -5767,7 +5768,7 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (648 rader)
+### text_edit.rs (720 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
 - `impl TextReplacement` :125
@@ -5787,6 +5788,7 @@ _(inga toppnivå-items)_
 - `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :329
 - `pub struct LineInsertArgs<'a>` :358
 - `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :385
+- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :542
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
@@ -6220,9 +6222,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (9275 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9188
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9203
+### mod.rs (9332 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9245
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9260
 
 ## src/parser/
 
