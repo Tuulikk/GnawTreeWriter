@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 39d18787668113c893b7441f28ac0620
+> Body-hash: 3daf65598968a9e5d891409ce3080484
 
 ## Träd
 
@@ -24,7 +24,7 @@
   GNAW_ARCHITECT_SKILL.md (39 rader)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
   GTW_INSTRUCTIONS.md (54 rader)
-  GTW_MCP_ISSUE_LOG.md (2949 rader)
+  GTW_MCP_ISSUE_LOG.md (2960 rader)
   GTW_RAPPORT_2026-11-01.md (105 rader)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
   GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
@@ -304,7 +304,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (720 rader)
+  text_edit.rs (775 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -906,7 +906,7 @@ tests/
 - `## När GTW — inte edit` :9
 - `## Kärnprinciper` :37
 
-### GTW_MCP_ISSUE_LOG.md (2949 rader)
+### GTW_MCP_ISSUE_LOG.md (2960 rader)
 - `# GTW MCP — fel- och avvikelselogg` :1
 - `## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen` :12
 - `## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade` :46
@@ -5770,27 +5770,27 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (720 rader)
+### text_edit.rs (775 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
 - `impl TextReplacement` :125
   - `pub fn changed(&self) -> bool` :128
   - `pub fn bytes_changed_delta(&self) -> i64` :140
   - `pub fn lines_delta(&self) -> i64` :150
-  - `pub fn lines_removed(&self) -> usize` :159
-  - `pub fn lines_added(&self) -> usize` :166
-- `pub enum TextEditError` :176
-- `impl std::fmt::Display for TextEditError` :189
-  - `fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result` :190
-- `impl std::error::Error for TextEditError {}` :217
-- `impl From<anyhow::Error> for TextEditError` :219
-  - `fn from(e: anyhow::Error) -> Self` :220
-- `pub fn apply_text_replacement(` :231
-- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :313
-- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :329
-- `pub struct LineInsertArgs<'a>` :358
-- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :385
-- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :542
+  - `pub fn lines_removed(&self) -> usize` :169
+  - `pub fn lines_added(&self) -> usize` :179
+- `pub enum TextEditError` :191
+- `impl std::fmt::Display for TextEditError` :204
+  - `fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result` :205
+- `impl std::error::Error for TextEditError {}` :232
+- `impl From<anyhow::Error> for TextEditError` :234
+  - `fn from(e: anyhow::Error) -> Self` :235
+- `pub fn apply_text_replacement(` :246
+- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :328
+- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :344
+- `pub struct LineInsertArgs<'a>` :373
+- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :400
+- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :557
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
