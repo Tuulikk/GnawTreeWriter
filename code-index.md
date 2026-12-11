@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 3daf65598968a9e5d891409ce3080484
+> Body-hash: b1293e5f86486e8f08a6ba62f4bb9ea0
 
 ## Träd
 
@@ -1807,7 +1807,7 @@ tests/
 - `### GNAW_ARCHITECT_SKILL.md (39 rader)` :889
 - `### GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)` :899
 - `### GTW_INSTRUCTIONS.md (54 rader)` :905
-- `### GTW_MCP_ISSUE_LOG.md (2949 rader)` :909
+- `### GTW_MCP_ISSUE_LOG.md (2960 rader)` :909
 - `### GTW_RAPPORT_2026-11-01.md (105 rader)` :993
 - `### GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)` :1008
 - `### GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)` :1022
@@ -2087,7 +2087,7 @@ tests/
 - `### state_head.rs (465 rader)` :5737
 - `### stats.rs (335 rader)` :5748
 - `### tag_manager.rs (297 rader)` :5756
-- `### text_edit.rs (720 rader)` :5773
+- `### text_edit.rs (775 rader)` :5773
 - `### token_count.rs (150 rader)` :5795
 - `### transaction_log.rs (906 rader)` :5805
 - `### undo_redo.rs (1434 rader)` :5856
