@@ -156,17 +156,32 @@ impl TextReplacement {
     /// Reported separately from [\`Self::lines_delta\`] because a replacement can
     /// both remove and add lines; "how much disappeared" must not be cancelled
     /// out by how much arrived.
+    ///
+    /// Counted from the SAME line diff the preview renders
+    /// (similar::TextDiff), so the numbers in the answer and the `-`/`+`
+    /// lines in the preview cannot disagree. The former whole-file net-clamped
+    /// heuristic (`before.lines().count().saturating_sub(after...)`) reported
+    /// "19 removed, 0 added" for a real markdown swap that removed 19 AND
+    /// added 12 — net-clamping zeroes one side of every two-sided swap, which
+    /// is exactly the loss this answer exists to surface (issue-log entry
+    /// 2026-12-12, candidate-bug class; span_contract test still owns the
+    /// pure-deletion clause).
     pub fn lines_removed(&self) -> usize {
-        let before = self.before.lines().count();
-        let after = self.after.lines().count();
-        before.saturating_sub(after)
+        use similar::{ChangeTag, TextDiff};
+        TextDiff::from_lines(&self.before, &self.after)
+            .iter_all_changes()
+            .filter(|c| c.tag() == ChangeTag::Delete)
+            .count()
     }
 
-    /// Lines present in `after` but absent from `before` (>= 0).
+    /// Lines present in `after` but absent from `before` (>= 0) — same
+    /// diff source as [`Self::lines_removed`], see its rationale.
     pub fn lines_added(&self) -> usize {
-        let before = self.before.lines().count();
-        let after = self.after.lines().count();
-        after.saturating_sub(before)
+        use similar::{ChangeTag, TextDiff};
+        TextDiff::from_lines(&self.before, &self.after)
+            .iter_all_changes()
+            .filter(|c| c.tag() == ChangeTag::Insert)
+            .count()
     }
 }
 
@@ -600,6 +615,46 @@ mod tests {
     fn usage_hint_silent_on_expansion_swap() {
         let hint = usage_steering_hint("x = 1;", "x = compute();\ncheck(x);\nlog(x);");
         assert!(hint.is_none(), "non-containing growth is a swap: {hint:?}");
+    }
+
+    /// The 2026-12-12 counter bug: on a swap that removes AND adds lines, the
+    /// per-side numbers must match the rendered diff — never zero out one side
+    /// (the old net-clamped heuristic reported "19 removed, 0 added" for a
+    /// 19-removed/12-added markdown swap; issue-log entry of the same date).
+    #[test]
+    fn per_side_line_counts_match_the_rendered_diff_on_two_sided_swaps() {
+        // Comment lines only: the fixture is a .rs file, so both the before
+        // and the after must pass the same syntax gate the real write passes.
+        let old_block = (1..=19)
+            .map(|i| format!("// old line {i}\n"))
+            .collect::<String>();
+        let new_block = (1..=12)
+            .map(|i| format!("// new line {i}\n"))
+            .collect::<String>();
+        let f = fixture(&format!("// header\n{old_block}// footer\n"));
+        let rep = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            &old_block,
+            &new_block,
+            Some(1),
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            rep.lines_removed(),
+            19,
+            "every removed line must be counted"
+        );
+        assert_eq!(rep.lines_added(), 12, "every added line must be counted");
+        // Answer and preview must agree: removed == '-' lines, added == '+' lines.
+        let diff = render_replacement_diff(&rep);
+        let dash = diff
+            .lines()
+            .filter(|l| l.starts_with('-') && !l.starts_with("---"))
+            .count();
+        let plus = diff.lines().filter(|l| l.starts_with('+')).count();
+        assert_eq!(rep.lines_removed(), dash, "answer must match the preview");
+        assert_eq!(rep.lines_added(), plus, "answer must match the preview");
     }
 
     fn fixture(body: &str) -> tempfile::NamedTempFile {
