@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Added — usage-steering hint on quick_replace anchor-reinsert (2026-12-12)
+
+quick_replace's contract is literal REPLACEMENT; the anchor-reinsert shape
+(small anchor contained in a >3x larger replacement) is an INSERTION and now
+gets an advisory hint naming quick_insert / insert_node / semantic_edit —
+CLI to stderr, MCP as `usage_hint` in the success data (shared core:
+text_edit::usage_steering_hint, so the surfaces cannot drift). Never refuses:
+the write gates are unchanged. Fires only on small anchors (<= 200 bytes);
+silent on plain swaps and whole-node rewrites with small delta (the documented
+"node much larger than the change" strength). Proven on both surfaces (M14):
+unit tests on the exact P2-session pattern + MCP handler, plus a live CLI smoke
+on a hermetic fixture (e4ec025).
+
 ### Fixed — mcp-utan-ai-kombinationen bröt kompilering + felkodad sökfelkod (2026-12-06)
 
 * **`src/mcp/mod.rs`:** kombinationen `--no-default-features --features mcp`

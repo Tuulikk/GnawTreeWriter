@@ -803,27 +803,38 @@ gnawtreewriter analyze src/cli.rs
 # Step 2: Find the Commands enum
 gnawtreewriter list src/cli.rs --filter-type enum_item
 
-# Step 3: Add the variant — anchor an existing variant, prepend the new one (preview first)
-gnawtreewriter quick-replace src/cli.rs '    Status {' '    Validate {
+# Step 3: Add the variant — an INSERTION, so the insertion tool owns it.
+# quick_insert lands content AFTER a matching line; --unique makes ambiguity
+# fail loudly. The anchor below is Find's last field line (unique in the enum).
+# quick_replace is for literal REPLACEMENT — the anchor-reinsert shape
+# (replacement containing the old anchor) is an insertion, and since
+# 2026-12-12 it gets a usage-steering hint instead of silent normalization.
+gnawtreewriter quick-insert src/cli.rs --after '        query: String,' --unique --literal --preview '    },
+    Validate {
         /// File to validate (strict parse; nonzero exit on syntax error)
         file: PathBuf,
-    },
-    Status {' --preview
+    },'
 
-# Step 4: Apply the same replacement WITHOUT --preview (preview wrote nothing —
-# the anchor still exists, so one apply = one insertion, never a duplicate)
-gnawtreewriter quick-replace src/cli.rs '    Status {' '    Validate {
+# Step 4: Apply the same command WITHOUT --preview (preview wrote nothing —
+# one apply = one insertion, never a duplicate)
+gnawtreewriter quick-insert src/cli.rs --after '        query: String,' --unique --literal '    },
+    Validate {
         /// File to validate (strict parse; nonzero exit on syntax error)
         file: PathBuf,
-    },
-    Status {'
+    },'
 
-# Step 5: Add the dispatch arm the same way (anchor = an existing arm)
-gnawtreewriter list src/main.rs --filter-type match_arm
-gnawtreewriter quick-replace src/main.rs '            Commands::Status => {' '            Commands::Validate { file } => {
+# Step 5: Add the dispatch arm — the anchor here is a WHOLE small node:
+# replace the full preceding arm with itself + the new arm. That is the
+# sanctioned whole-node quick_replace shape (node-sized anchor, < 3x growth —
+# no steering hint; small anchors + >3x growth is the flagged class).
+gnawtreewriter quick-replace src/main.rs '            Commands::Status => {
+                Self::handle_status()?;
+            }' '            Commands::Validate { file } => {
                 Self::handle_validate(&file)?;
             }
-            Commands::Status => {' --preview
+            Commands::Status => {
+                Self::handle_status()?;
+            }' --preview
 ```
 
 #### Implementing a New Parser
@@ -831,37 +842,18 @@ gnawtreewriter quick-replace src/main.rs '            Commands::Status => {' '  
 **Scenario**: Add support for a new language (e.g., Java)
 
 ```bash
-# Step 1: Create new parser file
-cat > src/parser/java.rs << 'EOF'
-use crate::parser::ParserEngine;
-use anyhow::Result;
-use tree_sitter::Parser;
+# Step 1: Create the parser file — scaffold (parse-validated BEFORE the
+# write; never heredoc/tee project files — see the edit-order policy)
+gnawtreewriter scaffold src/parser/java.rs --from body.rs
+# or pipe content via STDIN: gnawtreewriter scaffold src/parser/java.rs --content - < body.rs
 
-pub struct JavaParser;
+# Step 2: ADD the dependency (an insertion — after the existing bash line,
+# NOT a replacement of it)
+gnawtreewriter quick-insert Cargo.toml --after 'tree-sitter-bash = "0.25.1"' --unique --literal --preview 'tree-sitter-java = "0.23"'
 
-impl ParserEngine for JavaParser {
-    fn parse(&self, code: &str) -> Result<crate::core::TreeNode> {
-        let mut parser = Parser::new();
-        let language = unsafe {
-            std::mem::transmute::<tree_sitter_language::LanguageFn, fn() -> tree_sitter::Language>(
-                tree_sitter_java::LANGUAGE,
-            )()
-        };
-        parser.set_language(&language)?;
-        // Implementation details...
-    }
-    
-    fn get_supported_extensions(&self) -> Vec<&'static str> {
-        vec!["java"]
-    }
-}
-EOF
-
-# Step 2: Update Cargo.toml to add dependency
-gnawtreewriter quick-replace Cargo.toml 'tree-sitter-bash = "0.25.1"' 'tree-sitter-java = "0.23"' --preview
-
-# Step 3: Update parser/mod.rs to register the parser
-gnawtreewriter quick-replace src/parser/mod.rs '"go" => Ok' '"java" => Ok(Box::new(java::JavaParser::new())),' --preview
+# Step 3: Register the parser (insertion after the go arm — a FULL-line anchor,
+# so the go arm is left untouched; a prefix anchor would splice mid-line)
+gnawtreewriter quick-insert src/parser/mod.rs --after '"go" => Ok(Box::new(go::GoParser::new())),' --unique --literal --preview '"java" => Ok(Box::new(java::JavaParser::new())),'
 ```
 
 #### Adding Tests

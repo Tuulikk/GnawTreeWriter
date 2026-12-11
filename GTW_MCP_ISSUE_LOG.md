@@ -2914,6 +2914,36 @@ tolkades olikt förväntan i båda fallen. Bevis: diff-utdrag ovan (grep
   mellan min läsning och GTW:s matchning). Längre unika ankare (5+ rader med
   innehåll) träffade felfritt i samma pass.
 
+## 2026-12-12 — quick_replace-sammanfattningen ljuger om lines_removed/lines_added på flerradiga markdown-byten (kandidatbugg)
+
+**Kontext:** GTW 0.26.1 (källkod e4ec025), quick_replace via Code Mode, tre
+docs-byten i samma pass (AGENTS.md ×2, CHANGELOG.md ×1). DIFFEN var alltid
+korrekt (visad rad för rad i preview, bekräftad mot git efteråt) — det är
+summeringsräknarna i svaret som avviker, trots SPAN_CONTRACT §4.3 ("svaret ska
+säga hur mycket försvann").
+
+| Anrop | Påstått | Verklighet (git diff --stat) |
+|---|---|---|
+| AGENTS.md steg 3–5-bytet | "0 line(s) removed, 11 added, +661 byte(s)" | hunk ± båda sidor (netto +5 rader för hela AGENTS-ändringen: 50+/45− över två byten) |
+| AGENTS.md parser-exemplet | "19 line(s) removed, 0 added, −157 byte(s)" | 19− MEN 12+ (tilläggssidan nollställd) |
+| CHANGELOG.md ny sektion | "0 line(s) removed, 13 added, +801 byte(s)" | 13+ MEN 2− (gamla rubrikrader byttes bort) |
+
+**Mönster:** på flerradiga icke-parallella byten räknas endast ENA sidan (ren
+tillägg → removed=0 även när rader byttes ut; ren utbyte → added=0). Misstänkt
+ters-skillnad: räknarna jämför troligen ankare↔ersättning (radantal 21→26 bör
+ge +5, inte +11) eller rad-diff utan parning.
+
+**Bedömning:**
+- [ ] Använt fel?
+- [x] Bugg (rapporteringsvägen, INTE skrivningen — diffen och filslutläget är
+      rätt; skadans klass i fynd #14-riktning: svaret som ljuger om storlek)
+- [ ] Saknad funktion
+- [ ] Under förmåga
+
+**Åtgärdsförslag:** räkna lines_removed/lines_added ur rad-diffen av
+before/after (LCS eller trivial -/+-räknare ur render_replacement_diff), inte
+ur ankare↔ersättning-heuristiken.
+
 
 
 
