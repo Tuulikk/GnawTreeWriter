@@ -2944,6 +2944,17 @@ ge +5, inte +11) eller rad-diff utan parning.
 before/after (LCS eller trivial -/+-räknare ur render_replacement_diff), inte
 ur ankare↔ersättning-heuristiken.
 
+**Utfall:** LAGAD samma session — commit 3355398. lines_removed/lines_added
+räknar nu ChangeTag::Delete/Insert ur SAMMA similar::TextDiff som previewen
+renderar (svaret och previewn kan inte längre säga olika saker); lines_delta
+(netto) och bytes_changed_delta (filstorlek) behöll semantiken. Nytt M14-test:
+19-bort/12-till-swap ska rapportera 19/12 OCH matcha previewns -/+.
+span_contract:s ren-borttagningsklausul (added == 0) oförändrad och grön.
+Facit: 700 gröna / 0 fallde, clippy -D warnings ren, fmt --check ren.
+(Läxdel av passet: ankaret till själva fixen missade först på filens literal
+[`...`]-escaping i doc-kommentaren — samma whitespace/byte-trohet som posten
+ovan; cat -A visade det.)
+
 
 
 
