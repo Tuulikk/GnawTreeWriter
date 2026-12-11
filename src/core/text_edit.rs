@@ -524,11 +524,83 @@ pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, Te
     out.transaction_id = Some(txid);
     Ok(out)
 }
+/// USAGE STEERING (owner directive 2026-12-12, GnawRelay P2-session): that
+/// session inserted new functions/match-arms by quick_replace anchor-reinsert
+/// for an entire session before the misuse was caught. quick_replace's
+/// contract is literal REPLACEMENT; appends belong to quick_insert
+/// (literal + unique) or insert_node/semantic_edit (docs/GTW_REFERENCE.md).
+///
+/// ADVISORY ONLY: this never refuses — the gates above decide what is safe to
+/// write. It names the right tool in the ANSWER, because a wrong-tool pattern
+/// that survives silently is how it normalizes (the exact incident class).
+///
+/// Fires on the anchor-reinsert shape only: a SMALL search (<= 200 bytes) that
+/// the replacement CONTAINS and grew > 3x — anchor + appended code. The two
+/// sanctioned shapes stay silent: plain swaps (rename, value change) and
+/// whole-node rewrites with a small delta (the documented "node much larger
+/// than the change" quick_replace use, search > 200 bytes).
+pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str> {
+    if search.is_empty() || replacement.is_empty() {
+        return None;
+    }
+    if search.len() <= 200 && replacement.len() > search.len() * 3 && replacement.contains(search) {
+        return Some(
+            "the replacement CONTAINS the search text (anchor + appended code) — that is \
+             an INSERTION. quick_replace is a literal REPLACEMENT tool; for appends use \
+             quick_insert (literal: true, unique: true) or insert_node/semantic_edit — \
+             see docs/GTW_REFERENCE.md",
+        );
+    }
+    None
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    /// M14: the hint must fire on the EXACT incident class (GnawRelay
+    /// GTW_MCP_ISSUE_LOG 2026-12-12 — anchor + appended variant).
+    #[test]
+    fn usage_hint_fires_on_anchor_reinsert_pattern() {
+        let anchor = "    Status {";
+        let appended = "    Validate {\n        file: PathBuf,\n    },\n    Status {";
+        let hint = usage_steering_hint(anchor, appended)
+            .expect("anchor-reinsert is the documented misuse class - must steer");
+        assert!(
+            hint.contains("INSERTION"),
+            "hint must name the contract: {hint}"
+        );
+    }
+
+    #[test]
+    fn usage_hint_silent_on_plain_replacement() {
+        assert!(usage_steering_hint("old_function", "new_function").is_none());
+        assert!(usage_steering_hint("darkblue", "navy").is_none());
+    }
+
+    /// The sanctioned whole-node-rewrite shape (node much larger than the
+    /// change, search > 200 bytes) must NOT steer - this is quick_replace's
+    /// documented strength, and the cap exists to keep this quiet.
+    #[test]
+    fn usage_hint_silent_on_big_node_rewrite() {
+        let node = format!(
+            "fn big() {{\n{}    return x;\n}}\n",
+            "// padding line\n".repeat(30)
+        );
+        assert!(node.len() > 200, "fixture must exceed the small-anchor cap");
+        let edited = format!("{node}    // appended note\n");
+        assert!(edited.contains(&node), "fixture must be a reinsert");
+        assert!(usage_steering_hint(&node, &edited).is_none());
+    }
+
+    /// An expansion swap (anchor replaced by a bigger body NOT containing it)
+    /// is a legitimate replacement - must not steer.
+    #[test]
+    fn usage_hint_silent_on_expansion_swap() {
+        let hint = usage_steering_hint("x = 1;", "x = compute();\ncheck(x);\nlog(x);");
+        assert!(hint.is_none(), "non-containing growth is a swap: {hint:?}");
+    }
 
     fn fixture(body: &str) -> tempfile::NamedTempFile {
         let mut f = tempfile::Builder::new()

@@ -5237,6 +5237,11 @@ structured \"node\" field for the whole tree",
                 // name the enclosing declared node, so the next step is
                 // read_node/edit_node on a fresh path instead of a grep. Best
                 // effort: an unparseable result simply omits the field.
+                // USAGE STEERING (2026-12-12, GnawRelay P2-session): same
+                // heuristic as the CLI (shared core, no drift) — an
+                // anchor-reinsert answer names the insertion tools.
+                let usage_hint =
+                    crate::core::text_edit::usage_steering_hint(old_string, new_string);
                 let navigation = if rep.changed() && !preview {
                     crate::core::text_edit::first_changed_line(&rep.before, &rep.after)
                         .and_then(|line| {
@@ -5286,6 +5291,7 @@ structured \"node\" field for the whole tree",
                         "preview": preview,
                         "diff": diff,
                         "navigation": navigation,
+                        "usage_hint": usage_hint,
                     })),
                 )
             }
@@ -9115,6 +9121,57 @@ use get_skeleton or list_nodes to see the names that exist"
         /// Audit 2026-12-05 R1: each refusal class gets its own code, so an
         /// agent branches on `code` instead of interpreting prose — the
         /// measured failure mode was four classes behind ONE code.
+        /// Usage steering (2026-12-12, GnawRelay P2-session): the answer must
+        /// NAME the right tool when the anchor-reinsert shape appears and stay
+        /// silent on the sanctioned shapes — proof on the MCP surface (the CLI
+        /// prints the same hint from the shared core).
+        #[test]
+        fn quick_replace_answer_carries_usage_hint_only_for_anchor_reinsert() {
+            // Anchor-reinsert: small anchor reinserted with appended code. A
+            // single-fn fixture — replace-all on the two-alpha sample would
+            // duplicate every appended fn and take the refusal path instead.
+            let dir = tempfile::tempdir().unwrap();
+            let fp = dir.path().join("anchor.rs");
+            std::fs::write(&fp, "fn solo() {}\n").unwrap();
+            let res = handle_quick_replace_mcp(
+                fp.to_str().unwrap(),
+                "fn solo() {}",
+                "fn solo() {}\nfn beta() {}\nfn gamma() {}\nfn delta() {}\nfn epsilon() {}",
+                None,
+                false,
+            );
+            let hint = res["usage_hint"]
+                .as_str()
+                .expect("anchor-reinsert must carry usage_hint");
+            assert!(
+                hint.contains("INSERTION"),
+                "hint must name the contract: {hint}"
+            );
+
+            // Plain swap on a fresh single-fn file: no steering noise.
+            let dir2 = tempfile::tempdir().unwrap();
+            let fp2 = dir2.path().join("plain.rs");
+            std::fs::write(&fp2, "fn solo() {}\n").unwrap();
+            let res = handle_quick_replace_mcp(
+                fp2.to_str().unwrap(),
+                "fn solo() {}",
+                "fn solo_renamed() {}",
+                None,
+                false,
+            );
+            // Success responses carry no isError at all (only refusals do).
+            assert!(
+                res["isError"].is_null(),
+                "plain swap must succeed, got: {}",
+                res
+            );
+            assert!(
+                res["usage_hint"].is_null(),
+                "plain swap must not steer: {}",
+                res["usage_hint"]
+            );
+        }
+
         #[test]
         fn quick_replace_maps_every_refusal_class_to_its_own_code() {
             let dir = tempfile::tempdir().unwrap();

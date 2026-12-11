@@ -6306,6 +6306,15 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         )
         .map_err(|e| anyhow::anyhow!("{} — in {}", e, file))?;
 
+        // USAGE STEERING (2026-12-12, GnawRelay P2-session): an anchor-reinsert
+        // answer names the insertion tools instead of letting the misuse
+        // normalize. Advisory (stderr, like the unescape warning) — the write
+        // itself is unaffected, and the heuristic lives in the shared core so
+        // this surface and MCP cannot drift.
+        if let Some(hint) = crate::core::text_edit::usage_steering_hint(search, &replacement_text) {
+            eprintln!("⚠ QuickReplace usage: {hint}");
+        }
+
         if preview {
             println!("--- QuickReplace preview for: {}", file);
             print!("{}", crate::core::text_edit::render_replacement_diff(&rep));
