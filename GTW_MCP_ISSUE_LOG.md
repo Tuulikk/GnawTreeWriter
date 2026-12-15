@@ -2955,6 +2955,35 @@ Facit: 700 gröna / 0 fallde, clippy -D warnings ren, fmt --check ren.
 [`...`]-escaping i doc-kommentaren — samma whitespace/byte-trohet som posten
 ovan; cat -A visade det.)
 
+## 2026-12-15 — code-index: `--fix` skriver inte (2 obs) + artefakten är eg-referentiell
+
+**Kontext:** docs/TOOL_CHOICE_STUDY.md skapades i GTW-repot (commit 54fd87a);
+`code-index . --check` blev röd som väntat, och reparationen avslöjade två
+fynd i samma verktygsyta. gnawtreewriter 0.26.1, CLI-vägen.
+
+| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+|---|---|---|---|
+| `code-index . --fix` | cwd = repo-root, obs 1 + obs 2 (omkörning per M6) | skriver om artefakten (check-hintens egen text: "`--fix` skriver om artefakten") | exit 0 BÅDA gångerna, render på stdout (306 261 byte), **mtime på code-index.md oförändrad** — inget skrevs |
+| `code-index . -o code-index.md` efter trädändring | 1 körning | committad artefakt == färsk render vid nästa `--check` | röd: render beskriver artefakten som `code-index.md (6987 rader)` medan den skriver 7007 rader — **eg-referens**: artefakten indexerar sin egen radlängd, varje `-o`-skrivning landar ETT STEG bakom fixpunkten (sekvens 6987→7007→stabil `997ad063` först efter 3 render; bevis: stamped == stdout-render samma hash) |
+
+**Omväg som användes:** tre `-o`-render i rad till hash-stabilitet, commit av
+fixpunkts-versionen, därefter `--check` → exit 0 (`✓ code-index aktuell`).
+Iakttagelse av skillnaden via `git diff code-index.md` (eg-raden), inte gissning.
+
+**Bedömning (vid triage):**
+- [ ] Använt fel?
+- [x] Bugg — `--fix` muterar inte disken trots exit 0 och hinttextens löfte
+      (tyst framgång-klass, fynd #14-riktning: två oberoende observationer)
+- [x] Bugg — eg-referentiell radlängd gör committad artefakt en-steg-stale
+      efter varje trädändring; `-o` bör antingen exkludera artefakten ur
+      storleks-redovisningen eller iterera till fixpunkt internt
+- [ ] Saknad funktion / under förmåga
+
+**Åtgärdsförslag:** (1) låt `--fix` skriva filen (eller neka med tydligt
+"stdout-only"-meddelande); (2) normalisera artefaktsjälv-referensen i rendern
+(exkludera `code-index.md` ur träd-/storleks-sektionen, som redan görs med
+body-hash i stället för rev per lärdom 17).
+
 
 
 
