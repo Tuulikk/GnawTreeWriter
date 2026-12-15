@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: b1293e5f86486e8f08a6ba62f4bb9ea0
+> Body-hash: 3bbcea18ab5cfe8222738748544afe14
 
 ## Träd
 
@@ -23,7 +23,7 @@
   GAP-REPORT-2026-10-04.md (246 rader)
   GNAW_ARCHITECT_SKILL.md (39 rader)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
-  GTW_INSTRUCTIONS.md (54 rader)
+  GTW_INSTRUCTIONS.md (60 rader)
   GTW_MCP_ISSUE_LOG.md (2960 rader)
   GTW_RAPPORT_2026-11-01.md (105 rader)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
@@ -164,6 +164,7 @@ docs/
   SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)
   TAG_FEATURES.md (277 rader)
   TESTING.md (446 rader)
+  TOOL_CHOICE_STUDY.md (220 rader)
   VIEWS_MODEL.md (148 rader)
   WORK_SAMPLE_2026-11-27.md (82 rader)
   ZED_SNIPPET.md (111 rader)
@@ -902,7 +903,7 @@ tests/
 - `## 2. `insert_node` med position utanför modulen rapporterar framgång` :29
 - `## Kontext` :41
 
-### GTW_INSTRUCTIONS.md (54 rader)
+### GTW_INSTRUCTIONS.md (60 rader)
 - `## När GTW — inte edit` :9
 - `## Kärnprinciper` :37
 
@@ -4084,6 +4085,25 @@ _(inga toppnivå-items)_
 - `## Next Steps After Testing` :405
 - `## Example Test Session` :413
 - `## Conclusion` :442
+
+### TOOL_CHOICE_STUDY.md (220 rader)
+- `# Studie: verktygsval i GTW-indexerade projekt — GTW vs gnawdriver, grep, sed och övriga` :1
+- `## 1. Sammanfattning (pass 2)` :17
+- `## 2. Ytor och ägarskap` :44
+- `### 2.5 Överlappszonen: grep inuti redigeringsloopen (pass-2-tillägg)` :63
+- `## 3. quick_replace: fel rutt har tre oberoende faktorer` :89
+- `## 4. Spår 1 — skill/nudge (status: huvuddelen implementerad 2026-12-15)` :115
+- `### 4.1 gtw-nudge: `gtwQuickNudge` — IMPLEMENTERAD` :117
+- `### 4.2 Beslutstabellerna — UPPDATERADE` :132
+- `### 4.3 Nudge-metafynd (live, 2026-12-15)` :139
+- `### 4.4 loop-guard: oförändrad — medvetet` :144
+- `## 5. Spår 2 — GTW-intern riskvarning ("funkar, men är riskabelt") — EJ implementerat` :151
+- `### 5.1 Design (oförändrat från pass 1)` :153
+- `### 5.2 Signal-tabell (v1)` :167
+- `### 5.3 M14-krav på varje signal (oförändrat)` :183
+- `## 6. Spårens ansvarsfördelning (uppdaterad)` :190
+- `## 7. Status och prioritering` :203
+- `## 8. Öppna frågor` :213
 
 ### VIEWS_MODEL.md (148 rader)
 - `# Vyer som lager: tröskel, opacitet, ordning` :1

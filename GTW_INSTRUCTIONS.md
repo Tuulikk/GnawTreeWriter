@@ -44,6 +44,12 @@ tillbaka i **nästa** session; till dess gäller CLI-binären `gnawtreewriter`
 - **Välj redigeringsmetod:** exakt textbyte → `quick_replace`; radinsättning efter
   regex per rad → `quick_insert`; namngiven nod → `edit_node`; avsikt utan sökväg →
   `semantic_edit`; flera filer atomiskt → `batch`.
+- **Rutt, inte bara verktyg:** fel RUTT har tre oberoende tecken — stor PAYLOAD
+  (> ~60 rader i ett anrop), SERIE (≥ 3 `quick_replace` på samma fil i rad) och
+  svaga ANKARE (flerträff, whitespace). Block hör till `edit_node`/`insert_node`/
+  `semantic_edit`, multi-steg till `batch`; `quick_insert` är inte automatiska
+  svaret — bara för literal, unika rad-ankare. Sätt `expected_matches` när
+  antal träffar är intentionellt.
 - **`edit_node`/`delete_node` tar `expect_name`/`expect_kind`** — en stale path
   nekas med `E_PATH_STALE` istället för att träffa fel nod.
 - **GTW-fel → EN omväg (grep/CLI), gå vidare, logga i `GTW_MCP_ISSUE_LOG.md`.**
