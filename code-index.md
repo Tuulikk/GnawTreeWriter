@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 3444cb3f6f30ef73a99c2f2099da1fdd
+> Body-hash: 2505d998a4448c95f2c6a091d07e2e80
 
 ## Träd
 
@@ -16,7 +16,7 @@
   AI_AGENT_TEST_SCENARIOS.md (32 rader)
   ALF.md (64 rader)
   BATCH_USAGE.md (167 rader)
-  CHANGELOG.md (2222 rader)
+  CHANGELOG.md (2237 rader)
   CONTRIBUTING.md (382 rader)
   CRUSH_INTEGRATION_GUIDE.md (417 rader)
   FEEDBACK_FRAN_MOTOR2_2026-11-12.md (70 rader)
@@ -163,7 +163,7 @@ docs/
   SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)
   TAG_FEATURES.md (277 rader)
   TESTING.md (446 rader)
-  TOOL_CHOICE_STUDY.md (220 rader)
+  TOOL_CHOICE_STUDY.md (232 rader)
   VIEWS_MODEL.md (148 rader)
   WORK_SAMPLE_2026-11-27.md (82 rader)
   ZED_SNIPPET.md (111 rader)
@@ -244,7 +244,7 @@ scripts/hooks/
   block-text-replace.py (258 rader)
 src/
   auth_demo.rs (19 rader)
-  cli.rs (8187 rader)
+  cli.rs (8228 rader)
   lib.rs (11 rader)
   main.rs (77 rader)
   network.rs (14 rader)
@@ -304,7 +304,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (775 rader)
+  text_edit.rs (1066 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -325,7 +325,7 @@ src/llm/
   relational_index.rs (684 rader)
   semantic_index.rs (2401 rader)
 src/mcp/
-  mod.rs (9332 rader)
+  mod.rs (9333 rader)
 src/parser/
   bash.rs (84 rader)
   c.rs (84 rader)
@@ -608,191 +608,192 @@ tests/
 - `## Safety Features` :158
 - `## Full Documentation` :165
 
-### CHANGELOG.md (2222 rader)
+### CHANGELOG.md (2237 rader)
 - `## [Unreleased]` :1
-- `### Fixed — code-index: ensam `--fix` reparerar + artefakten indexerar inte längre sig själv (2026-12-15)` :3
-- `### Added — usage-steering hint on quick_replace anchor-reinsert (2026-12-12)` :22
-- `### Fixed — mcp-utan-ai-kombinationen bröt kompilering + felkodad sökfelkod (2026-12-06)` :35
-- `### BREAKING (lib)` :51
-- `### Added — Per-klass felkoder för quick_replace/quick_insert + batch-doc-sync (2026-12-05)` :59
-- `### Added — Markdown i hela index-/sökkedjan + capability-registret (2026-12-02)` :85
-- `### Added — ärlig täckning + navigation i svaren (2026-12-02)` :115
-- `### Changed — prosa-positionering: samma signal på alla ytor (2026-12-02)` :133
-- `### Added — quick_insert `literal:true` (gnawdriver dogfooding 2026-11-30)` :152
-- `### Changed — self-teaching unknown-argument errors + guide chooser-rader` :162
-- `### Fixed — `claim_scan`/`island_scan` över MCP tappade hela fyndlistan` :181
-- `### Added — bake-off mätt: Qwen3.5-0.8B via Cera (spike, INTE default)` :196
-- `### Added — hash-unifiering (§8.9 steg 1: temporal store, förutsättningen)` :211
-- `### Fixed — attributionen nådde inte alla skrivvägar` :237
-- `### Verified — MCP-klienten fångas i verkligheten` :258
-- `### Batch-mätning (samma anrop, två filer)` :269
-- `### Fixed — Motor2-fynd: `delete` svalde nästa rad` :279
-- `### Fixed — Motor2-fynd: `insert_node` med position utanför intervallet` :299
-- `### Added — attribution: deklarerad spårbarhet (bidragsgivare, roller, change_id)` :313
-- `### Fixed — `undo` och `redo` överlevde inte en processgräns` :330
-- `### Added — `head`: en projektion av journalen (och `head --verify`)` :344
-- `### Added — after-blob: nyaste tillståndet har en verifierbar innehållskälla` :358
-- `### Changed — backuper lagrar inte längre AST:n (`gtw-backup-v2`)` :369
-- `### Fynd på vägen — `undo` är processlokalt (fanns före)` :393
-- `### Added — fil-nivå: `--file-graph` och `--cycles --by-file`` :401
-- `### Added — relationshistorik i databasen (den var aldrig inkopplad)` :432
-- `### Added — `--touches` och `--changed`: *var* i filerna` :460
-- `### Added — `--coverage --scope <prefix>`: "43 % av *vad*?"` :486
-- `### Added (MCP) — `history` och `onion` på agent-ytan` :508
-- `### Added (docs) — `docs/LOCAL_MODEL_BAKEOFF.md`: LFM2.5 vs LFM3 vs Qwen3.5` :523
-- `### Changed (build) — feature-flaggan `modernbert` heter nu **`ai`**` :548
-- `### BREAKING (build)` :571
-- `### Fixed (AI) — en 572 MB-modell laddades utan att användas` :577
-- `### Fixed (semantic index) — `file_hash` var en **sökvägshash**, så inget kunde upptäckas` :588
-- `### Fixed (`ai index`) — storen hamnade i cwd, inte i målet` :605
-- `### Added — nivåstatus utan modell (granskning först)` :613
-- `### BREAKING (lib)` :628
-- `### Added — grafen redovisar sin nämnare (upplösningsgraden var aldrig fel, bara oläsbar)` :635
-- `### Added — modellfria lager bevisade, och en fantomstore som skulle ljugit` :658
-- `### Added — `capabilities`: vad som kräver modell och vad som inte gör det` :678
-- `### Added — indexeringen städar, syns och mäter rätt binär` :709
-- `### Läxa — jag mätte en debug-binär och kallade det kodfel` :741
-- `## [0.26.1] - 2026-11-11` :753
-- `### Changed (sense) — tröskeln är nu MÄTT, och 0,68 föll` :755
-- `### Fixed (CI) — två röda `Validate` var grinden som gjorde sitt jobb` :774
-- `## [0.26.0] - 2026-11-11` :798
-- `### Added (MCP) — `sense { root }`, broker per rot, och modell↔index-vakt` :800
-- `### Fixed (CI) — grinden som ingen gick igenom` :817
-- `### Docs — Crush flaggad otestad; måsten i AGENTS.md` :828
-- `### Fixed (AI) — modellcachen löses per modell, inte per manager` :838
-- `### Fixed (sense) — en ägare till cosinuströskeln, och domen följer med svaret` :855
-- `### Docs — grafens tak publicerat, inte bortförklarat` :870
-- `### Added (CLI + MCP) — `undo --files`: filskapande är en egen omfattning` :878
-- `### Added (validate) — heal-rådet är mätt, inte antaget` :892
-- `### Added (lib) — `core::experiment`, ej kopplad till CLI` :900
-- `### Fixed (MCP) — en `$HOME`-rot betjänade främmande träd` :910
-- `### Fixed (version) — staleness-larmet var avklippt` :922
-- `### Known (kvar) — ärligt om det som INTE är klart i 0.26.0` :934
-- `## [0.25.1] - 2026-11-10` :951
-- `### Changed (CLI) — `--db` skriver artefakten i stället för att dumma den` :953
-- `### Fixed — `edit_node` förstörde dokument- och configfiler` :972
-- `## [0.25.0] - 2026-11-10` :997
-- `### Added — språk` :999
-- `### Changed` :1021
-- `### Added — graf-frågor (P2) och planerings-ytan` :1028
-- `### Fixed — sex agent-vända CLI-hål` :1045
-- `### Changed (beteende) — konsumenter påverkas` :1059
-- `### Fixed — post-commit-hooken kan inte längre skriva sönder storen` :1072
-- `### Known (medvetet kvar)` :1080
-- `## [0.24.0] - 2026-11-10` :1092
-- `### Added — code-index coverage (fas 1), extraktor v2 och attribut-guard` :1094
-- `### Changed — hjälp-manifestet synkat (var 28 av 54)` :1130
-- `### Fix` :1139
-- `## [0.23.1] - 2026-11-08` :1145
-- `### Fixed — J1: JSON-strängnoder redigerbara i båda citat-formerna` :1147
-- `## [0.23.0] - 2026-11-04` :1181
-- `### Fixed — B4: search_nodes alternation (`a|b` is OR)` :1183
-- `### Fixed — B2: partial-replacement guard (loud rejection, nothing written)` :1197
-- `### Added — B3: skeleton outline mode (named structure by default)` :1211
-- `### Added — B1: path freshness — expect-guards + receipt path/hash` :1221
-- `## [0.22.0] - 2026-11-03` :1240
-- `### Added — capability ladder (2026-10-31 proposal, spår 2)` :1242
-- `### Changed — T4: NO-OP edits are a success, not an error` :1252
-- `### Added — Phase 4 (core): staleness writes + post-commit hook` :1260
-- `### Added — Phase 3 complete: knowledge graph reads the store; JSON deprecated as writer` :1276
-- `### Added — T6 resolved: canonical IDs + honest relation targets (Phase 3 foundation)` :1300
-- `### BREAKING (lib)` :1328
-- `### Added — code-index Phase 2: content-hash gate + MCP tool + doctor` :1339
-- `### Added — code-index Phase 1: SQLite store (`--db`)` :1363
-- `### BREAKING (lib)` :1387
-- `## [0.21.0] - 2026-10-31` :1396
-- `### Fixed — guardian false-positive on body-block additions + MCP force (IV-triagen)` :1398
-- `### Changed — semantic channels degrade instead of dying (T5)` :1420
-- `### Added` :1439
-- `### Polished` :1448
-- `## [0.20.1] - 2026-10-31` :1454
-- `### Added — `code-index`: project structure index generator (CLI)` :1456
-- `### Fixed` :1473
-- `## [0.20.0] - 2026-10-21` :1480
-- `### Added — Batch `insert_text`: anchored text splices with the same guards` :1482
-- `## [0.19.0] - 2026-10-07` :1506
-- `### Changed — Semantic search: three-channel reranking + richer index content` :1508
-- `### Added` :1514
-- `### Fixed` :1551
-- `### Upgrade notes` :1557
-- `## [0.18.0] - 2026-10-06` :1563
-- `### Changed — Semantic search: real retrieval embedder (BGE)` :1565
-- `### BREAKING (lib)` :1591
-- `### Added — recall@k harness` :1609
-- `### Added — SQLite-backed index storage` :1618
-- `### Added — Guardian v2 (docs/GUARDIAN_V2_PLAN.md, Fas 0–4 + 5.1–5.3)` :1634
-- `## [0.17.0] - 2026-10-05` :1687
-- `### Added — Phase 10: Agent Confidence & Motivation (trygghet + maning)` :1689
-- `### BREAKING (lib) — policy established` :1719
-- `### Fixed` :1726
-- `### Docs` :1744
-- `## [0.16.0] - 2026-10-05` :1755
-- `### Added` :1757
-- `### Fixed` :1781
-- `### BREAKING (lib)` :1782
-- `### Fixed` :1785
-- `### Docs` :1791
-- `## [0.15.0] - 2026-10-05` :1795
-- `### Added` :1797
-- `### Fixed` :1840
-- `### Docs` :1849
-- `## [0.14.0] - 2026-10-05` :1853
-- `### Added` :1855
-- `### Fixed` :1874
-- `### Changed` :1883
-- `### Docs` :1892
-- `## [0.13.0] - 2026-10-04` :1898
-- `### Added` :1900
-- `### Changed` :1914
-- `### Fixed` :1921
-- `### Docs` :1926
-- `## [0.12.0] - 2026-10-04` :1929
-- `### Added` :1931
-- `### Fixed` :1945
-- `### Changed` :1968
-- `### Docs` :1972
-- `## [0.11.0] - 2026-10-04` :1979
-- `### Added` :1981
-- `### Fixed` :2006
-- `### Docs` :2013
-- `## [0.10.0] - 2026-10-04` :2016
-- `### Added` :2018
-- `### Fixed` :2025
-- `### Changed` :2031
-- `### Docs` :2034
-- `## [0.9.8] - 2026-10-01` :2040
-- `### Fixed` :2042
-- `### Changed` :2052
-- `### Docs` :2056
-- `## [0.9.7] - 2026-08-25` :2059
-- `### Added` :2061
-- `### Performance notes` :2089
-- `## [0.9.6] - 2026-08-24` :2092
-- `### Added` :2094
-- `### Changed` :2100
-- `### Performance (measured on own codebase, 79 files / 169k tokens)` :2103
-- `## [0.9.5] - 2026-08-23` :2111
-- `### Added` :2113
-- `### Changed` :2132
-- `## [0.9.4] - 2026-04-30` :2135
-- `### Added` :2137
-- `### Documentation` :2149
-- `## [0.9.3] - 2026-04-27` :2154
-- `### Added` :2156
-- `### Fixed` :2167
-- `### Changed` :2172
-- `### Documentation` :2177
-- `# Changelog` :2180
-- `## [0.9.2] - 2026-02-05` :2184
-- `### Fixed` :2186
-- `### Technical Details` :2190
-- `## [0.9.1] - 2026-02-04` :2196
-- `### Added` :2198
-- `### Changed` :2203
-- `### Fixed` :2207
-- `## [0.9.0] - 2026-01-31` :2211
+- `### Added — GTW-route-varningar på quick_replace (Spår 2 v1, 2026-12-15)` :3
+- `### Fixed — code-index: ensam `--fix` reparerar + artefakten indexerar inte längre sig själv (2026-12-15)` :18
+- `### Added — usage-steering hint on quick_replace anchor-reinsert (2026-12-12)` :37
+- `### Fixed — mcp-utan-ai-kombinationen bröt kompilering + felkodad sökfelkod (2026-12-06)` :50
+- `### BREAKING (lib)` :66
+- `### Added — Per-klass felkoder för quick_replace/quick_insert + batch-doc-sync (2026-12-05)` :74
+- `### Added — Markdown i hela index-/sökkedjan + capability-registret (2026-12-02)` :100
+- `### Added — ärlig täckning + navigation i svaren (2026-12-02)` :130
+- `### Changed — prosa-positionering: samma signal på alla ytor (2026-12-02)` :148
+- `### Added — quick_insert `literal:true` (gnawdriver dogfooding 2026-11-30)` :167
+- `### Changed — self-teaching unknown-argument errors + guide chooser-rader` :177
+- `### Fixed — `claim_scan`/`island_scan` över MCP tappade hela fyndlistan` :196
+- `### Added — bake-off mätt: Qwen3.5-0.8B via Cera (spike, INTE default)` :211
+- `### Added — hash-unifiering (§8.9 steg 1: temporal store, förutsättningen)` :226
+- `### Fixed — attributionen nådde inte alla skrivvägar` :252
+- `### Verified — MCP-klienten fångas i verkligheten` :273
+- `### Batch-mätning (samma anrop, två filer)` :284
+- `### Fixed — Motor2-fynd: `delete` svalde nästa rad` :294
+- `### Fixed — Motor2-fynd: `insert_node` med position utanför intervallet` :314
+- `### Added — attribution: deklarerad spårbarhet (bidragsgivare, roller, change_id)` :328
+- `### Fixed — `undo` och `redo` överlevde inte en processgräns` :345
+- `### Added — `head`: en projektion av journalen (och `head --verify`)` :359
+- `### Added — after-blob: nyaste tillståndet har en verifierbar innehållskälla` :373
+- `### Changed — backuper lagrar inte längre AST:n (`gtw-backup-v2`)` :384
+- `### Fynd på vägen — `undo` är processlokalt (fanns före)` :408
+- `### Added — fil-nivå: `--file-graph` och `--cycles --by-file`` :416
+- `### Added — relationshistorik i databasen (den var aldrig inkopplad)` :447
+- `### Added — `--touches` och `--changed`: *var* i filerna` :475
+- `### Added — `--coverage --scope <prefix>`: "43 % av *vad*?"` :501
+- `### Added (MCP) — `history` och `onion` på agent-ytan` :523
+- `### Added (docs) — `docs/LOCAL_MODEL_BAKEOFF.md`: LFM2.5 vs LFM3 vs Qwen3.5` :538
+- `### Changed (build) — feature-flaggan `modernbert` heter nu **`ai`**` :563
+- `### BREAKING (build)` :586
+- `### Fixed (AI) — en 572 MB-modell laddades utan att användas` :592
+- `### Fixed (semantic index) — `file_hash` var en **sökvägshash**, så inget kunde upptäckas` :603
+- `### Fixed (`ai index`) — storen hamnade i cwd, inte i målet` :620
+- `### Added — nivåstatus utan modell (granskning först)` :628
+- `### BREAKING (lib)` :643
+- `### Added — grafen redovisar sin nämnare (upplösningsgraden var aldrig fel, bara oläsbar)` :650
+- `### Added — modellfria lager bevisade, och en fantomstore som skulle ljugit` :673
+- `### Added — `capabilities`: vad som kräver modell och vad som inte gör det` :693
+- `### Added — indexeringen städar, syns och mäter rätt binär` :724
+- `### Läxa — jag mätte en debug-binär och kallade det kodfel` :756
+- `## [0.26.1] - 2026-11-11` :768
+- `### Changed (sense) — tröskeln är nu MÄTT, och 0,68 föll` :770
+- `### Fixed (CI) — två röda `Validate` var grinden som gjorde sitt jobb` :789
+- `## [0.26.0] - 2026-11-11` :813
+- `### Added (MCP) — `sense { root }`, broker per rot, och modell↔index-vakt` :815
+- `### Fixed (CI) — grinden som ingen gick igenom` :832
+- `### Docs — Crush flaggad otestad; måsten i AGENTS.md` :843
+- `### Fixed (AI) — modellcachen löses per modell, inte per manager` :853
+- `### Fixed (sense) — en ägare till cosinuströskeln, och domen följer med svaret` :870
+- `### Docs — grafens tak publicerat, inte bortförklarat` :885
+- `### Added (CLI + MCP) — `undo --files`: filskapande är en egen omfattning` :893
+- `### Added (validate) — heal-rådet är mätt, inte antaget` :907
+- `### Added (lib) — `core::experiment`, ej kopplad till CLI` :915
+- `### Fixed (MCP) — en `$HOME`-rot betjänade främmande träd` :925
+- `### Fixed (version) — staleness-larmet var avklippt` :937
+- `### Known (kvar) — ärligt om det som INTE är klart i 0.26.0` :949
+- `## [0.25.1] - 2026-11-10` :966
+- `### Changed (CLI) — `--db` skriver artefakten i stället för att dumma den` :968
+- `### Fixed — `edit_node` förstörde dokument- och configfiler` :987
+- `## [0.25.0] - 2026-11-10` :1012
+- `### Added — språk` :1014
+- `### Changed` :1036
+- `### Added — graf-frågor (P2) och planerings-ytan` :1043
+- `### Fixed — sex agent-vända CLI-hål` :1060
+- `### Changed (beteende) — konsumenter påverkas` :1074
+- `### Fixed — post-commit-hooken kan inte längre skriva sönder storen` :1087
+- `### Known (medvetet kvar)` :1095
+- `## [0.24.0] - 2026-11-10` :1107
+- `### Added — code-index coverage (fas 1), extraktor v2 och attribut-guard` :1109
+- `### Changed — hjälp-manifestet synkat (var 28 av 54)` :1145
+- `### Fix` :1154
+- `## [0.23.1] - 2026-11-08` :1160
+- `### Fixed — J1: JSON-strängnoder redigerbara i båda citat-formerna` :1162
+- `## [0.23.0] - 2026-11-04` :1196
+- `### Fixed — B4: search_nodes alternation (`a|b` is OR)` :1198
+- `### Fixed — B2: partial-replacement guard (loud rejection, nothing written)` :1212
+- `### Added — B3: skeleton outline mode (named structure by default)` :1226
+- `### Added — B1: path freshness — expect-guards + receipt path/hash` :1236
+- `## [0.22.0] - 2026-11-03` :1255
+- `### Added — capability ladder (2026-10-31 proposal, spår 2)` :1257
+- `### Changed — T4: NO-OP edits are a success, not an error` :1267
+- `### Added — Phase 4 (core): staleness writes + post-commit hook` :1275
+- `### Added — Phase 3 complete: knowledge graph reads the store; JSON deprecated as writer` :1291
+- `### Added — T6 resolved: canonical IDs + honest relation targets (Phase 3 foundation)` :1315
+- `### BREAKING (lib)` :1343
+- `### Added — code-index Phase 2: content-hash gate + MCP tool + doctor` :1354
+- `### Added — code-index Phase 1: SQLite store (`--db`)` :1378
+- `### BREAKING (lib)` :1402
+- `## [0.21.0] - 2026-10-31` :1411
+- `### Fixed — guardian false-positive on body-block additions + MCP force (IV-triagen)` :1413
+- `### Changed — semantic channels degrade instead of dying (T5)` :1435
+- `### Added` :1454
+- `### Polished` :1463
+- `## [0.20.1] - 2026-10-31` :1469
+- `### Added — `code-index`: project structure index generator (CLI)` :1471
+- `### Fixed` :1488
+- `## [0.20.0] - 2026-10-21` :1495
+- `### Added — Batch `insert_text`: anchored text splices with the same guards` :1497
+- `## [0.19.0] - 2026-10-07` :1521
+- `### Changed — Semantic search: three-channel reranking + richer index content` :1523
+- `### Added` :1529
+- `### Fixed` :1566
+- `### Upgrade notes` :1572
+- `## [0.18.0] - 2026-10-06` :1578
+- `### Changed — Semantic search: real retrieval embedder (BGE)` :1580
+- `### BREAKING (lib)` :1606
+- `### Added — recall@k harness` :1624
+- `### Added — SQLite-backed index storage` :1633
+- `### Added — Guardian v2 (docs/GUARDIAN_V2_PLAN.md, Fas 0–4 + 5.1–5.3)` :1649
+- `## [0.17.0] - 2026-10-05` :1702
+- `### Added — Phase 10: Agent Confidence & Motivation (trygghet + maning)` :1704
+- `### BREAKING (lib) — policy established` :1734
+- `### Fixed` :1741
+- `### Docs` :1759
+- `## [0.16.0] - 2026-10-05` :1770
+- `### Added` :1772
+- `### Fixed` :1796
+- `### BREAKING (lib)` :1797
+- `### Fixed` :1800
+- `### Docs` :1806
+- `## [0.15.0] - 2026-10-05` :1810
+- `### Added` :1812
+- `### Fixed` :1855
+- `### Docs` :1864
+- `## [0.14.0] - 2026-10-05` :1868
+- `### Added` :1870
+- `### Fixed` :1889
+- `### Changed` :1898
+- `### Docs` :1907
+- `## [0.13.0] - 2026-10-04` :1913
+- `### Added` :1915
+- `### Changed` :1929
+- `### Fixed` :1936
+- `### Docs` :1941
+- `## [0.12.0] - 2026-10-04` :1944
+- `### Added` :1946
+- `### Fixed` :1960
+- `### Changed` :1983
+- `### Docs` :1987
+- `## [0.11.0] - 2026-10-04` :1994
+- `### Added` :1996
+- `### Fixed` :2021
+- `### Docs` :2028
+- `## [0.10.0] - 2026-10-04` :2031
+- `### Added` :2033
+- `### Fixed` :2040
+- `### Changed` :2046
+- `### Docs` :2049
+- `## [0.9.8] - 2026-10-01` :2055
+- `### Fixed` :2057
+- `### Changed` :2067
+- `### Docs` :2071
+- `## [0.9.7] - 2026-08-25` :2074
+- `### Added` :2076
+- `### Performance notes` :2104
+- `## [0.9.6] - 2026-08-24` :2107
+- `### Added` :2109
+- `### Changed` :2115
+- `### Performance (measured on own codebase, 79 files / 169k tokens)` :2118
+- `## [0.9.5] - 2026-08-23` :2126
+- `### Added` :2128
+- `### Changed` :2147
+- `## [0.9.4] - 2026-04-30` :2150
+- `### Added` :2152
+- `### Documentation` :2164
+- `## [0.9.3] - 2026-04-27` :2169
+- `### Added` :2171
+- `### Fixed` :2182
+- `### Changed` :2187
+- `### Documentation` :2192
+- `# Changelog` :2195
+- `## [0.9.2] - 2026-02-05` :2199
+- `### Fixed` :2201
+- `### Technical Details` :2205
+- `## [0.9.1] - 2026-02-04` :2211
 - `### Added` :2213
-- `### Fixed` :2219
+- `### Changed` :2218
+- `### Fixed` :2222
+- `## [0.9.0] - 2026-01-31` :2226
+- `### Added` :2228
+- `### Fixed` :2234
 
 ### CONTRIBUTING.md (382 rader)
 - `# Contributing to GnawTreeWriter` :1
@@ -3683,7 +3684,7 @@ _(inga toppnivå-items)_
 - `## Example Test Session` :413
 - `## Conclusion` :442
 
-### TOOL_CHOICE_STUDY.md (220 rader)
+### TOOL_CHOICE_STUDY.md (232 rader)
 - `# Studie: verktygsval i GTW-indexerade projekt — GTW vs gnawdriver, grep, sed och övriga` :1
 - `## 1. Sammanfattning (pass 2)` :17
 - `## 2. Ytor och ägarskap` :44
@@ -3700,7 +3701,7 @@ _(inga toppnivå-items)_
 - `### 5.3 M14-krav på varje signal (oförändrat)` :183
 - `## 6. Spårens ansvarsfördelning (uppdaterad)` :190
 - `## 7. Status och prioritering` :203
-- `## 8. Öppna frågor` :213
+- `## 8. Öppna frågor` :217
 
 ### VIEWS_MODEL.md (148 rader)
 - `# Vyer som lager: tröskel, opacitet, ordning` :1
@@ -4226,125 +4227,125 @@ _(inga toppnivå-items)_
 ### auth_demo.rs (19 rader)
 _(inga toppnivå-items)_
 
-### cli.rs (8187 rader)
+### cli.rs (8228 rader)
 - `enum McpSubcommands` :28
 - `pub struct Cli` :73
 - `struct CodeIndexArgs<'a>` :112
 - `impl Cli` :123
   - `fn declared_attribution(&self) -> crate::core::attribution::Attribution` :130
 - `enum Commands` :158
-- `enum AiSubcommands` :973
-- `enum RuleSubcommands` :1027
-- `enum TagSubcommands` :1052
-- `impl Cli` :1090
-  - `pub async fn run(self) -> Result<()>` :1091
-  - `fn handle_gnaw_blast(` :2174
-  - `fn handle_tag_add(file_path: &str, node_path: &str, name: &str, force: bool) -> Result<()>` :2197
-  - `fn handle_tag_list(file_path: &str) -> Result<()>` :2224
-  - `fn handle_tag_remove(file_path: &str, name: &str) -> Result<()>` :2240
-  - `fn handle_tag_rename(` :2252
-  - `fn handle_undo(steps: usize, preview: bool, files: bool) -> Result<()>` :2271
-  - `fn handle_redo(steps: usize) -> Result<()>` :2364
-  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2400
-  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2445
-  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2484
-  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2501
-  - `fn handle_code_onion(` :2546
-  - `fn handle_code_history(` :2565
-  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2584
-  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2599
-  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2652
-  - `fn handle_code_graph(` :2695
-  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2827
-  - `fn handle_search(` :2872
-  - `fn handle_code_index(args: CodeIndexArgs) -> Result<()>` :2962
-  - `fn hook_block() -> String` :3116
-  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3154
-  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3256
-  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3287
-  - `fn handle_pack(` :3314
-  - `fn handle_curate(` :3377
-  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3439
-  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3496
-  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3526
-  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3562
-  - `fn sense_degraded_cli(` :3601
-  - `async fn handle_sense(` :3653
-  - `async fn handle_sense_insert(` :3912
-  - `fn handle_version() -> Result<()>` :3985
-  - `fn err_modernbert_disabled() -> Result<()>` :3993
-  - `fn err_mamba_disabled() -> Result<()>` :4010
-  - `fn print_budget(budget: &crate::llm::TokenBudget)` :4028
-  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :4051
-  - `fn handle_edit_ask(` :4146
-  - `fn handle_edit_ask_all(` :4159
-  - `fn handle_edit_ask_all(` :4223
-  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4234
-  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4253
-  - `fn handle_describe(` :4259
-  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4299
-  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4304
-  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4341
-  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4380
-  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4406
-  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4412
-  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4433
-  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4437
-  - `async fn handle_semantic_edit(` :4459
-  - `fn handle_gnaw_find(` :4523
-  - `fn handle_gnaw_inspect(` :4566
-  - `fn handle_gnaw_refactor(` :4603
-  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4640
-  - `fn handle_gnaw_diff(` :4692
-  - `fn handle_gnaw_graph(` :4718
-  - `fn handle_scaffold(` :4741
-  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4785
-  - `fn handle_alf(` :4829
-  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4903
-  - `fn handle_ai_status() -> Result<()>` :4930
-  - `fn handle_ai_calibrate() -> Result<()>` :4988
-  - `fn handle_ai_calibrate() -> Result<()>` :5005
-  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :5013
-  - `fn resolve_index_device_from_config() -> Option<String>` :5027
-  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :5033
-  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5094
-  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5112
-  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5129
-  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5176
-  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5241
-  - `fn handle_debug_hash(content: &str) -> Result<()>` :5286
-  - `fn handle_commands(json: bool) -> Result<()>` :5313
-  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5421
-  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5758
-  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5977
-  - `fn show_visual_diff(` :6003
-  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6077
-  - `fn handle_quick_insert(` :6173
-  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6251
-  - `fn handle_quick_replace(` :6280
-  - `fn handle_rename(` :6354
-  - `fn handle_clone(` :6366
-  - `fn handle_move(` :6443
-  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6542
-  - `fn handle_lint(` :6555
-  - `fn handle_rules_add(` :6680
-  - `fn handle_rules_list() -> Result<()>` :6724
-  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6751
-  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6884
-  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6899
-  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :6992
-  - `fn handle_capabilities(json: bool) -> Result<()>` :7004
-  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7020
-  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7099
-  - `async fn handle_health_check() -> Result<()>` :7272
-- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7507
-- `fn sense_confidence(` :7525
-- `fn print_diff(old: &str, new: &str)` :7554
-- `fn show_hint()` :7567
-- `fn list_nodes(` :7597
-- `fn resolve_content(` :7675
-- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7712
-- `pub fn command_names_for_test() -> Vec<String>` :7753
+- `enum AiSubcommands` :977
+- `enum RuleSubcommands` :1031
+- `enum TagSubcommands` :1056
+- `impl Cli` :1094
+  - `pub async fn run(self) -> Result<()>` :1095
+  - `fn handle_gnaw_blast(` :2186
+  - `fn handle_tag_add(file_path: &str, node_path: &str, name: &str, force: bool) -> Result<()>` :2209
+  - `fn handle_tag_list(file_path: &str) -> Result<()>` :2236
+  - `fn handle_tag_remove(file_path: &str, name: &str) -> Result<()>` :2252
+  - `fn handle_tag_rename(` :2264
+  - `fn handle_undo(steps: usize, preview: bool, files: bool) -> Result<()>` :2283
+  - `fn handle_redo(steps: usize) -> Result<()>` :2376
+  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2412
+  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2457
+  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2496
+  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2513
+  - `fn handle_code_onion(` :2558
+  - `fn handle_code_history(` :2577
+  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2596
+  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2611
+  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2664
+  - `fn handle_code_graph(` :2707
+  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2839
+  - `fn handle_search(` :2884
+  - `fn handle_code_index(args: CodeIndexArgs) -> Result<()>` :2974
+  - `fn hook_block() -> String` :3128
+  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3166
+  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3268
+  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3299
+  - `fn handle_pack(` :3326
+  - `fn handle_curate(` :3389
+  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3451
+  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3508
+  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3538
+  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3574
+  - `fn sense_degraded_cli(` :3613
+  - `async fn handle_sense(` :3665
+  - `async fn handle_sense_insert(` :3924
+  - `fn handle_version() -> Result<()>` :3997
+  - `fn err_modernbert_disabled() -> Result<()>` :4005
+  - `fn err_mamba_disabled() -> Result<()>` :4022
+  - `fn print_budget(budget: &crate::llm::TokenBudget)` :4040
+  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :4063
+  - `fn handle_edit_ask(` :4158
+  - `fn handle_edit_ask_all(` :4171
+  - `fn handle_edit_ask_all(` :4235
+  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4246
+  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4265
+  - `fn handle_describe(` :4271
+  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4311
+  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4316
+  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4353
+  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4392
+  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4418
+  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4424
+  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4445
+  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4449
+  - `async fn handle_semantic_edit(` :4471
+  - `fn handle_gnaw_find(` :4535
+  - `fn handle_gnaw_inspect(` :4578
+  - `fn handle_gnaw_refactor(` :4615
+  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4652
+  - `fn handle_gnaw_diff(` :4704
+  - `fn handle_gnaw_graph(` :4730
+  - `fn handle_scaffold(` :4753
+  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4797
+  - `fn handle_alf(` :4841
+  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4915
+  - `fn handle_ai_status() -> Result<()>` :4942
+  - `fn handle_ai_calibrate() -> Result<()>` :5000
+  - `fn handle_ai_calibrate() -> Result<()>` :5017
+  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :5025
+  - `fn resolve_index_device_from_config() -> Option<String>` :5039
+  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :5045
+  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5106
+  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5124
+  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5141
+  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5188
+  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5253
+  - `fn handle_debug_hash(content: &str) -> Result<()>` :5298
+  - `fn handle_commands(json: bool) -> Result<()>` :5325
+  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5433
+  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5770
+  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5989
+  - `fn show_visual_diff(` :6015
+  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6089
+  - `fn handle_quick_insert(` :6185
+  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6263
+  - `fn handle_quick_replace(` :6292
+  - `fn handle_rename(` :6373
+  - `fn handle_clone(` :6385
+  - `fn handle_move(` :6462
+  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6561
+  - `fn handle_lint(` :6574
+  - `fn handle_rules_add(` :6699
+  - `fn handle_rules_list() -> Result<()>` :6743
+  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6770
+  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6903
+  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6918
+  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :7011
+  - `fn handle_capabilities(json: bool) -> Result<()>` :7023
+  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7039
+  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7118
+  - `async fn handle_health_check() -> Result<()>` :7291
+- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7526
+- `fn sense_confidence(` :7544
+- `fn print_diff(old: &str, new: &str)` :7573
+- `fn show_hint()` :7586
+- `fn list_nodes(` :7616
+- `fn resolve_content(` :7694
+- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7731
+- `pub fn command_names_for_test() -> Vec<String>` :7772
 
 ### lib.rs (11 rader)
 _(inga toppnivå-items)_
@@ -5389,27 +5390,31 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (775 rader)
+### text_edit.rs (1066 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
-- `impl TextReplacement` :125
-  - `pub fn changed(&self) -> bool` :128
-  - `pub fn bytes_changed_delta(&self) -> i64` :140
-  - `pub fn lines_delta(&self) -> i64` :150
-  - `pub fn lines_removed(&self) -> usize` :169
-  - `pub fn lines_added(&self) -> usize` :179
-- `pub enum TextEditError` :191
-- `impl std::fmt::Display for TextEditError` :204
-  - `fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result` :205
-- `impl std::error::Error for TextEditError {}` :232
-- `impl From<anyhow::Error> for TextEditError` :234
-  - `fn from(e: anyhow::Error) -> Self` :235
-- `pub fn apply_text_replacement(` :246
-- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :328
-- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :344
-- `pub struct LineInsertArgs<'a>` :373
-- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :400
-- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :557
+- `impl TextReplacement` :130
+  - `pub fn changed(&self) -> bool` :133
+  - `pub fn bytes_changed_delta(&self) -> i64` :145
+  - `pub fn lines_delta(&self) -> i64` :155
+  - `pub fn lines_removed(&self) -> usize` :174
+  - `pub fn lines_added(&self) -> usize` :184
+- `pub enum TextEditError` :196
+- `impl std::fmt::Display for TextEditError` :215
+  - `fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result` :216
+- `impl std::error::Error for TextEditError {}` :250
+- `impl From<anyhow::Error> for TextEditError` :252
+  - `fn from(e: anyhow::Error) -> Self` :253
+- `pub fn apply_text_replacement(` :264
+- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :362
+- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :378
+- `pub struct LineInsertArgs<'a>` :407
+- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :434
+- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :597
+- `pub struct UsageWarning` :617
+- `pub fn usage_warnings(` :635
+- `fn chain_count(file_path: &str) -> usize` :695
+- `fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String>` :714
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
@@ -5843,9 +5848,9 @@ _(inga toppnivå-items)_
 
 ## src/mcp/
 
-### mod.rs (9332 rader)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9245
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9260
+### mod.rs (9333 rader)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9246
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9261
 
 ## src/parser/
 
