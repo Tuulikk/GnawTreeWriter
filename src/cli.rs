@@ -532,6 +532,10 @@ enum Commands {
         search: String,
         #[arg(allow_hyphen_values = true)]
         replace: String,
+        /// Assert the occurrence count instead of the implicit "replace all"
+        /// (silences the GTW_NARROW usage warning on deliberate multi-site sweeps)
+        #[arg(long)]
+        expected_matches: Option<usize>,
         #[arg(short, long)]
         preview: bool,
         #[arg(long)]
@@ -1434,11 +1438,19 @@ impl Cli {
                 file,
                 search,
                 replace,
+                expected_matches,
                 preview,
                 unescape_newlines,
             } => {
                 let preview = preview || global_dry_run;
-                Self::handle_quick_replace(&file, &search, &replace, unescape_newlines, preview)?;
+                Self::handle_quick_replace(
+                    &file,
+                    &search,
+                    &replace,
+                    unescape_newlines,
+                    preview,
+                    expected_matches,
+                )?;
             }
             Commands::QuickInsert {
                 file,
@@ -6283,6 +6295,7 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
         replace: &str,
         unescape_newlines: bool,
         preview: bool,
+        expected_matches: Option<usize>,
     ) -> Result<()> {
         // Auto-detect literal \n or \t in replacement text that likely should be
         // real newlines/tabs: passing '\n' as a CLI argument yields the two
@@ -6312,10 +6325,16 @@ To analyze specific files: gnawtreewriter analyze {}/*.ext",
             file,
             search,
             &replacement_text,
-            None,
+            expected_matches,
             preview,
         )
         .map_err(|e| anyhow::anyhow!("{} — in {}", e, file))?;
+
+        // USAGE WARNINGS (Spår 2, 2026-12-15): op:en är giltig — dessa säger
+        // att ROUTEN var riskabel. Advisory stderr, som hinten nedan.
+        for w in &rep.warnings {
+            eprintln!("⚠ {}: {}", w.code, w.message);
+        }
 
         // USAGE STEERING (2026-12-12, GnawRelay P2-session): an anchor-reinsert
         // answer names the insertion tools instead of letting the misuse
@@ -7956,7 +7975,7 @@ mod tests {
         fs::write(&file_path, "hello foo world")?;
 
         // Preview should not apply changes
-        Cli::handle_quick_replace(file_path.to_str().unwrap(), "foo", "bar", false, true)?;
+        Cli::handle_quick_replace(file_path.to_str().unwrap(), "foo", "bar", false, true, None)?;
         assert_eq!(fs::read_to_string(&file_path)?, "hello foo world");
 
         std::env::set_current_dir(orig_dir)?;
@@ -7979,7 +7998,14 @@ mod tests {
         fs::write(&file_path, "hello foo world")?;
 
         // Apply should change the file, create a backup and log a transaction
-        Cli::handle_quick_replace(file_path.to_str().unwrap(), "foo", "bar", false, false)?;
+        Cli::handle_quick_replace(
+            file_path.to_str().unwrap(),
+            "foo",
+            "bar",
+            false,
+            false,
+            None,
+        )?;
 
         // Verify file content changed
         assert_eq!(fs::read_to_string(&file_path)?, "hello bar world");
@@ -8026,6 +8052,7 @@ mod tests {
             "whatever",
             false,
             false,
+            None,
         )
         .expect_err("no-match replace must fail, not fake success");
         let msg = format!("{:#}", err);
@@ -8045,6 +8072,7 @@ mod tests {
             "whatever",
             false,
             true,
+            None,
         )
         .expect_err("no-match preview must also fail");
 
@@ -8066,9 +8094,15 @@ mod tests {
         let file_path = project_root.join("quick_identical.txt");
         fs::write(&file_path, "hello foo world")?;
 
-        let err =
-            Cli::handle_quick_replace(file_path.to_str().unwrap(), "foo", "foo", false, false)
-                .expect_err("identical replacement must fail");
+        let err = Cli::handle_quick_replace(
+            file_path.to_str().unwrap(),
+            "foo",
+            "foo",
+            false,
+            false,
+            None,
+        )
+        .expect_err("identical replacement must fail");
         assert!(format!("{:#}", err).contains("identical"));
         assert_eq!(fs::read_to_string(&file_path)?, "hello foo world");
 
@@ -8160,7 +8194,14 @@ mod tests {
         fs::write(&file_path, "hello foo world\n")?;
 
         // A real, undoable change (backup + transaction via quick-replace).
-        Cli::handle_quick_replace(file_path.to_str().unwrap(), "foo", "bar", false, false)?;
+        Cli::handle_quick_replace(
+            file_path.to_str().unwrap(),
+            "foo",
+            "bar",
+            false,
+            false,
+            None,
+        )?;
         let after_edit = fs::read_to_string(&file_path)?;
         assert_eq!(after_edit, "hello bar world\n");
 

@@ -120,6 +120,11 @@ pub struct TextReplacement {
     pub occurrences: usize,
     /// The transaction id, when the change was written.
     pub transaction_id: Option<String>,
+    /// Advisory usage warnings (GTW_BLOCK / GTW_GROWTH / GTW_NARROW /
+    /// GTW_CHAIN): the write is valid and DID happen — these say the ROUTE
+    /// was risky (docs/TOOL_CHOICE_STUDY.md §3/§5). Never gates; never a
+    /// retroactive lie.
+    pub warnings: Vec<UsageWarning>,
 }
 
 impl TextReplacement {
@@ -189,8 +194,14 @@ impl TextReplacement {
 /// sentence and the MCP layer can attach an error code.
 #[derive(Debug)]
 pub enum TextEditError {
-    /// The search text does not occur in the file.
-    NotFound { occurrences: usize },
+    /// The search text does not occur in the file. `near_miss` carries an
+    /// honest hint when a whitespace-normalized variant of the anchor DOES
+    /// occur — the 2026-11-11-class anchor/whitespace mismatch that produced
+    /// bare retry loops.
+    NotFound {
+        occurrences: usize,
+        near_miss: Option<String>,
+    },
     /// The search occurs, but the replacement would change nothing.
     Identical,
     /// `expected_matches` was given and disagrees with reality.
@@ -204,11 +215,18 @@ pub enum TextEditError {
 impl std::fmt::Display for TextEditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotFound { occurrences } => write!(
+            Self::NotFound {
+                occurrences,
+                near_miss,
+            } => write!(
                 f,
                 "search text not found — {occurrences} occurrence(s), so 0 bytes would change. \
                  The file may have changed since you read it (after cargo fmt or another \
-                 agent's edit) — re-read it and retry with fresh text."
+                 agent's edit) — re-read it and retry with fresh text.{}",
+                match near_miss {
+                    Some(hint) => format!(" NEAR-MISS: {hint}"),
+                    None => String::new(),
+                }
             ),
             Self::Identical => write!(
                 f,
@@ -262,7 +280,11 @@ pub fn apply_text_replacement(
 
     let occurrences = before.matches(search).count();
     if occurrences == 0 {
-        return Err(TextEditError::NotFound { occurrences });
+        let near_miss = near_miss_suggestion(&before, search);
+        return Err(TextEditError::NotFound {
+            occurrences,
+            near_miss,
+        });
     }
     if let Some(expected) = expected_matches {
         if expected != occurrences {
@@ -293,7 +315,19 @@ pub fn apply_text_replacement(
         after,
         occurrences,
         transaction_id: None,
+        warnings: Vec::new(),
     };
+    // USAGE WARNINGS (Spår 2, docs/TOOL_CHOICE_STUDY.md §5): the op above is
+    // SAFE (it passed every gate) — these say the ROUTE was risky. Advisory,
+    // never gating; the separation from the safety layer is the design.
+    out.warnings = usage_warnings(
+        file_path,
+        search,
+        replacement,
+        occurrences,
+        expected_matches,
+        preview,
+    );
 
     if preview {
         return Ok(out);
@@ -479,7 +513,10 @@ pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, Te
         .collect();
 
     if matching.is_empty() {
-        return Err(TextEditError::NotFound { occurrences: 0 });
+        return Err(TextEditError::NotFound {
+            occurrences: 0,
+            near_miss: None,
+        });
     }
     if unique && matching.len() > 1 {
         return Err(TextEditError::MatchCountMismatch {
@@ -525,6 +562,9 @@ pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, Te
         after: after_src,
         occurrences: matching.len(),
         transaction_id: None,
+        // Insert-vägen bär inga replace-specifika ROUTE-varningar (v1-scope:
+        // GTW_BLOCK/GROWTH/NARROW/CHAIN är quick_replace-signaler).
+        warnings: Vec::new(),
     };
     if preview {
         return Ok(out);
@@ -561,12 +601,139 @@ pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static s
     if search.len() <= 200 && replacement.len() > search.len() * 3 && replacement.contains(search) {
         return Some(
             "the replacement CONTAINS the search text (anchor + appended code) — that is \
-             an INSERTION. quick_replace is a literal REPLACEMENT tool; for appends use \
-             quick_insert (literal: true, unique: true) or insert_node/semantic_edit — \
-             see docs/GTW_REFERENCE.md",
+             an INSERTION. quick_replace is a literal REPLACEMENT tool; for blocks use \
+             edit_node (named node), insert_node (structural position) or semantic_edit \
+             (intent) — multi-step goes to batch; quick_insert only for a literal, unique \
+             line anchor — see docs/GTW_REFERENCE.md",
         );
     }
     None
+}
+
+/// One advisory usage warning: the write itself was VALID (gates passed),
+/// but the route carries a measured risk class (docs/TOOL_CHOICE_STUDY.md
+/// §3/§5). Never gates — the separation from the safety layer is the design.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UsageWarning {
+    /// Stable machine code: GTW_BLOCK | GTW_GROWTH | GTW_NARROW | GTW_CHAIN.
+    pub code: String,
+    /// Human-readable why + the named right tool.
+    pub message: String,
+}
+
+/// Advisory ROUTE warnings for a quick_replace (Spår 2, owner directive
+/// 2026-12-15: "funkar men är riskabelt" must be SAID, not silent):
+/// - GTW_BLOCK:  >= 60 replacement lines through a text anchor (no node
+///   identity, no expect_name protection) — the 336-line anchor-reinsert
+///   explosion class (issue log).
+/// - GTW_GROWTH: small anchor, >3x growth WITHOUT containing it — the
+///   complement to usage_steering_hint (that one requires the reinsert).
+/// - GTW_NARROW: occurrences > 1 without expected_matches — "replace ALL"
+///   was possibly not the intent (issue-log findings 3/4/7 era).
+/// - GTW_CHAIN:  >= 3 prior quick-replaces on this file within 30 min
+///   (transaction log) — incremental block-building, the 2026-12-12 class.
+pub fn usage_warnings(
+    file_path: &str,
+    search: &str,
+    replacement: &str,
+    occurrences: usize,
+    expected_matches: Option<usize>,
+    preview: bool,
+) -> Vec<UsageWarning> {
+    let mut v = Vec::new();
+    let lines = replacement.lines().count();
+    if lines >= 60 {
+        v.push(UsageWarning {
+            code: "GTW_BLOCK".to_string(),
+            message: format!(
+                "~{lines} rader genom ett textankare saknar nod-identitet (inget \
+                 expect_name-skydd) — blocket hör till edit_node/insert_node/\
+                 semantic_edit; flera steg till batch"
+            ),
+        });
+    }
+    if !search.is_empty()
+        && search.len() <= 200
+        && replacement.len() > search.len() * 3
+        && !replacement.contains(search)
+    {
+        v.push(UsageWarning {
+            code: "GTW_GROWTH".to_string(),
+            message: "litet ankare, stor expansion (>3x, utan reinsert) — samma \
+                 riskklass som anchor-reinsert men tyst för hinten; använd \
+                 edit_node på den omslutande noden eller insert_node"
+                .to_string(),
+        });
+    }
+    if occurrences > 1 && expected_matches.is_none() {
+        v.push(UsageWarning {
+            code: "GTW_NARROW".to_string(),
+            message: format!(
+                "{occurrences} träffar och ALLA ersätts — sätt expected_matches \
+                 när antalet är intentionellt, eller förträng ankaret"
+            ),
+        });
+    }
+    if !preview {
+        let prior = chain_count(file_path);
+        if prior >= 3 {
+            v.push(UsageWarning {
+                code: "GTW_CHAIN".to_string(),
+                message: format!(
+                    "{prior} quick_replace på den här filen inom 30 min — \
+                     inkrementellt blockbyggande är kedjeklassen; block hör \
+                     till edit_node/insert_node, flera steg till batch"
+                ),
+            });
+        }
+    }
+    v
+}
+
+/// Prior quick-replace transactions on this file within the window. Best
+/// effort: a missing/unreadable log is 0, never an error (advisory layer).
+fn chain_count(file_path: &str) -> usize {
+    let root = crate::core::find_project_root(Path::new(file_path));
+    let Ok(log) = TransactionLog::load(root) else {
+        return 0;
+    };
+    let Ok(history) = log.get_file_history(Path::new(file_path)) else {
+        return 0;
+    };
+    let cutoff = chrono::Utc::now() - chrono::Duration::minutes(30);
+    history
+        .iter()
+        .filter(|t| t.timestamp >= cutoff && t.description.starts_with("Quick replace"))
+        .count()
+}
+
+/// Whitespace-normalized near-miss hint for a no-match anchor (issue log
+/// 2026-11-11: anchors missed on indentation/whitespace and the agent retried
+/// the SAME text instead of looking at the file). Returns an honest short
+/// hint, never the matched content.
+fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String> {
+    // Kollapsa BÅDA sidorna: near-misset är att FILEN har avvikande whitespace
+    // (indentering/flera mellanslag) mot ett ankare som i sig är normalt —
+    // "fn a() {}" mot "fn   a() {}" ska träffas, inte skippas.
+    let norm_search: String = search.split_whitespace().collect::<Vec<_>>().join(" ");
+    if norm_search.is_empty() {
+        return None;
+    }
+    let norm_file: String = file_content
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if norm_file.contains(&norm_search) {
+        Some(
+            "a whitespace-normalized variant of the anchor DOES occur — the \
+             anchor's whitespace differs from the file's (indent/multi-space \
+             mismatch); re-read the exact lines (read_node) and retry with the \
+             file's own whitespace"
+                .to_string(),
+        )
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -592,6 +759,130 @@ mod tests {
     fn usage_hint_silent_on_plain_replacement() {
         assert!(usage_steering_hint("old_function", "new_function").is_none());
         assert!(usage_steering_hint("darkblue", "navy").is_none());
+    }
+
+    /// Spår 2 (2026-12-15): the op is VALID but the route is risky — the
+    /// warnings layer must SAY so (GTW_BLOCK + GTW_GROWTH on a big rewrite).
+    #[test]
+    fn big_replacement_warns_block_and_growth() {
+        let f = fixture("fn a() {}\n");
+        let big = "let x = 1;\n".repeat(70);
+        let rep = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            big.trim_end(),
+            None,
+            true,
+        )
+        .unwrap();
+        let codes: Vec<&str> = rep.warnings.iter().map(|w| w.code.as_str()).collect();
+        assert!(codes.contains(&"GTW_BLOCK"), "got {codes:?}");
+        assert!(codes.contains(&"GTW_GROWTH"), "got {codes:?}");
+    }
+
+    /// A plain swap with expected_matches set must stay SILENT — the warning
+    /// layer exists for risky routes, not for every edit (M14: the sanctioned
+    /// shapes must not fire it).
+    #[test]
+    fn a_plain_swap_stays_silent() {
+        let f = fixture("fn a() {}\n");
+        let rep = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            "fn b() {}",
+            Some(1),
+            true,
+        )
+        .unwrap();
+        assert!(
+            rep.warnings.is_empty(),
+            "sanctioned swap must not warn: {:?}",
+            rep.warnings
+        );
+    }
+
+    /// GTW_NARROW: occurrences > 1 without expected_matches — "replace ALL"
+    /// possibly not intended; setting expected_matches silences it.
+    #[test]
+    fn multi_match_without_expected_warns_narrow_and_expected_silences_it() {
+        let f = fixture("fn a() {}\nfn a() {}\n");
+        let rep = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            "fn b() {}",
+            None,
+            true,
+        )
+        .unwrap();
+        assert!(
+            rep.warnings.iter().any(|w| w.code == "GTW_NARROW"),
+            "got {:?}",
+            rep.warnings
+        );
+        let rep2 = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            "fn b() {}",
+            Some(2),
+            true,
+        )
+        .unwrap();
+        assert!(
+            !rep2.warnings.iter().any(|w| w.code == "GTW_NARROW"),
+            "got {:?}",
+            rep2.warnings
+        );
+    }
+
+    /// GTW_NEAR_MISS: a no-match whose whitespace-normalized variant DOES
+    /// occur must say so — bare retry loops are the 2026-11-11 incident.
+    #[test]
+    fn a_no_match_carries_the_near_miss_hint() {
+        let f = fixture("fn   a() {}\n");
+        let err = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            "fn b() {}",
+            None,
+            true,
+        )
+        .expect_err("no-match must fail");
+        match err {
+            TextEditError::NotFound { near_miss, .. } => {
+                assert!(
+                    near_miss.is_some(),
+                    "whitespace-normalized variant exists — hint required"
+                );
+            }
+            other => panic!("expected NotFound, got {other:?}"),
+        }
+    }
+
+    /// GTW_CHAIN: the 4th quick-replace on one file within the window warns
+    /// incremental block-building (the 2026-12-12 incident class).
+    #[test]
+    fn a_fourth_quick_replace_on_the_same_file_warns_chain() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".git"), "gitdir: nowhere\n").unwrap();
+        let p = dir.path().join("lib.rs");
+        std::fs::write(&p, "fn slot() {}\n").unwrap();
+        let path = p.to_str().unwrap();
+        apply_text_replacement(
+            path,
+            "fn slot() {}",
+            "fn slot() { let _ = 1; }",
+            None,
+            false,
+        )
+        .unwrap();
+        apply_text_replacement(path, "let _ = 1;", "let _ = 2;", None, false).unwrap();
+        apply_text_replacement(path, "let _ = 2;", "let _ = 3;", None, false).unwrap();
+        let rep = apply_text_replacement(path, "let _ = 3;", "let _ = 4;", None, false).unwrap();
+        assert!(
+            rep.warnings.iter().any(|w| w.code == "GTW_CHAIN"),
+            "4th quick-replace on one file must warn chain: {:?}",
+            rep.warnings
+        );
     }
 
     /// The sanctioned whole-node-rewrite shape (node much larger than the
@@ -676,7 +967,7 @@ mod tests {
         let err = apply_text_replacement(f.path().to_str().unwrap(), "not_there", "x", None, true)
             .expect_err("a no-match replace must fail");
         assert!(
-            matches!(err, TextEditError::NotFound { occurrences: 0 }),
+            matches!(err, TextEditError::NotFound { occurrences: 0, .. }),
             "expected NotFound, got {err:?}"
         );
     }

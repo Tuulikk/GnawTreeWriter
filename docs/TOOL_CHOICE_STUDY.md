@@ -204,17 +204,29 @@ exakt, eftersom den har parametrarna), nudgen ser mönstret över verktygsgräns
 
 1. **Klart 2026-12-15:** `gtwQuickNudge` (payload + kedja) i addons, wirad och
    testad 34/34; SKILL.md- + GTW_INSTRUCTIONS.md-rader; denna studies andra pass.
-2. **Nästa (GTW, delad kärna + MCP-fält):** signal-tabellen 5.2, hint-textens
-   hierarki (5.2-tilägget); kräver build → install → MCP-omstart (lärdom 3–4)
-   och M14-tester per signal.
+2. **Klart 2026-12-15 (efterföljande pass):** GTW-interna signaler v1 i
+   delad kärna (`usage_warnings` i `text_edit.rs`): `GTW_BLOCK`,
+   `GTW_GROWTH`, `GTW_NARROW`, `GTW_CHAIN` (transaktionsloggen) +
+   NEAR-MISS-hint på no-match + hint-textens hierarki (edit_node/insert_node
+   först, quick_insert bara literal+unique). CLI stderr + MCP `warnings[]`;
+   CLI `--expected-matches`. M14 per signal; sanksionerade former tysta.
+   `GTW_DOC_SECTION` och `strict`-läge är fortfarande ogjorda.
 3. **Senare:** strict-läge + config, tröskelmätning mot issue-loggen,
    create-vs-modify i gtw-nudge (4.3).
 
 ## 8. Öppna frågor
 
-- Trösklar (kedja 4, payload 60 rader/3000 B) är arbetshypoteser — mät mot
-  issue-loggens fall (nämnare: skrivningar per fil per uppgift) innan låsning.
-- GTW_NEAR_MISS: feltexten (no-match nekar redan högljuddt) vs varning — ska
-  suggestion byggas in i neken i stället för som separat varning?
+- Trösklar MÄTTA 2026-12-15: kedjeincidenterna i issue-loggen ligger långt
+  över 4 (2026-12-12-sessionen byggde funktioner via anchor-reinsert en hel
+  session; 336-radsexplosionen) — 4 / 60 rader / 3000 B fångar dem alla.
+  MOTDATA samma dag: ett legitimt multi-edit-pass (4 kirurgiska small-swap
+  quick_replace på EN fil inom 30 min) triggade GTW-KEDJA — tröskeln är
+  medvetet konservativ (advisory, aldrig blockerande); upplevs den naggy i
+  legitima pass, höj till 5-6 snarare än att tappa klassen (M7: nämnaren är
+  skrivningar per fil per uppgift).
+- GTW_NEAR_MISS: LÖST 2026-12-15 (efterföljande pass) — suggestion byggs in
+  i no-match-neken (NEAR-MISS-hint), inte som separat varning.
+- GTW_DOC_SECTION + strict-läge: fortfarande ogjorda (v1 levererade BLOCK/
+  GROWTH/NARROW/CHAIN + NEAR-MISS).
 - Registrering i GnawRelay görs med denna version (kunskapsordningen:
   lärdomar ska vara återfunna).

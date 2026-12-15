@@ -5292,6 +5292,7 @@ structured \"node\" field for the whole tree",
                         "diff": diff,
                         "navigation": navigation,
                         "usage_hint": usage_hint,
+                        "warnings": rep.warnings,
                     })),
                 )
             }

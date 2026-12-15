@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Added — GTW-route-varningar på quick_replace (Spår 2 v1, 2026-12-15)
+
+Op:en som PASSERAR alla grindar kan ändå vara en riskabel RUTT — det ska sägas
+i svaret, inte förbli tyst (ägarens direktiv; docs/TOOL_CHOICE_STUDY.md §5).
+`quick_replace` svarar nu med `warnings[]` (CLI stderr + MCP-fält):
+`GTW_BLOCK` (>= 60 rader genom textankare), `GTW_GROWTH` (litet ankare, >3x
+tillväxt utan reinsert), `GTW_NARROW` (flerträff utan `expected_matches`) och
+`GTW_CHAIN` (>= 3 tidigare quick_replace på filen inom 30 min, ur
+transaktionsloggen). Advisory — nekar aldrig; de sanksionerade formerna (plain
+swap med `expected_matches`) är tysta (M14-tester i `text_edit.rs`). Ny
+CLI-flagga `quick-replace --expected-matches` (samma som MCP) gör
+NARROW-rådet ärligt på båda ytorna. `no-match`-fel med
+whitespace-normaliserad träff i filen bär nu NEAR-MISS-hint (2026-11-11-klassen:
+ankare missade på indentering → bare retry-loops).
+
 ### Fixed — code-index: ensam `--fix` reparerar + artefakten indexerar inte längre sig själv (2026-12-15)
 
 * **`src/cli.rs` (`code-index`):** `--fix` utan `--check` trillade igenom till
