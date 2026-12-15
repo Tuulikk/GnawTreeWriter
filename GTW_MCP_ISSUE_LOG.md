@@ -2984,6 +2984,18 @@ Iakttagelse av skillnaden via `git diff code-index.md` (eg-raden), inte gissning
 (exkludera `code-index.md` ur träd-/storleks-sektionen, som redan görs med
 body-hash i stället för rev per lärdom 17).
 
+**Utfall:** LAGAD samma session — commit 2e69b8b. (1) `--fix` utan `--check`
+kör nu kontrollen och skriver om (beteendet = hintens löfte; en fil som inte
+är en artefakt nekas fortfarande — säkerheten kvar). (2) artefakten exkluderas
+ur sitt eget index: `exclude_paths` på `CodeIndexOptions` + kanonisk
+`<root>/code-index.md` alltid utesluten, samma regel i direkt- och
+DB-render (ytorna kan inte drifta), exclusioner i `generation_key`. M14:
+`consecutive_renders_are_byte_identical` + `artifact_is_absent_from_its_own_render`
+(`tests/code_index_check.rs`) och `fix_flag_alone_rewrites_the_artifact`
+(`tests/cli_behaviour.rs`) låser båda incidentklasserna. Riktade sviter 36/36
+gröna, clippy -D warnings ren. Efter installerad binär: live-repo-provet är
+EN render → `--check` grön direkt (ingen fixpunktsdans).
+
 
 
 
