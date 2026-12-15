@@ -277,6 +277,12 @@ pub struct CodeIndexOptions {
     pub max_sig: usize,
     pub intro_file: Option<PathBuf>,
     pub json: bool,
+    /// Paths the index must never describe (the `-o` artifact target, MCP
+    /// custom artifacts). SELF-EXCLUSION (2026-12-15): the artifact indexing
+    /// its own line count made every render land one step behind a fixed
+    /// point (issue log 2026-12-15). The canonical
+    /// `<root>/code-index.md` is ALWAYS excluded on top of these.
+    pub exclude_paths: Vec<PathBuf>,
 }
 
 impl Default for CodeIndexOptions {
@@ -297,6 +303,7 @@ impl Default for CodeIndexOptions {
             max_sig: 110,
             intro_file: None,
             json: false,
+            exclude_paths: Vec::new(),
         }
     }
 }
@@ -548,6 +555,12 @@ pub fn generate_index(root: &Path, opts: &CodeIndexOptions) -> anyhow::Result<St
     files.sort();
 
     let mut indexed: Vec<FileIndex> = Vec::new();
+
+    // SELF-EXCLUSION (2026-12-15): never index the artifact itself — see
+    // CodeIndexOptions::exclude_paths. Indexing its own line count made every
+    // render land one step behind a fixed point (issue log 2026-12-15).
+    let exclusions = artifact_exclusions(root, opts);
+    files.retain(|p| !path_is_excluded(p, &exclusions));
     let mut warned_files: Vec<String> = Vec::new();
     for path in &files {
         let source =
@@ -585,6 +598,38 @@ pub fn generate_index(root: &Path, opts: &CodeIndexOptions) -> anyhow::Result<St
 /// same hasher as the rest of the codebase).
 pub fn body_hash(body: &str) -> String {
     format!("{:x}", md5::compute(body.as_bytes()))
+}
+
+/// Paths whose content the index must never describe: the canonical artifact
+/// (`<root>/code-index.md`) plus every explicit exclusion (`-o` target).
+/// SELF-EXCLUSION (2026-12-15) — see CodeIndexOptions::exclude_paths.
+pub(crate) fn artifact_exclusions(root: &Path, opts: &CodeIndexOptions) -> Vec<PathBuf> {
+    let mut v = vec![root.join("code-index.md")];
+    v.extend(opts.exclude_paths.iter().cloned());
+    v
+}
+
+/// True when `file` IS one of `exclusions` — compared on canonical forms so
+/// relative/absolute spellings and symlinks agree; a not-yet-existing artifact
+/// (first render) resolves through its parent instead.
+pub(crate) fn path_is_excluded(file: &Path, exclusions: &[PathBuf]) -> bool {
+    let canon_file = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    for e in exclusions {
+        if let Ok(c) = std::fs::canonicalize(e) {
+            if c == canon_file {
+                return true;
+            }
+            continue;
+        }
+        if let (Some(parent), Some(name)) = (e.parent(), e.file_name()) {
+            if let Ok(pc) = std::fs::canonicalize(parent) {
+                if pc.join(name) == canon_file {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Split a rendered markdown doc into (header, body) at the first section

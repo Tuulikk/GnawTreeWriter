@@ -3,6 +3,34 @@
 //! Hermetic: tempdir repos, never the checkout itself. The gate is DB-free
 //! by construction (P6) — every test exercises the direct path only.
 
+#[test]
+fn consecutive_renders_are_byte_identical() {
+    // SELF-EXCLUSION regression (2026-12-15): the artifact used to index its
+    // own line count, so the SECOND render described a file of the FIRST
+    // render's new size — every regeneration landed one step behind the
+    // fixed point and the committed artifact failed --check right after a
+    // regeneration (measured: three renders before the hash stabilized).
+    let dir = tempfile::tempdir().unwrap();
+    let artifact = make_repo(dir.path());
+    let first = generate_index(dir.path(), &opts()).unwrap();
+    std::fs::write(&artifact, &first).unwrap();
+    let second = generate_index(dir.path(), &opts()).unwrap();
+    assert_eq!(first, second, "consecutive renders must be byte-stable");
+}
+
+#[test]
+fn artifact_is_absent_from_its_own_render() {
+    let dir = tempfile::tempdir().unwrap();
+    let _artifact = make_repo(dir.path());
+    let doc = generate_index(dir.path(), &opts()).unwrap();
+    assert!(
+        !doc.contains("### code-index.md"),
+        "the artifact must not index itself — self-sections found: {:?}",
+        doc.lines()
+            .filter(|l| l.contains("code-index.md"))
+            .collect::<Vec<_>>()
+    );
+}
 use gnawtreewriter::core::code_index::{check_index, generate_index, CodeIndexOptions};
 use std::path::Path;
 

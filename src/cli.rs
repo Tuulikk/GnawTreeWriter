@@ -1750,6 +1750,8 @@ impl Cli {
                     max_sig,
                     intro_file: intro.map(PathBuf::from),
                     json,
+                    // The handler resolves the artifact and overrides this.
+                    exclude_paths: Vec::new(),
                 };
                 if install_hook || uninstall_hook {
                     // P4: hooks are personal — installed only via this
@@ -2968,11 +2970,21 @@ Use --no-preview to write batch file"
             to_stdout,
             json,
         } = args;
+        // SELF-EXCLUSION (2026-12-15): the artifact is resolved ONCE and
+        // excluded from every render (check's fresh render, db, -o, json) —
+        // generate_index additionally always skips the canonical default.
+        let mut opts = opts;
+        let artifact = output
+            .map(PathBuf::from)
+            .unwrap_or_else(|| Path::new(path).join("code-index.md"));
+        opts.exclude_paths = vec![artifact.clone()];
+        // FIX-ALONE (2026-12-15): "--fix skriver om artefakten" is the check
+        // hint's own promise. Without this, a bare --fix fell through to the
+        // plain stdout render — exit 0, nothing written (measured twice,
+        // issue log 2026-12-15).
+        let check = check || fix;
         if check {
-            // P6: the gate is DB-free — always the direct render.
-            let committed = output
-                .map(PathBuf::from)
-                .unwrap_or_else(|| Path::new(path).join("code-index.md"));
+            let committed = artifact.clone();
             let res =
                 crate::core::code_index::check_index(Path::new(path), &committed, &opts, fix)?;
             if res.ok {
@@ -3040,13 +3052,13 @@ Use --no-preview to write batch file"
         // Destination resolution (2026-11-10):
         //   -o <path>            explicit file, wins
         //   --db (no -o)         <root>/code-index.md — the canonical artifact,
-        //                        and the SAME default `--check` already uses
+        //                        and the SAME default --check already uses
         //   --db --stdout        print (the pre-0.25.1 behaviour)
         //   no --db              print (unchanged: the plain renderer pipes)
         //
-        // 2026-11-30, reported by GnawRelay: `--json --db` wrote the artifact and
+        // 2026-11-30, reported by GnawRelay: --json --db wrote the artifact and
         // printed three status lines. The help promises "Machine-readable JSON
-        // output" — but `json` was never passed into this handler, so the flag was
+        // output" — but json was never passed into this handler, so the flag was
         // a NO-OP for the whole code-index subcommand. A consumer cannot tell
         // "the flag is unimplemented" from "the flag worked" when the promise sits
         // in --help.
@@ -3055,7 +3067,6 @@ Use --no-preview to write batch file"
         // not also write a 480 kB file), and a JSON object on stdout carrying what
         // actually happened. --json "ignores --output" is honoured literally.
         if json {
-            let artifact = Path::new(path).join("code-index.md");
             let mut payload = serde_json::json!({
                 "path": path,
                 "db": db,
@@ -3080,7 +3091,7 @@ Use --no-preview to write batch file"
         }
         let dest: Option<PathBuf> = match output {
             Some(file) => Some(PathBuf::from(file)),
-            None if db && !to_stdout => Some(Path::new(path).join("code-index.md")),
+            None if db && !to_stdout => Some(artifact.clone()),
             None => None,
         };
         match dest {

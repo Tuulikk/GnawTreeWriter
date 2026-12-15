@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+### Fixed — code-index: ensam `--fix` reparerar + artefakten indexerar inte längre sig själv (2026-12-15)
+
+* **`src/cli.rs` (`code-index`):** `--fix` utan `--check` trillade igenom till
+  stdout-renderen — exit 0, inget skrivet (två mätta observationer) — medan
+  check-hintens egen text lovade "`--fix` skriver om artefakten". En ensam
+  `--fix` gör nu kontrollen och skriver om; en fil som INTE är en artefakt
+  nekas fortfarande (säkerheten oförändrad, låst av testet).
+* **`src/core/code_index.rs` + `code_index_db.rs`:** artefakten indexerade SIN
+  EGNA radlängd — varje rendering landade ett steg bakom fixpunkten (mätt:
+  tre renderor innan body-hashen stabiliserades) och en nyss omgenererad
+  artefakt kunde faila `--check`. Artefakten exkluderas nu alltid ur sitt
+  eget index (kanonisk `<root>/code-index.md` + `exclude_paths` på
+  `CodeIndexOptions`, delad regel i direkt- och DB-render så ytorna inte
+  driftar; exclusioner ingår i `generation_key` så en förändring ger en ärlig
+  helombyggnad). M14: `consecutive_renders_are_byte_identical`,
+  `artifact_is_absent_from_its_own_render` (`code_index_check`) och
+  `fix_flag_alone_rewrites_the_artifact` (`cli_behaviour`) låser
+  incidentklassen.
+
 ### Added — usage-steering hint on quick_replace anchor-reinsert (2026-12-12)
 
 quick_replace's contract is literal REPLACEMENT; the anchor-reinsert shape

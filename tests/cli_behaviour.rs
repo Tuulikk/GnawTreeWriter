@@ -13,6 +13,62 @@
 //!    insert later, `fn a() {}` became `fn CLOBBERED() {}` with exit 0).
 use std::process::Command;
 
+#[test]
+fn fix_flag_alone_rewrites_the_artifact() {
+    // FIX-ALONE (2026-12-15): a bare --fix used to fall through to the plain
+    // stdout render — exit 0, nothing written — while the check hint promised
+    // "--fix skriver om artefakten" (measured twice; the repair path only
+    // ran under --check --fix).
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(".git"), "gitdir: nowhere\n").unwrap();
+    std::fs::write(
+        dir.path().join("lib.rs"),
+        "pub struct Alpha { pub x: u16 }\n\npub fn beta(a: u8) -> u8 { a }\n",
+    )
+    .unwrap();
+    let artifact = dir.path().join("code-index.md");
+    // A REAL artifact first (beta state) — a file that is not an artifact at
+    // all must keep refusing (the core bails; safety, not the bug here).
+    let gen = Command::new(BIN)
+        .arg("code-index")
+        .arg(".")
+        .arg("-o")
+        .arg(&artifact)
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(gen.status.code(), Some(0));
+    // Make the tree DIVERGE from the now-stale artifact.
+    std::fs::write(
+        dir.path().join("lib.rs"),
+        "pub struct Alpha { pub x: u16 }\n\npub fn gamma() -> u8 { 9 }\n",
+    )
+    .unwrap();
+    let out = Command::new(BIN)
+        .arg("code-index")
+        .arg(".")
+        .arg("--fix")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "--fix alone must repair, not render to stdout: {:?} {}",
+        String::from_utf8_lossy(&out.stderr),
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let doc = std::fs::read_to_string(&artifact).unwrap();
+    assert!(
+        doc.contains("gamma"),
+        "--fix must rewrite the artifact from a fresh render"
+    );
+    assert!(
+        doc.contains("> Body-hash:"),
+        "the rewritten artifact must carry the gate header"
+    );
+}
+
 const BIN: &str = env!("CARGO_BIN_EXE_gnawtreewriter");
 
 fn tmp(name: &str, content: &str) -> std::path::PathBuf {

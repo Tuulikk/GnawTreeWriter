@@ -533,9 +533,20 @@ fn generation_key(opts: &CodeIndexOptions) -> String {
     let mut exts = opts.extensions.clone();
     exts.sort();
     exts.dedup();
+    // Exclusions change STORE POPULATION (which files exist here), so they
+    // belong in the key — a new exclusion forces one honest full rebuild
+    // instead of leaving artifact rows behind (2026-12-15).
+    let mut excludes = opts
+        .exclude_paths
+        .iter()
+        .map(|p| p.to_string_lossy().to_string())
+        .collect::<Vec<_>>();
+    excludes.sort();
+    excludes.dedup();
     let raw = format!(
-        "{SCHEMA_VERSION}|{EXTRACTOR_VERSION}|{IDENTITY_SCHEME_VERSION}|{}",
-        exts.join(",")
+        "{SCHEMA_VERSION}|{EXTRACTOR_VERSION}|{IDENTITY_SCHEME_VERSION}|{}|{}",
+        exts.join(","),
+        excludes.join(";")
     );
     format!("{:x}", md5::compute(raw.as_bytes()))
 }
@@ -770,11 +781,21 @@ pub fn refresh(
     }
     files.sort();
 
+    // SELF-EXCLUSION (2026-12-15): same rule as the direct render, so both
+    // surfaces agree byte-for-byte — the artifact never enters the store.
+    let exclusions = crate::core::code_index::artifact_exclusions(root, opts);
+    files.retain(|p| !crate::core::code_index::path_is_excluded(p, &exclusions));
+
     // HONEST COVERAGE (2026-12-02): one extra walk is cheap at refresh time
     // and buys the answer's denominator its full context - which files exist
     // under the root but are NOT in this store, named per extension.
     let mut excluded_by_extension: BTreeMap<String, usize> = BTreeMap::new();
     for seen in crate::core::file_walker::walk_source_files(root) {
+        // The artifact is excluded BY DESIGN, not by extension — count it in
+        // neither the store nor the honest-coverage denominator.
+        if crate::core::code_index::path_is_excluded(&seen, &exclusions) {
+            continue;
+        }
         let ext = seen
             .extension()
             .and_then(|e| e.to_str())
