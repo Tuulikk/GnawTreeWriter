@@ -1,4 +1,16 @@
-## [Unreleased]
+## [0.27.0] - 2026-12-15
+
+### BREAKING (lib) — 2026-12-15
+
+Två ADDITIVA fält blir kompilerande brytningar för nedströms path-dep:ar
+(Motor2 m.fl.) på grund av Rusts exhaustivitet — därför före taggen:
+
+* **`TextEditError::NotFound`** fick fältet `near_miss: Option<String>` —
+  exhaustiva match-mönster utan `..` slutar kompilera. Åtgärd: lägg `..`
+  i mönstret (`NotFound { occurrences, .. }`).
+* **`TextReplacement`** fick fältet `warnings: Vec<UsageWarning>` —
+  exhaustiva struct-literaler utan `..Default::default()` slutar kompilera.
+  Åtgärd: lägg fältet eller `..Default::default()`.
 
 ### Added — GTW-route-varningar på quick_replace (Spår 2 v1, 2026-12-15)
 
