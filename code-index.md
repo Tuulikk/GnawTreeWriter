@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 241909934467a3b5f4fdc52d9f2663d9
+> Body-hash: dc855a02525a2ec26b181b4cb30e2790
 
 ## Träd
 
@@ -305,7 +305,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (1136 rader)
+  text_edit.rs (1134 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -5402,7 +5402,7 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (1136 rader)
+### text_edit.rs (1134 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
 - `impl TextReplacement` :130
@@ -5425,8 +5425,8 @@ _(inga toppnivå-items)_
 - `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :598
 - `pub struct UsageWarning` :618
 - `pub fn usage_warnings(` :636
-- `fn chain_count(file_path: &str) -> usize` :711
-- `fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String>` :730
+- `fn chain_count(file_path: &str) -> usize` :709
+- `fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String>` :728
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
