@@ -216,14 +216,21 @@ exakt, eftersom den har parametrarna), nudgen ser mönstret över verktygsgräns
 
 ## 8. Öppna frågor
 
-- Trösklar MÄTTA 2026-12-15: kedjeincidenterna i issue-loggen ligger långt
-  över 4 (2026-12-12-sessionen byggde funktioner via anchor-reinsert en hel
-  session; 336-radsexplosionen) — 4 / 60 rader / 3000 B fångar dem alla.
-  MOTDATA samma dag: ett legitimt multi-edit-pass (4 kirurgiska small-swap
-  quick_replace på EN fil inom 30 min) triggade GTW-KEDJA — tröskeln är
-  medvetet konservativ (advisory, aldrig blockerande); upplevs den naggy i
-  legitima pass, höj till 5-6 snarare än att tappa klassen (M7: nämnaren är
-  skrivningar per fil per uppgift).
+- Trösklar MÄTTA 2026-12-15 + FÖRBÄTTRAD 2026-12-16: kedjeincidenterna i
+  issue-loggen ligger långt över 4 (2026-12-12-sessionen byggde funktioner via
+  anchor-reinsert en hel session; 336-radsexplosionen) — men MOTDATA samma dag:
+  4 kirurgiska small-swap quick_replace på EN fil (legitimt) triggade KEDJA.
+  Lösning: räkningen är nu INTENT-MEDVETEN — swaps med `expected_matches`
+  (deklarerad intent) räknas inte, bara odeklarerade (addons 42b60a9 + GTW
+  `[expected:N]`-markör i cd2b867). M7: nämnaren är odeklarerade skrivningar
+  per fil per uppgift.
+- BATCH ATOMISKITET: LÖST-DOKUMENTERAD 2026-12-16. En CoT-session ville göra
+  4 kirurgiska literal-swaps atomiskt men hittade inte `batch`-specens
+  `replace_text`-op (delar quick_replace-kärnan; optional `expected_matches`
+  per fil — mismatch nekar HELA batchen; BATCH_USAGE.md "replace_text").
+  `batch --help` nämnde inte spec-operationerna → fixat i help-texten
+  (cd2b867). Facit till agenten: ONE batch med 4 replace_text-ops = den
+  atomära vägen, och den deklarerade intenten tystar kedjevarningen.
 - GTW_NEAR_MISS: LÖST 2026-12-15 (efterföljande pass) — suggestion byggs in
   i no-match-neken (NEAR-MISS-hint), inte som separat varning.
 - GTW_DOC_SECTION: LÖST 2026-12-16 (flerradigt md-block + rubriker → varning;
