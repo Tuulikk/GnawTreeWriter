@@ -1,4 +1,4 @@
-## [Unreleased]
+## [0.28.0] - 2026-12-16
 
 ### Added — GTW_DOC_SECTION: sista signalen från studiens tabell (2026-12-16)
 
