@@ -324,6 +324,7 @@ pub fn apply_text_replacement(
         file_path,
         search,
         replacement,
+        &out.before,
         occurrences,
         expected_matches,
         preview,
@@ -636,6 +637,7 @@ pub fn usage_warnings(
     file_path: &str,
     search: &str,
     replacement: &str,
+    before: &str,
     occurrences: usize,
     expected_matches: Option<usize>,
     preview: bool,
@@ -672,6 +674,20 @@ pub fn usage_warnings(
                 "{occurrences} träffar och ALLA ersätts — sätt expected_matches \
                  när antalet är intentionellt, eller förträng ankaret"
             ),
+        });
+    }
+    // GTW_DOC_SECTION (2026-12-16, sista signalen från studiens tabell): ett
+    // FLERRADIGT dokumentblock via textankare i ett RUBRIKSTRUKTURERAT
+    // dokument — sektioner är adresserbara med rubriktext, så blocket har
+    // en namngiven hemmaadress som textankaret saknar. Prövat live i klassen:
+    // dokumentredigeringar via textankare trots PAYLOAD-varningar.
+    let is_markdown = file_path.ends_with(".md") || file_path.ends_with(".markdown");
+    if is_markdown && lines >= 3 && before.lines().any(|l| l.starts_with('#')) {
+        v.push(UsageWarning {
+            code: "GTW_DOC_SECTION".to_string(),
+            message: "dokumentet är rubrikstrukturerat — locate { file_path, name:                  \"<rubrik>\" } → edit_node ger sektionen en namngiven hemmaadress; \
+                 ett fler-radigt block via textankare saknar den identiteten"
+                .to_string(),
         });
     }
     if !preview {
@@ -882,6 +898,60 @@ mod tests {
             rep.warnings.iter().any(|w| w.code == "GTW_CHAIN"),
             "4th quick-replace on one file must warn chain: {:?}",
             rep.warnings
+        );
+    }
+
+    #[test]
+    fn markdown_block_warns_doc_section_but_plain_swap_and_rs_stay_silent() {
+        // fixture() är .rs-suffixed — DOC_SECTION styr på FILÄNDELSEN, så
+        // md-fallet behöver en äkta .md-fil (annars testar det ingenting).
+        let mut md = tempfile::Builder::new()
+            .prefix("gtw_textedit_")
+            .suffix(".md")
+            .tempfile()
+            .unwrap();
+        std::io::Write::write_all(&mut md, b"# Rubrik\n\ntext under rubriken.\n").unwrap();
+        std::io::Write::flush(&mut md).unwrap();
+        let md_path = md.path().to_str().unwrap();
+        let block = "rad ett\nrad två\nrad tre";
+        let rep =
+            apply_text_replacement(md_path, "text under rubriken.", block, Some(1), true).unwrap();
+        assert!(
+            rep.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
+            "md block must warn doc-section: {:?}",
+            rep.warnings
+        );
+        // en-rads-swap i samma .md: ingen DOC_SECTION
+        let rep2 = apply_text_replacement(
+            md_path,
+            "text under rubriken.",
+            "annan text.",
+            Some(1),
+            true,
+        )
+        .unwrap();
+        assert!(
+            !rep2.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
+            "one-line swap must stay silent: {:?}",
+            rep2.warnings
+        );
+        // samma kontroll i en .rs-fil: ingen DOC_SECTION. Ersättningen är
+        // giltig multi-rad Rust — WouldBreakSyntax (ogiltig ersättning) är
+        // SÄKERHETSGATTEN, inte risklagret, och får inte blandas in här.
+        let rs = fixture("fn a() {}\n");
+        let rust_block = "fn a() {\n    let _ = 1;\n    let _ = 2;\n}";
+        let rep3 = apply_text_replacement(
+            rs.path().to_str().unwrap(),
+            "fn a() {}",
+            rust_block,
+            Some(1),
+            true,
+        )
+        .unwrap();
+        assert!(
+            !rep3.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
+            "rs must stay silent: {:?}",
+            rep3.warnings
         );
     }
 

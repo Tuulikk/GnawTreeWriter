@@ -1,3 +1,15 @@
+## [Unreleased]
+
+### Added — GTW_DOC_SECTION: sista signalen från studiens tabell (2026-12-16)
+
+Ett FLERRADIGT dokumentblock via textankare i ett rubrikstrukturerat
+`.md`/`.markdown`-dokument varnas nu (`GTW_DOC_SECTION`) — sektioner är
+adresserbara med rubriktext (`locate { name: rubrik } → edit_node`), så
+blocket har en namngiven hemmaadress som textankaret saknar. Live-klass:
+dokumentredigeringar via textankare trots PAYLOAD-varningar (agentsession
+2026-12-15). En-rads-swaps och icke-md-filer förblir tysta (M14: sanksionerade
+former skjuter inte på risklagret).
+
 ## [0.27.0] - 2026-12-15
 
 ### BREAKING (lib) — 2026-12-15

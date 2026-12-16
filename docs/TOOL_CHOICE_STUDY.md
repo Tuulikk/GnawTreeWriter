@@ -210,7 +210,7 @@ exakt, eftersom den har parametrarna), nudgen ser mönstret över verktygsgräns
    NEAR-MISS-hint på no-match + hint-textens hierarki (edit_node/insert_node
    först, quick_insert bara literal+unique). CLI stderr + MCP `warnings[]`;
    CLI `--expected-matches`. M14 per signal; sanksionerade former tysta.
-   `GTW_DOC_SECTION` och `strict`-läge är fortfarande ogjorda.
+   `strict`-läge är fortfarande ogjort; `GTW_DOC_SECTION` levererad 2026-12-16.
 3. **Senare:** strict-läge + config, tröskelmätning mot issue-loggen,
    create-vs-modify i gtw-nudge (4.3).
 
@@ -226,7 +226,8 @@ exakt, eftersom den har parametrarna), nudgen ser mönstret över verktygsgräns
   skrivningar per fil per uppgift).
 - GTW_NEAR_MISS: LÖST 2026-12-15 (efterföljande pass) — suggestion byggs in
   i no-match-neken (NEAR-MISS-hint), inte som separat varning.
-- GTW_DOC_SECTION + strict-läge: fortfarande ogjorda (v1 levererade BLOCK/
-  GROWTH/NARROW/CHAIN + NEAR-MISS).
+- GTW_DOC_SECTION: LÖST 2026-12-16 (flerradigt md-block + rubriker → varning;
+  en-rads-swaps och .rs tysta, M14-test). `strict`-läget (warn|quiet|strict-
+  konfig) är fortfarande ett öppet policy-beslut — v1 är advisory enligt design.
 - Registrering i GnawRelay görs med denna version (kunskapsordningen:
   lärdomar ska vara återfunna).
