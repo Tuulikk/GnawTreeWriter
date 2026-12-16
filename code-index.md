@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 5b2b4e54be54c1dbe5ba0b15443e4a6c
+> Body-hash: df2956a47591916a8f55c617e04f19b9
 
 ## Träd
 
@@ -165,7 +165,7 @@ docs/
   SVAR-TILL-MOTOR2-2026-11-12.md (181 rader)
   TAG_FEATURES.md (277 rader)
   TESTING.md (446 rader)
-  TOOL_CHOICE_STUDY.md (233 rader)
+  TOOL_CHOICE_STUDY.md (240 rader)
   VIEWS_MODEL.md (148 rader)
   WORK_SAMPLE_2026-11-27.md (82 rader)
   ZED_SNIPPET.md (111 rader)
@@ -246,7 +246,7 @@ scripts/hooks/
   block-text-replace.py (258 rader)
 src/
   auth_demo.rs (19 rader)
-  cli.rs (8228 rader)
+  cli.rs (8229 rader)
   lib.rs (11 rader)
   main.rs (77 rader)
   network.rs (14 rader)
@@ -306,7 +306,7 @@ src/core/
   state_head.rs (465 rader)
   stats.rs (335 rader)
   tag_manager.rs (297 rader)
-  text_edit.rs (1134 rader)
+  text_edit.rs (1173 rader)
   token_count.rs (150 rader)
   transaction_log.rs (906 rader)
   undo_redo.rs (1434 rader)
@@ -3704,7 +3704,7 @@ _(inga toppnivå-items)_
 - `## Example Test Session` :413
 - `## Conclusion` :442
 
-### TOOL_CHOICE_STUDY.md (233 rader)
+### TOOL_CHOICE_STUDY.md (240 rader)
 - `# Studie: verktygsval i GTW-indexerade projekt — GTW vs gnawdriver, grep, sed och övriga` :1
 - `## 1. Sammanfattning (pass 2)` :17
 - `## 2. Ytor och ägarskap` :44
@@ -4247,125 +4247,125 @@ _(inga toppnivå-items)_
 ### auth_demo.rs (19 rader)
 _(inga toppnivå-items)_
 
-### cli.rs (8228 rader)
+### cli.rs (8229 rader)
 - `enum McpSubcommands` :28
 - `pub struct Cli` :73
 - `struct CodeIndexArgs<'a>` :112
 - `impl Cli` :123
   - `fn declared_attribution(&self) -> crate::core::attribution::Attribution` :130
 - `enum Commands` :158
-- `enum AiSubcommands` :977
-- `enum RuleSubcommands` :1031
-- `enum TagSubcommands` :1056
-- `impl Cli` :1094
-  - `pub async fn run(self) -> Result<()>` :1095
-  - `fn handle_gnaw_blast(` :2186
-  - `fn handle_tag_add(file_path: &str, node_path: &str, name: &str, force: bool) -> Result<()>` :2209
-  - `fn handle_tag_list(file_path: &str) -> Result<()>` :2236
-  - `fn handle_tag_remove(file_path: &str, name: &str) -> Result<()>` :2252
-  - `fn handle_tag_rename(` :2264
-  - `fn handle_undo(steps: usize, preview: bool, files: bool) -> Result<()>` :2283
-  - `fn handle_redo(steps: usize) -> Result<()>` :2376
-  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2412
-  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2457
-  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2496
-  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2513
-  - `fn handle_code_onion(` :2558
-  - `fn handle_code_history(` :2577
-  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2596
-  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2611
-  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2664
-  - `fn handle_code_graph(` :2707
-  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2839
-  - `fn handle_search(` :2884
-  - `fn handle_code_index(args: CodeIndexArgs) -> Result<()>` :2974
-  - `fn hook_block() -> String` :3128
-  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3166
-  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3268
-  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3299
-  - `fn handle_pack(` :3326
-  - `fn handle_curate(` :3389
-  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3451
-  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3508
-  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3538
-  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3574
-  - `fn sense_degraded_cli(` :3613
-  - `async fn handle_sense(` :3665
-  - `async fn handle_sense_insert(` :3924
-  - `fn handle_version() -> Result<()>` :3997
-  - `fn err_modernbert_disabled() -> Result<()>` :4005
-  - `fn err_mamba_disabled() -> Result<()>` :4022
-  - `fn print_budget(budget: &crate::llm::TokenBudget)` :4040
-  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :4063
-  - `fn handle_edit_ask(` :4158
-  - `fn handle_edit_ask_all(` :4171
-  - `fn handle_edit_ask_all(` :4235
-  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4246
-  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4265
-  - `fn handle_describe(` :4271
-  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4311
-  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4316
-  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4353
-  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4392
-  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4418
-  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4424
-  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4445
-  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4449
-  - `async fn handle_semantic_edit(` :4471
-  - `fn handle_gnaw_find(` :4535
-  - `fn handle_gnaw_inspect(` :4578
-  - `fn handle_gnaw_refactor(` :4615
-  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4652
-  - `fn handle_gnaw_diff(` :4704
-  - `fn handle_gnaw_graph(` :4730
-  - `fn handle_scaffold(` :4753
-  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4797
-  - `fn handle_alf(` :4841
-  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4915
-  - `fn handle_ai_status() -> Result<()>` :4942
-  - `fn handle_ai_calibrate() -> Result<()>` :5000
-  - `fn handle_ai_calibrate() -> Result<()>` :5017
-  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :5025
-  - `fn resolve_index_device_from_config() -> Option<String>` :5039
-  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :5045
-  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5106
-  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5124
-  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5141
-  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5188
-  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5253
-  - `fn handle_debug_hash(content: &str) -> Result<()>` :5298
-  - `fn handle_commands(json: bool) -> Result<()>` :5325
-  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5433
-  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5770
-  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5989
-  - `fn show_visual_diff(` :6015
-  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6089
-  - `fn handle_quick_insert(` :6185
-  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6263
-  - `fn handle_quick_replace(` :6292
-  - `fn handle_rename(` :6373
-  - `fn handle_clone(` :6385
-  - `fn handle_move(` :6462
-  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6561
-  - `fn handle_lint(` :6574
-  - `fn handle_rules_add(` :6699
-  - `fn handle_rules_list() -> Result<()>` :6743
-  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6770
-  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6903
-  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6918
-  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :7011
-  - `fn handle_capabilities(json: bool) -> Result<()>` :7023
-  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7039
-  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7118
-  - `async fn handle_health_check() -> Result<()>` :7291
-- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7526
-- `fn sense_confidence(` :7544
-- `fn print_diff(old: &str, new: &str)` :7573
-- `fn show_hint()` :7586
-- `fn list_nodes(` :7616
-- `fn resolve_content(` :7694
-- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7731
-- `pub fn command_names_for_test() -> Vec<String>` :7772
+- `enum AiSubcommands` :978
+- `enum RuleSubcommands` :1032
+- `enum TagSubcommands` :1057
+- `impl Cli` :1095
+  - `pub async fn run(self) -> Result<()>` :1096
+  - `fn handle_gnaw_blast(` :2187
+  - `fn handle_tag_add(file_path: &str, node_path: &str, name: &str, force: bool) -> Result<()>` :2210
+  - `fn handle_tag_list(file_path: &str) -> Result<()>` :2237
+  - `fn handle_tag_remove(file_path: &str, name: &str) -> Result<()>` :2253
+  - `fn handle_tag_rename(` :2265
+  - `fn handle_undo(steps: usize, preview: bool, files: bool) -> Result<()>` :2284
+  - `fn handle_redo(steps: usize) -> Result<()>` :2377
+  - `fn handle_history(limit: usize, format: &str) -> Result<()>` :2413
+  - `fn handle_restore(file_path: &str, transaction_id: &str, preview: bool) -> Result<()>` :2458
+  - `fn handle_batch(file: &str, preview: bool) -> Result<()>` :2497
+  - `fn handle_code_index_coverage(path: &Path, scope: Option<&str>) -> Result<()>` :2514
+  - `fn handle_code_onion(` :2559
+  - `fn handle_code_history(` :2578
+  - `fn handle_code_touches(path: &Path, symbol: &str, scope: Option<&str>) -> Result<()>` :2597
+  - `fn handle_code_changed(path: &Path, scope: Option<&str>) -> Result<()>` :2612
+  - `fn handle_code_file_graph(path: &Path, focus: Option<&str>, scope: Option<&str>) -> Result<()>` :2665
+  - `fn handle_code_graph(` :2708
+  - `fn handle_diff_to_batch(diff_file: &str, output: Option<&str>, preview: bool) -> Result<()>` :2840
+  - `fn handle_search(` :2885
+  - `fn handle_code_index(args: CodeIndexArgs) -> Result<()>` :2975
+  - `fn hook_block() -> String` :3129
+  - `fn handle_code_index_hook(path: &Path, install: bool, uninstall: bool) -> Result<()>` :3167
+  - `fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()>` :3269
+  - `fn handle_compress(file_path: &str, output: Option<&str>, show_stats: bool) -> Result<()>` :3300
+  - `fn handle_pack(` :3327
+  - `fn handle_curate(` :3390
+  - `fn handle_stats(path: &str, format: &str) -> Result<()>` :3452
+  - `fn handle_explore(target: &str, level_str: &str, format: &str) -> Result<()>` :3509
+  - `fn print_explore_tree(node: &crate::core::explore::ExploreNode, depth: usize)` :3539
+  - `async fn handle_semantic_report(file_path: &str) -> Result<()>` :3575
+  - `fn sense_degraded_cli(` :3614
+  - `async fn handle_sense(` :3666
+  - `async fn handle_sense_insert(` :3925
+  - `fn handle_version() -> Result<()>` :3998
+  - `fn err_modernbert_disabled() -> Result<()>` :4006
+  - `fn err_mamba_disabled() -> Result<()>` :4023
+  - `fn print_budget(budget: &crate::llm::TokenBudget)` :4041
+  - `fn handle_edit_ask(file_path: &str, request: &str, preview: bool, force: bool) -> Result<()>` :4064
+  - `fn handle_edit_ask(` :4159
+  - `fn handle_edit_ask_all(` :4172
+  - `fn handle_edit_ask_all(` :4236
+  - `fn handle_explain(file: &PathBuf, node: Option<&str>, resolution: &str) -> Result<()>` :4247
+  - `fn handle_explain(_file: &PathBuf, _node: Option<&str>, _resolution: &str) -> Result<()>` :4266
+  - `fn handle_describe(` :4272
+  - `fn handle_describe(_f: &PathBuf, _p: &str, _m: &str, _l: &str, _d: &str) -> Result<()>` :4312
+  - `fn handle_claims(file: Option<&str>) -> Result<()>` :4317
+  - `fn handle_describe_queue(prefix: &str, limit: Option<usize>) -> Result<()>` :4354
+  - `fn handle_summarize(path: &PathBuf, max_files: usize, resolution: &str) -> Result<()>` :4393
+  - `fn handle_summarize(_path: &PathBuf, _max_files: usize, _resolution: &str) -> Result<()>` :4419
+  - `fn handle_investigate(question: &str, resolution: &str) -> Result<()>` :4425
+  - `fn handle_investigate(_question: &str, _resolution: &str) -> Result<()>` :4446
+  - `fn handle_blueprint(output_path: Option<&str>) -> Result<()>` :4450
+  - `async fn handle_semantic_edit(` :4472
+  - `fn handle_gnaw_find(` :4536
+  - `fn handle_gnaw_inspect(` :4579
+  - `fn handle_gnaw_refactor(` :4616
+  - `fn handle_validate(file: &std::path::Path) -> Result<()>` :4653
+  - `fn handle_gnaw_diff(` :4705
+  - `fn handle_gnaw_graph(` :4731
+  - `fn handle_scaffold(` :4754
+  - `fn handle_heal(file_path: &Path, apply: bool, json: bool) -> Result<()>` :4798
+  - `fn handle_alf(` :4842
+  - `async fn handle_ai_setup(force: bool) -> Result<()>` :4916
+  - `fn handle_ai_status() -> Result<()>` :4943
+  - `fn handle_ai_calibrate() -> Result<()>` :5001
+  - `fn handle_ai_calibrate() -> Result<()>` :5018
+  - `fn device_mode_from_config_text(text: &str) -> Option<String>` :5026
+  - `fn resolve_index_device_from_config() -> Option<String>` :5040
+  - `async fn handle_ai_index(path: Option<PathBuf>, gpu: bool) -> Result<()>` :5046
+  - `async fn handle_ai_report(limit: usize, output: Option<PathBuf>) -> Result<()>` :5107
+  - `fn handle_session_start(name: Option<String>) -> Result<()>` :5125
+  - `fn handle_restore_project(timestamp: &str, preview: bool) -> Result<()>` :5142
+  - `fn handle_restore_files(since: &str, file_patterns: &[String], preview: bool) -> Result<()>` :5189
+  - `fn handle_restore_session(session_id: &str, preview: bool) -> Result<()>` :5254
+  - `fn handle_debug_hash(content: &str) -> Result<()>` :5299
+  - `fn handle_commands(json: bool) -> Result<()>` :5326
+  - `fn handle_examples(topic: Option<&str>) -> Result<()>` :5434
+  - `fn handle_wizard(task: Option<&str>) -> Result<()>` :5771
+  - `fn show_visual_pulse(writer: &GnawTreeWriter, focus_path: &str, narrative: Option<&str>)` :5990
+  - `fn show_visual_diff(` :6016
+  - `fn handle_analyze(paths: &[String], format: &str, recursive: bool) -> Result<()>` :6090
+  - `fn handle_quick_insert(` :6186
+  - `fn find_supported_files(dir: &std::path::Path) -> Result<Vec<String>>` :6264
+  - `fn handle_quick_replace(` :6293
+  - `fn handle_rename(` :6374
+  - `fn handle_clone(` :6386
+  - `fn handle_move(` :6463
+  - `fn find_node_by_path<'a>(tree: &'a TreeNode, path: &str) -> Option<&'a TreeNode>` :6562
+  - `fn handle_lint(` :6575
+  - `fn handle_rules_add(` :6700
+  - `fn handle_rules_list() -> Result<()>` :6744
+  - `fn handle_lint_discover(paths: &[String]) -> Result<()>` :6771
+  - `fn handle_lint_discover(_paths: &[String]) -> Result<()>` :6904
+  - `fn handle_daemons(min_idle: u64, json: bool) -> Result<()>` :6919
+  - `fn parse_rule_proposals(s: &str) -> Result<Vec<serde_json::Value>>` :7012
+  - `fn handle_capabilities(json: bool) -> Result<()>` :7024
+  - `fn handle_doctor(format: Option<&str>) -> Result<()>` :7040
+  - `fn handle_head(verify: bool, json: bool, save: bool, trace: bool) -> Result<()>` :7119
+  - `async fn handle_health_check() -> Result<()>` :7292
+- `const SENSE_COSINE_WARN: f32 = crate::llm::gnaw_sense::SENSE_ANSWERABLE_COSINE` :7527
+- `fn sense_confidence(` :7545
+- `fn print_diff(old: &str, new: &str)` :7574
+- `fn show_hint()` :7587
+- `fn list_nodes(` :7617
+- `fn resolve_content(` :7695
+- `fn parse_user_timestamp(timestamp: &str) -> Result<chrono::DateTime<chrono::Utc>>` :7732
+- `pub fn command_names_for_test() -> Vec<String>` :7773
 
 ### lib.rs (11 rader)
 _(inga toppnivå-items)_
@@ -5410,7 +5410,7 @@ _(inga toppnivå-items)_
   - `pub fn tags_file_path(&self) -> &Path` :188
   - `pub fn all_tags(&self) -> HashMap<String, HashMap<String, String>>` :193
 
-### text_edit.rs (1134 rader)
+### text_edit.rs (1173 rader)
 - `fn commit_text_change(file_path: &str, rep: &TextReplacement, description: &str) -> Result<String>` :32
 - `pub struct TextReplacement` :113
 - `impl TextReplacement` :130
@@ -5426,15 +5426,15 @@ _(inga toppnivå-items)_
 - `impl From<anyhow::Error> for TextEditError` :252
   - `fn from(e: anyhow::Error) -> Self` :253
 - `pub fn apply_text_replacement(` :264
-- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :363
-- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :379
-- `pub struct LineInsertArgs<'a>` :408
-- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :435
-- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :598
-- `pub struct UsageWarning` :618
-- `pub fn usage_warnings(` :636
-- `fn chain_count(file_path: &str) -> usize` :709
-- `fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String>` :728
+- `pub fn first_changed_line(before: &str, after: &str) -> Option<usize>` :368
+- `pub fn render_replacement_diff(rep: &TextReplacement) -> String` :384
+- `pub struct LineInsertArgs<'a>` :413
+- `pub fn apply_line_insert(args: LineInsertArgs<'_>) -> Result<TextReplacement, TextEditError>` :440
+- `pub fn usage_steering_hint(search: &str, replacement: &str) -> Option<&'static str>` :603
+- `pub struct UsageWarning` :623
+- `pub fn usage_warnings(` :641
+- `fn chain_count(file_path: &str) -> usize` :714
+- `fn near_miss_suggestion(file_content: &str, search: &str) -> Option<String>` :739
 
 ### token_count.rs (150 rader)
 - `static BPE: LazyLock<tiktoken_rs::CoreBPE> =` :9
