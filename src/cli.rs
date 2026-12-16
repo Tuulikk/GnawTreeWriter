@@ -276,7 +276,8 @@ enum Commands {
         #[arg(short, long, default_value = "table")]
         format: String,
     },
-    /// Execute a batch of operations
+    /// Execute a batch of operations (spec JSON — ops: edit | insert | delete |
+    /// insert_text | replace_text; fields and examples: BATCH_USAGE.md)
     Batch {
         file: String,
         #[arg(short, long)]

@@ -341,7 +341,12 @@ pub fn apply_text_replacement(
     let txid = commit_text_change(
         file_path,
         &out,
-        &format!("Quick replace '{search}' -> '{replacement}'"),
+        &format!(
+            "Quick replace '{search}' -> '{replacement}'{}",
+            expected_matches
+                .map(|n| format!(" [expected:{n}]"))
+                .unwrap_or_default()
+        ),
     )
     .map_err(TextEditError::from)?;
 
@@ -717,7 +722,13 @@ fn chain_count(file_path: &str) -> usize {
     let cutoff = chrono::Utc::now() - chrono::Duration::minutes(30);
     history
         .iter()
-        .filter(|t| t.timestamp >= cutoff && t.description.starts_with("Quick replace"))
+        .filter(|t| {
+            t.timestamp >= cutoff
+                && t.description.starts_with("Quick replace")
+                // DEKLARERADE sweeps ([expected:N]) är sanksionerad form och
+                // räknas inte — samma intent-regel som addon-trappan.
+                && !t.description.contains("[expected")
+        })
         .count()
 }
 
@@ -895,6 +906,34 @@ mod tests {
         assert!(
             rep.warnings.iter().any(|w| w.code == "GTW_CHAIN"),
             "4th quick-replace on one file must warn chain: {:?}",
+            rep.warnings
+        );
+    }
+
+    /// Deklarerade sweeps ([expected:N] i beskrivningen) räknas inte mot
+    /// kedjan — samma intent-regel som addon-trappan (ägare 2026-12-16):
+    /// tre deklarerade + en odeklarerad fjärde = ingen kedjevarning.
+    #[test]
+    fn declared_sweeps_are_not_counted_toward_the_chain() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".git"), "gitdir: nowhere\n").unwrap();
+        let p = dir.path().join("lib.rs");
+        std::fs::write(&p, "fn slot() {}\n").unwrap();
+        let path = p.to_str().unwrap();
+        apply_text_replacement(
+            path,
+            "fn slot() {}",
+            "fn slot() { let _ = 1; }",
+            Some(1),
+            false,
+        )
+        .unwrap();
+        apply_text_replacement(path, "let _ = 1;", "let _ = 2;", Some(1), false).unwrap();
+        apply_text_replacement(path, "let _ = 2;", "let _ = 3;", Some(1), false).unwrap();
+        let rep = apply_text_replacement(path, "let _ = 3;", "let _ = 4;", None, true).unwrap();
+        assert!(
+            !rep.warnings.iter().any(|w| w.code == "GTW_CHAIN"),
+            "declared sweeps must not count toward the chain: {:?}",
             rep.warnings
         );
     }
