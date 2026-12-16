@@ -685,9 +685,7 @@ pub fn usage_warnings(
     if is_markdown && lines >= 3 && before.lines().any(|l| l.starts_with('#')) {
         v.push(UsageWarning {
             code: "GTW_DOC_SECTION".to_string(),
-            message: "dokumentet är rubrikstrukturerat — locate { file_path, name:                  \"<rubrik>\" } → edit_node ger sektionen en namngiven hemmaadress; \
-                 ett fler-radigt block via textankare saknar den identiteten"
-                .to_string(),
+            message: "dokumentet är rubrikstrukturerat — locate { file_path, name: \"<rubrik>\" } → edit_node ger sektionen en namngiven hemmaadress; ett fler-radigt block via textankare saknar den identiteten".to_string(),
         });
     }
     if !preview {
