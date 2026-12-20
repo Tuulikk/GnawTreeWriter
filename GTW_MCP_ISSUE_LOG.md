@@ -2999,3 +2999,29 @@ EN render → `--check` grön direkt (ingen fixpunktsdans).
 
 
 
+
+## 2026-12-20 — insert_node i markdown-lista: egen toppnivå-punkt nästas som subpunkt (tyst fel struktur)
+
+**Kontext:** gnawdriver `docs/instructions/gnawdriver-scope.md` — en ny punkt
+skulle läggas SIST i filens fyrapunkters lista. insert_node rapporterade
+"inserted as a sibling AFTER 0.2.3 [list_item]" men render:en gav
+`  - Webben…` (två mellanslev — subpunkt under 0.2.3), vilket ÄNDRADE
+betydelsen: punkten blev ett barn till gnawdriver-drive-punkten.
+list_nodes före/efter: identisk struktur (12 noder) — insättningen syns
+inte som egen nod. gnawtreewriter via OpenCode Code Mode MCP.
+
+| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+|---|---|---|---|
+| `insert_node` | after_node "0.2.3", content "- Webben …" (7 rader, första raden kolumn 0), include_diff false | ny list_item på TOPPNIVÅ efter 0.2.3 | "sibling AFTER 0.2.3" men raden renderades `  - Webben` (indenterad subpunkt); AST-räkningen oförändrad (12 noder före = 12 efter — absorption i 0.2.3) |
+| `quick_replace` (omvägen) | old = de 7 indenterade raderna, new = dedenterade, expected_matches 1 | dedenterad toppnivå-punkt | 1 träff, rätt (txn txn_1797782488723579971); verifierad via git diff |
+
+**Omväg som användes:** quick_replace (text-nivå) efter att AST-vägen gav fel
+struktur.
+
+**Bedömning (vid triage):**
+- [ ] Bugg — insert_node {after_node} på markdown-list_item nästar i stället
+      för syskon och rapporterar ändå "sibling" (tyst fel struktur = sämre än
+      högt fel); list_nodes visar inte den nya noden
+- [x] Samma klass som 2026-12-06 ("ny toppnivå-node nästas in") och
+      2026-12-07 (fel position i AGENTS.md) — tredje instansen; nu även i
+      listor, inte bara sektioner
