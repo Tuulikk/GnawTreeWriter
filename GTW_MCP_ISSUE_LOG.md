@@ -2898,6 +2898,15 @@ från `locate` är en prosasträng utan maskinläsbart path-fält, och efter_nod
 tolkades olikt förväntan i båda fallen. Bevis: diff-utdrag ovan (grep
 "## 33. Deployad" i AGENTS.md-historiken 2026-12-07, pre-fix-läge).
 
+**Utfall (2026-12-20):** LAGAD i commit 65fdab9. Rotorsak: `insert_after_node_at_path`
+använde `end_line` rått — för noder vars content slutar i newline (markdown-
+sektioner bär blankradens newline) pekar den en rad FÖRBI synligt innehåll, så
+insättningen landade efter nästa rubrik. Samma newline-korrigering som
+`delete_node_at_path` har (`content.ends_with(\n)`) tillämpas nu. Reproducerat i
+`tests/markdown_insert_sibling.rs::insert_after_markdown_section_lands_between_sections`
+(rött före fixen, grönt efter). Fall 2 (after_node ur locate-sträng-retur) är
+samma familj men ej åter-mätt här.
+
 ## 2026-12-11 — Motor2-session (A3/organ-routing-paketet): quick_insert/quick_replace-ankare missade på whitespace
 
 - **Verktyg:** gnawtreewriter quick_insert + quick_replace (Code Mode).
@@ -3019,9 +3028,16 @@ inte som egen nod. gnawtreewriter via OpenCode Code Mode MCP.
 struktur.
 
 **Bedömning (vid triage):**
-- [ ] Bugg — insert_node {after_node} på markdown-list_item nästar i stället
+- [x] Bugg — insert_node {after_node} på markdown-list_item nästar i stället
       för syskon och rapporterar ändå "sibling" (tyst fel struktur = sämre än
       högt fel); list_nodes visar inte den nya noden
 - [x] Samma klass som 2026-12-06 ("ny toppnivå-node nästas in") och
       2026-12-07 (fel position i AGENTS.md) — tredje instansen; nu även i
       listor, inte bara sektioner
+
+**Utfall (2026-12-20):** LAGAD i commit 65fdab9. Rotorsak: den delade skrivaren
+ärvde indenten från föregående rad — fortsättningsraden i listan har 2
+mellanslag. Den relationella vägen skickar nu explicit indent-override
+(ankarens startrad-kolumn) via `write_insert_at_line_with_indent`. Reproducerat
+i `tests/markdown_insert_sibling.rs::insert_after_last_list_item_stays_top_level`
+(rött före fixen, grönt efter; 712/712 gröna).
