@@ -1,3 +1,31 @@
+## [Unreleased]
+
+### Fixed — insert_node after_node i markdown: toppnivå-punkt nästades / sektionsposition efter nästa rubrik (2026-12-20)
+
+Två live-rapporter (2026-12-07 Motor2-sektion, 2026-12-20 listpunkt) hade samma
+rot:
+- `insert_after_node_at_path` använde `end_line` rått — för noder som slutar i
+  newline (markdown-sektioner bär blankradens newline) pekar den en rad FÖRBI
+  synligt innehåll, så insättningen landade efter nästa sektions rubrik. Samma
+  korrigering som `delete_node_at_path` redan har (`content.ends_with('\n')`)
+  tillämpas nu.
+- Den delade skrivaren ärvde indenten från nästa/föregående rad — för en
+  markdown-lista vars sista rad är en indenterad fortsättningsrad fick den nya
+  toppnivå-punkten 2 mellanslag och blev en subpunkt. Den relationella vägen
+  skickar nu en explicit indent-override (ankarens egen startrad-kolumn) via
+  `write_insert_at_line_with_indent`.
+
+Nytt hermetiskt test: `tests/markdown_insert_sibling.rs` (2 fall, röda före
+fixen).
+
+### Changed — quick_replace/quick_insert ur goto-positionen: text-golv, inte default-rutt (2026-12-20)
+
+`GTW_INSTRUCTIONS.md`, `AGENTS.md` (Example Workflows + Examples 1–3) och
+SKILL.md Core Mandates routar nu nod-först: namngiven nod → edit_node,
+strukturell insättning → insert_node, flera steg → batch; quick_replace/
+quick_insert är TEXT-NIVÅ-GOLVET för literala unika ankare. AGENTS.md
+Example 1:s `quick-replace "Find"` (ersatte varje förekomst) är borttagen.
+`gnawtreewriter-crush.skill` omgenererad (pack-skill.sh --check OK).
 ## [0.28.0] - 2026-12-16
 
 ### Added — GTW_DOC_SECTION: sista signalen från studiens tabell (2026-12-16)

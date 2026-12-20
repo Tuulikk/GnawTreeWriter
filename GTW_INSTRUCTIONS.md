@@ -41,9 +41,14 @@ tillbaka i **nästa** session; till dess gäller CLI-binären `gnawtreewriter`
 - **Diagnostik kedja:** `get_skeleton`/`analyze` → `sense`/`search_nodes` →
   `read_node` → `preview_edit` (vid risk) → `edit_node`/`semantic_edit` →
   verifiera (`cargo check`/test) → `undo` vid fel. Gissa aldrig radnummer.
-- **Välj redigeringsmetod:** exakt textbyte → `quick_replace`; radinsättning efter
-  regex per rad → `quick_insert`; namngiven nod → `edit_node`; avsikt utan sökväg →
-  `semantic_edit`; flera filer atomiskt → `batch`.
+- **Välj redigeringsmetod (default-ordning):** namngiven nod/block → `edit_node`
+  (med `expect_name`/`expect_kind`); strukturell insättning → `insert_node`
+  (`after_node`/`after_name` relativt en nod); avsikt utan nod-sökväg →
+  `semantic_edit`/`semantic_insert`; flera filer eller flera steg atomiskt →
+  `batch`. `quick_replace`/`quick_insert` är TEXT-NIVÅ-GOLVET — endast för
+  literala, unika textankare (en-rads-swap, exakt strängbyte), aldrig standard
+  för block, dokumentsektioner eller flerradiga omskrivningar. En strukturell
+  förändring genom ett textankare är fel RUTT även om den passerar grindarna.
 - **Rutt, inte bara verktyg:** fel RUTT har tre oberoende tecken — stor PAYLOAD
   (> ~60 rader i ett anrop), SERIE (≥ 3 `quick_replace` på samma fil i rad) och
   svaga ANKARE (flerträff, whitespace). Block hör till `edit_node`/`insert_node`/

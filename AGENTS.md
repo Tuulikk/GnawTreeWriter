@@ -794,48 +794,32 @@ Regler som gör rapporten användbar istället för brus:
 
 **Scenario**: Lägg till ett nytt delkommando. Verkligt exempel:
 `validate` — **finns nu!** (`gnawtreewriter validate <file>`, både CLI och
-MCP `validate {file_path}`). Stegen nedan visar mönstret:
+MCP `validate {file_path}`). Stegen visar NOD-vägen (default): hitta noden →
+ändra den → verifiera. Textankare (`quick_insert`/`quick_replace`) är golvet
+för literala unika rader — inte standard för en enum-variant eller en
+dispatch-arm.
 
 ```bash
-# Step 1: Analyze the CLI structure
+# Step 1: structure — node paths for the enum and the dispatch match
 gnawtreewriter analyze src/cli.rs
+gnawtreewriter search src/cli.rs "enum Commands"
+gnawtreewriter show src/cli.rs <enum-path>        # read before editing
 
-# Step 2: Find the Commands enum
-gnawtreewriter list src/cli.rs --filter-type enum_item
-
-# Step 3: Add the variant — an INSERTION, so the insertion tool owns it.
-# quick_insert lands content AFTER a matching line; --unique makes ambiguity
-# fail loudly. The anchor below is Find's last field line (unique in the enum).
-# quick_replace is for literal REPLACEMENT — the anchor-reinsert shape
-# (replacement containing the old anchor) is an insertion, and since
-# 2026-12-12 it gets a usage-steering hint instead of silent normalization.
-gnawtreewriter quick-insert src/cli.rs --after '        query: String,' --unique --literal --preview '    },
-    Validate {
+# Step 2: add the variant — insert_node AFTER the enum's last variant node
+#   (find the variant node path with search/show; after_node = that variant)
+gnawtreewriter insert src/cli.rs <last-variant-path> '    Validate {
         /// File to validate (strict parse; nonzero exit on syntax error)
         file: PathBuf,
-    },'
+    },' --preview
 
-# Step 4: Apply the same command WITHOUT --preview (preview wrote nothing —
-# one apply = one insertion, never a duplicate)
-gnawtreewriter quick-insert src/cli.rs --after '        query: String,' --unique --literal '    },
-    Validate {
-        /// File to validate (strict parse; nonzero exit on syntax error)
-        file: PathBuf,
-    },'
-
-# Step 5: Add the dispatch arm — the anchor here is a WHOLE small node:
-# replace the full preceding arm with itself + the new arm. That is the
-# sanctioned whole-node quick_replace shape (node-sized anchor, < 3x growth —
-# no steering hint; small anchors + >3x growth is the flagged class).
-gnawtreewriter quick-replace src/main.rs '            Commands::Status => {
-                Self::handle_status()?;
-            }' '            Commands::Validate { file } => {
-                Self::handle_validate(&file)?;
-            }
-            Commands::Status => {
-                Self::handle_status()?;
-            }' --preview
+# Step 3: add the dispatch arm — edit the whole arm node with edit_node
+#   (source file holds the full replacement node; preview first, then apply)
+gnawtreewriter edit src/main.rs <dispatch-arm-path> --source-file arm.rs --preview
 ```
+
+Om ingen nod-sökväg kan lösas för exakt ställe är FALLBACKEN en nod-stor
+`quick_replace` (hel liten arm ersatt med sig själv + nya armen, < 3x
+tillväxt) — aldrig ett kort tvetydigt strängankare som `"Find"`.
 
 #### Implementing a New Parser
 
@@ -858,46 +842,36 @@ gnawtreewriter quick-insert src/parser/mod.rs --after '"go" => Ok(Box::new(go::G
 
 #### Adding Tests
 
-**Scenario**: Add a unit test for a function
+**Scenario**: Add a unit test for a function. Testmodulen är ett NAMNGIVET
+block — använd `edit_node`/`semantic_edit`, inte ett `"#[cfg(test)]"`-textankare
+(strängen är inte unik över ett repo; ett textbyte ersätter varje förekomst).
 
 ```bash
-# Step 1: Find the function in src/core/
-gnawtreewriter list src/core/mod.rs --filter-type function_definition
+# Step 1: find the containing module
+gnawtreewriter search src/core/mod.rs "mod tests"
+gnawtreewriter show src/core/mod.rs <mod-tests-path>     # read before editing
 
-# Step 2: Add test module
-gnawtreewriter quick-replace src/core/mod.rs "#[cfg(test)]" '
-#[cfg(test)]
-mod tests {
-    use super::*;
+# Step 2: extend the test module via edit_node (full new block)
+gnawtreewriter edit src/core/mod.rs <mod-tests-path> --source-file tests_mod.rs --preview
 
-    #[test]
-    fn test_new_functionality() {
-        // Test implementation
-        assert!(true);
-    }
-}' --preview
+# Ny testfil: scaffold (parse-validerad skapelse — inte insert_node, inte heredoc)
+gnawtreewriter scaffold tests/my_new_test.rs --from body.rs
 ```
 
 #### Updating Documentation
 
-**Scenario**: Document a new feature in README.md
+**Scenario**: Document a new feature in README.md. Markdown-sektioner adresseras
+med rubriktext — hitta rubriknoden och `edit_node` sektionen.
+`quick_insert --after "## CLI Commands"` är text-golvets fallback, inte default
+(rubriksträngen kan citeras på annat håll).
 
 ```bash
-# Step 1: Analyze README structure
-gnawtreewriter list README.md --filter-type heading
+# Step 1: find the section node
+gnawtreewriter search README.md "CLI Commands"
 
-# Step 2: Find the CLI Commands section
-gnawtreewriter search README.md "## CLI Commands"
-
-# Step 3: Insert documentation for the new command AFTER the heading
-# (quick-insert adds after matching lines; --unique inserts only at the first match)
-gnawtreewriter quick-insert README.md --after "## CLI Commands" '
-### validate
-Check file syntax without making changes.
-
-```bash
-gnawtreewriter validate <file_path>
-```' --unique --preview
+# Step 2: read it, then edit the section node (full new section as source file)
+gnawtreewriter show README.md <section-path>
+gnawtreewriter edit README.md <section-path> --source-file readme-section.md --preview
 ```
 
 #### Batch Multi-File Operations
@@ -954,24 +928,27 @@ gnawtreewriter undo --steps 3
 
 #### Quick Command (Fast, Single-File Edits)
 
-**Scenario**: Make a quick edit to a single file with minimal overhead
+**Scenario**: en literal en-rads-swap där en namngiven nod är överdrift OCH
+strängen är unik (deklarera antalet med `expected_matches`). Detta är GOLVET,
+inte default för block.
 
 ```bash
-# Node-edit mode (AST-based): edit node at path — preview first, then apply
+# Default route — node edit (AST-based): show → preview → apply
+gnawtreewriter show app.py "0.1.0"
 gnawtreewriter edit app.py "0.1.0" 'def new_function():' --preview
 gnawtreewriter edit app.py "0.1.0" 'def new_function():'
 
-# Find/replace mode (text-based): replaces ALL occurrences — preview first, then apply
-gnawtreewriter quick-replace app.py 'old_function' 'new_function' --preview
-gnawtreewriter quick-replace app.py 'old_function' 'new_function'
+# Text-floor — literal unik swap ENDAST; annars ersätts ALLA förekomster;
+# no-match failar högljutt
+gnawtreewriter quick-replace app.py 'old_name' 'new_name' --expected-matches 1 --preview
+gnawtreewriter quick-replace app.py 'old_name' 'new_name' --expected-matches 1
 ```
 
 **Key Benefits for AI Agents:**
-- ✅ Lower overhead than full batch operations
-- ✅ Perfect for single-line or simple edits
-- ✅ Preview mode for safe exploration
-- ✅ Automatic backup and transaction logging
-- ✅ Parser validation for supported file types
+- ✅ Node-edit är default: nod-sökvägar istället för textträff
+- ✅ Preview-läge för säker utforskning
+- ✅ Automatisk backup och transaktionslogg
+- ✅ Parser-validering för stödda filtyper
 
 #### Diff-to-Batch (AI Agent Integration)
 
@@ -1118,64 +1095,52 @@ fn parse_file(path: &Path) -> TreeNode {
 
 ### Example 1: Adding Fuzzy Search Feature
 
-**Goal**: Add a fuzzy search command to find nodes by approximate name
+**Goal**: Add a fuzzy search command to find nodes by approximate name.
 
 ```bash
-# Step 1: Analyze the find command structure
+# Step 1: structure — enum and variant nodes (never a short string anchor)
 gnawtreewriter analyze src/cli.rs
 gnawtreewriter search src/cli.rs "Commands::Find"
 
-# Step 2: Add fuzzy command to enum
-gnawtreewriter quick-replace src/cli.rs "Find" 'Fuzzy { file: PathBuf, query: String }' --preview
+# Step 2: add the variant by insert_node AFTER the last existing variant node.
+#   (Ett quick-replace på "Find" skulle ersätta VARJE förekomst av ordet —
+#   den gamla versionen av detta exempel visade exakt den farliga formen.)
+gnawtreewriter insert src/cli.rs <last-variant-node> '    Fuzzy { file: PathBuf, query: String },' --preview
 
-# Step 3: Implement fuzzy matching in core
-# Create src/core/fuzzy.rs with fuzzy search logic
-# Then add handler in main.rs
+# Step 3: implement the handler in a new file via scaffold (parse-validated),
+#   then wire the dispatch arm with edit_node (see Adding a New CLI Command)
+gnawtreewriter scaffold src/core/fuzzy.rs --from body.rs
 ```
 
 ### Example 2: Improving Error Messages
 
-**Goal**: Make error messages more actionable
+**Error handling note**: Return `Result` with `anyhow`/`?`; avoid `unwrap()`
+unless the failure is impossible by construction.
+
+**Goal**: Make error messages more actionable.
 
 ```bash
-# Step 1: Find error handling code
-gnawtreewriter list src/core/mod.rs --filter-type function_definition
+# Step 1: find the node by reading, not guessing
+gnawtreewriter analyze src/core/mod.rs
 gnawtreewriter search src/core/mod.rs "map_err"
 
-# Step 2: Improve error message
-gnawtreewriter quick-replace src/core/mod.rs "map_err" '.map_err(|e| {
-    anyhow::anyhow!(
-        "Failed to parse '{}': {}. Tip: Check file syntax with `gnawtreewriter validate`",
-        path.display(),
-        e
-    )
-})' --preview
+# Step 2: replace the whole named block via edit_node (preview first)
+gnawtreewriter show src/core/mod.rs <node-path>
+gnawtreewriter edit src/core/mod.rs <node-path> --source-file improved-block.rs --preview
 ```
 
 ### Example 3: Adding Session Management
 
-**Goal**: Track editing history across sessions
+**Goal**: Track editing history across sessions.
 
 ```bash
-# Step 1: Design session structure in core
-gnawtreewriter insert src/core/mod.rs "pub struct TreeNode;" 0 '
-pub struct Session {
-    pub id: String,
-    pub start_time: chrono::DateTime<chrono::Utc>,
-    pub operations: Vec<Operation>,
-}
+# Step 1: design the types in a NEW file (scaffold validates parse BEFORE writing)
+gnawtreewriter scaffold src/core/session.rs --from session-types.rs
 
-pub struct Operation {
-    pub timestamp: chrono::DateTime<chrono::Utc>,
-    pub file: PathBuf,
-    pub action: String,
-}' --preview
-
-# Step 2: Add CLI commands for session management
-# Step 3: Implement persistence logic
+# Step 2: register the module in mod.rs via insert_node AFTER the last `mod` declaration
+gnawtreewriter search src/core/mod.rs "mod "
+gnawtreewriter insert src/core/mod.rs <last-mod-node> 'mod session;' --preview
 ```
-
----
 
 ## 🧪 Testing Your Contributions
 

@@ -36,6 +36,7 @@ You are an expert in using **GnawTreeWriter** for surgical, AST-based code editi
 6. **Semantic search**: prefer `sense` over `grep` when the project is indexed — then confirm with `read_node` (one cheap read beats re-searching)
 7. **Structure before meaning**: `code_index` answers *where code sits and what depends on what* in ONE call; `sense` answers *what it means*; `grep` answers neither well. If you are about to grep to find a file or a dependency, use the index instead.
 8. **Guard a reused path**: a numeric node path is a POSITION and shifts on every insert/delete. Pass `expect_name` (MCP) / `--expect-name <name>` (CLI) when the path came from an earlier call — GTW then REJECTS a stale path instead of silently editing the wrong node.
+9. **Edit route — default order (2026-12-20)**: named node/block → `edit_node` (with `expect_name`/`expect_kind`); structural insert → `insert_node` (`after_node`/`after_name`); intent without a path → `semantic_edit`/`semantic_insert`; multi-file/multi-step → `batch`; Markdown sections → locate heading → `edit_node`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — literal, unique anchors only (a one-line swap with `expected_matches`), NEVER the default for blocks, document sections, or multi-line rewrites. A structural change through a text anchor is the wrong route even when the gates pass.
 
 ## 🧰 HOW TO CALL GTW (pick your host row — read this first!)
 

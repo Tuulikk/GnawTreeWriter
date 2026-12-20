@@ -3219,11 +3219,28 @@ impl GnawTreeWriter {
     /// Extracted so the RELATIONAL entry point (`insert_after_node_at_path`) shares one
     /// implementation of "how a line insert lands" instead of a second copy drifting.
     fn write_insert_at_line(&self, insert_pos: usize, content: &str) -> String {
+        self.write_insert_at_line_with_indent(insert_pos, content, None)
+    }
+
+    /// As `write_insert_at_line`, but an explicit indent override wins over the
+    /// neighbour heuristic. The RELATIONAL writer knows the anchor item's own
+    /// column — for a markdown list whose last line is an indented CONTINUATION
+    /// line the heuristic inherited that continuation's 2 spaces and turned a
+    /// top-level sibling into a sub-item (GTW_MCP_ISSUE_LOG.md 2026-12-20;
+    /// locked by tests/markdown_insert_sibling.rs).
+    fn write_insert_at_line_with_indent(
+        &self,
+        insert_pos: usize,
+        content: &str,
+        indent_override: Option<&str>,
+    ) -> String {
         let lines: Vec<&str> = self.source_code.lines().collect();
         let mut new_lines: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
 
-        // Detect indentation from parent or siblings
-        let indentation = if !lines.is_empty() {
+        // Detect indentation from parent or siblings — unless the caller stated it.
+        let indentation = if let Some(stated) = indent_override {
+            stated.to_string()
+        } else if !lines.is_empty() {
             let ref_line = if insert_pos < lines.len() {
                 lines[insert_pos]
             } else {
@@ -3305,9 +3322,19 @@ impl GnawTreeWriter {
             .with_context(|| format!("Anchor node not found at path: {}", node_path))?;
 
         // The anchor's own end, including any attached attribute/comment block that
-        // belongs to it. `end_line` is 1-based and includes the last byte's line, so the
-        // 0-based index AFTER the item is exactly `end_line`.
-        let after = anchor.end_line.min(self.source_code.lines().count());
+        // belongs to it. `end_line` is 1-based and names the line of the node's LAST
+        // BYTE — for a node whose content ends in a newline (markdown sections carry
+        // the blank line's newline; comments/uses end in one) that byte maps one line
+        // PAST the visible text, so used raw it landed the insert AFTER the next
+        // section's heading (GTW_MCP_ISSUE_LOG.md 2026-12-07; locked by
+        // tests/markdown_insert_sibling.rs). The same correction delete_node_at_path
+        // already applies is used here.
+        let visible_end = if anchor.content.ends_with('\n') {
+            anchor.end_line.saturating_sub(1).max(anchor.start_line)
+        } else {
+            anchor.end_line
+        };
+        let after = visible_end.min(self.source_code.lines().count());
 
         // INDENTATION IS APPLIED ONCE (measured 2026-11-28).
         //
@@ -3343,7 +3370,11 @@ impl GnawTreeWriter {
             content
         };
 
-        let new_source = self.write_insert_at_line(after, effective);
+        // The stated relation carries its own column: the anchor item's start line.
+        // The neighbour heuristic would read a markdown continuation line's deeper
+        // indent and nest a top-level sibling (GTW_MCP_ISSUE_LOG.md 2026-12-20).
+        let new_source =
+            self.write_insert_at_line_with_indent(after, effective, Some(&anchor_indent));
         Ok((new_source, after + 1, anchor.node_type.clone()))
     }
 
