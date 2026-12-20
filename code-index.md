@@ -4,7 +4,7 @@
 > Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`
 > Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.
 > Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).
-> Body-hash: 7fce30e0915b090177b487f5a78f7979
+> Body-hash: cc4ca6191d4e5af9be217e213cbcf5fd
 
 ## Träd
 
@@ -24,7 +24,7 @@
   GNAW_ARCHITECT_SKILL.md (39 rader)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 rader)
   GTW_INSTRUCTIONS.md (65 rader)
-  GTW_MCP_ISSUE_LOG.md (3027 rader)
+  GTW_MCP_ISSUE_LOG.md (3043 rader)
   GTW_RAPPORT_2026-11-01.md (105 rader)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 rader)
   GTW_RAPPORT_2026-11-27-markdown-sections.md (93 rader)
@@ -917,7 +917,7 @@ tests/
 - `## När GTW — inte edit` :9
 - `## Kärnprinciper` :37
 
-### GTW_MCP_ISSUE_LOG.md (3027 rader)
+### GTW_MCP_ISSUE_LOG.md (3043 rader)
 - `# GTW MCP — fel- och avvikelselogg` :1
 - `## 2026-11-28 — `bytes_changed` rapporterar HELA filen, inte ändringen` :12
 - `## 2026-11-27 (II) — KRITISK: `move_node` duplicerade hela filen; `undo` nekade` :46
@@ -998,10 +998,10 @@ tests/
 - `## 2026-12-05 — batch-specen måste ligga i FIL; katalog-texten säger det inte — 2 omvägar innan rätt anropsfor…` :2770
 - `## 2026-12-06 — insert_node: ny toppnivå-node nästas in i en befintlig funktions kropp (GnawAssistant)` :2825
 - `## 2026-12-07 — insert_node/after_node landade på fel position i AGENTS.md (Motor2-omorganiseringen)` :2876
-- `## 2026-12-11 — Motor2-session (A3/organ-routing-paketet): quick_insert/quick_replace-ankare missade på whites…` :2901
-- `## 2026-12-12 — quick_replace-sammanfattningen ljuger om lines_removed/lines_added på flerradiga markdown-byte…` :2917
-- `## 2026-12-15 — code-index: `--fix` skriver inte (2 obs) + artefakten är eg-referentiell` :2958
-- `## 2026-12-20 — insert_node i markdown-lista: egen toppnivå-punkt nästas som subpunkt (tyst fel struktur)` :3003
+- `## 2026-12-11 — Motor2-session (A3/organ-routing-paketet): quick_insert/quick_replace-ankare missade på whites…` :2910
+- `## 2026-12-12 — quick_replace-sammanfattningen ljuger om lines_removed/lines_added på flerradiga markdown-byte…` :2926
+- `## 2026-12-15 — code-index: `--fix` skriver inte (2 obs) + artefakten är eg-referentiell` :2967
+- `## 2026-12-20 — insert_node i markdown-lista: egen toppnivå-punkt nästas som subpunkt (tyst fel struktur)` :3012
 
 ### GTW_RAPPORT_2026-11-01.md (105 rader)
 - `# GTW MCP-rapport från Motor2 — buggar och feature-önskningar` :1
