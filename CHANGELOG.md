@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+### Added — `edit_node_patch`: node-scoped literal patching (2026-12-23)
+
+`edit_node_patch` (CLI `edit-node-patch`, MCP `edit_node_patch`) performs a
+literal `find`/`replace` INSIDE one addressed AST node. `find` must occur only
+inside that node's text (per docs/SPAN_CONTRACT.md; trailing blank lines are
+boundary) and its count must equal `expected_matches` (explicit, default 1).
+Any occurrence outside or straddling the node refuses with
+`E_PATCH_OUTSIDE_NODE`; a count mismatch refuses with `E_TEXT_MATCH_COUNT`;
+an identical patch refuses with `E_TEXT_IDENTICAL_REPLACEMENT`; empty `find`
+or `expected_matches: 0` refuses with `E_DECLARED_ARGUMENTS`. Nothing is
+written on any refusal or on `preview`. The patched node goes through the same
+edit_node write path (AST/syntax, duplicate-definition, structural contract,
+rules guardian, composite checker for JS/Python, transaction/undo trail) and
+returns the same receipt family (node_path, new_node_path, node_hash,
+changed_lines, transaction_id, validation, verified, bytes_changed, diff),
+plus `expect_name`/`expect_kind` stale-path guards and `include_diff`.
+
 ### Changed — `batch` accepts inline operations, preview and compact per-op receipts (2026-12-23)
 
 `batch` now accepts inline operations without a temporary JSON file. Supply

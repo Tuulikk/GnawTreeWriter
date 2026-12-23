@@ -52,6 +52,7 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
     m.insert("skeleton", Mcp("get_skeleton"));
     m.insert("search", Mcp("search_nodes"));
     m.insert("edit", Mcp("edit_node"));
+    m.insert("edit-node-patch", Mcp("edit_node_patch"));
     m.insert("insert", Mcp("insert_node"));
     m.insert("move", Mcp("move_node"));
     m.insert("batch", Mcp("batch"));

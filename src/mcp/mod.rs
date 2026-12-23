@@ -1250,6 +1250,49 @@ pub mod mcp_server {
                             include_diff,
                         ))
                     }
+                    "edit_node_patch" => {
+                        let fp = validate_arg("file_path")?;
+                        let np = validate_arg("node_path")?;
+                        let find = validate_arg("find")?;
+                        let replace = validate_arg("replace")?;
+                        let expected_matches = match arguments.get("expected_matches") {
+                                                None | Some(Value::Null) => {
+                                                    crate::core::patch::DEFAULT_EXPECTED_MATCHES
+                                                }
+                                                Some(v) => match v.as_u64() {
+                                                    Some(n) => n as usize,
+                                                    None => {
+                                                        return Ok(tool_error_code(
+                                                            "edit_node_patch `expected_matches` must be a non-negative integer — nothing written."
+                                                                .to_string(),
+                                                            "E_DECLARED_ARGUMENTS",
+                                                        ))
+                                                    }
+                                                },
+                                            };
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        Ok(handle_edit_node_patch_mcp(
+                            state,
+                            fp,
+                            np,
+                            find,
+                            replace,
+                            expected_matches,
+                            preview,
+                            expect_name,
+                            expect_kind,
+                            include_diff,
+                        ))
+                    }
                     "preview_edit" => {
                         let fp = validate_arg("file_path")?;
                         let np = validate_arg("node_path")?;
@@ -1619,6 +1662,7 @@ pub mod mcp_server {
             "read_node",
             "locate",
             "edit_node",
+            "edit_node_patch",
             "move_node",
             "insert_node",
             "preview_edit",
@@ -2372,6 +2416,26 @@ pub mod mcp_server {
 
         // modernbert-only: builds the vector index satellite sense searches
         // (index_entities extracts the knowledge graph instead).
+        tools.push(json!({
+            "name": "edit_node_patch",
+            "title": "Patch a literal substring inside one node",
+            "description": "Literal find/replace SCOPED TO ONE AST NODE: `find` must occur ONLY inside the addressed node's text and the count must equal `expected_matches` (explicit parameter, default 1). Any occurrence outside the node (or straddling its boundary) is refused with E_PATCH_OUTSIDE_NODE; a wrong count is refused with E_TEXT_MATCH_COUNT (expected/actual ride in the result); nothing is written on any refusal or on preview. WHEN: a small literal change inside a function/struct/section you already located — without resending the whole node body (edit_node) or accepting file-wide text replacement (quick_replace). The patched node goes through the SAME gates as edit_node (AST/syntax, duplicate definitions, structural contract, composite checker where available, rules guardian, transaction/undo trail) and returns the same receipt family: node_path, new_node_path, node_hash/node_content_hash, changed_lines, transaction_id, validation, verified, bytes_changed, diff. All `find` occurrences inside the node are replaced (like quick_replace), so expected_matches is the assertion that catches an ambiguous or stale anchor. Preview writes nothing. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"find\": \"let x = 1;\", \"replace\": \"let x = 2;\"}.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_path": { "type": "string", "description": "Path to the file" },
+                    "node_path": { "type": "string", "description": "Dot-path (or @anchor) of the node to patch" },
+                    "find": { "type": "string", "description": "Literal text to find INSIDE the node (must occur only inside it; non-empty)" },
+                    "replace": { "type": "string", "description": "Literal replacement text for the matched text inside the node" },
+                    "expected_matches": { "type": "integer", "description": "Exact number of `find` occurrences inside the addressed node (explicit parameter, default 1). A different count is refused with E_TEXT_MATCH_COUNT and nothing written" },
+                    "preview": { "type": "boolean", "description": "true = compute and validate the patch, return the diff, write nothing (default false)" },
+                    "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text)" },
+                    "expect_name": { "type": "string", "description": "B1 stale-path guard: expected identifier of the node at node_path — mismatch rejects with E_PATH_STALE instead of patching the wrong node" },
+                    "expect_kind": { "type": "string", "description": "B1 stale-path guard: expected tree-sitter kind at node_path (e.g. function_item, struct_item)" }
+                },
+                "required": ["file_path", "node_path", "find", "replace"]
+            }
+        }));
         #[cfg(feature = "ai")]
         tools.push(json!({
             "name": "index_project",
@@ -9963,6 +10027,213 @@ use get_skeleton or list_nodes to see the names that exist"
                 "MCP refusal must leave the file byte-identical"
             );
         }
+    }
+    fn node_patch_error_value(err: &crate::core::patch::NodePatchError, node_path: &str) -> Value {
+        use crate::core::patch::NodePatchError;
+        match err {
+            NodePatchError::NodeNotFound { node_path } => tool_error_with_data(
+                format!("{err}"),
+                "E_NODE_NOT_FOUND",
+                json!({
+                    "node_path": node_path,
+                    "written": false,
+                    "route_forward": [
+                        "re-run analyze/list_nodes for fresh paths",
+                        "use locate with a line number or declaration name",
+                        "use read_node to confirm the addressed node"
+                    ]
+                }),
+            ),
+            NodePatchError::PathStale(_) => tool_error_with_data(
+                format!("{err}"),
+                "E_PATH_STALE",
+                json!({"node_path": node_path, "written": false}),
+            ),
+            NodePatchError::OutsideNode {
+                node_path,
+                inside_occurrences,
+                outside_occurrences,
+            } => tool_error_with_data(
+                format!("{err}"),
+                "E_PATCH_OUTSIDE_NODE",
+                json!({
+                    "node_path": node_path,
+                    "inside_occurrences": inside_occurrences,
+                    "outside_occurrences": outside_occurrences,
+                    "written": false,
+                    "route_forward": [
+                        "narrow `find` so it matches only inside the addressed node",
+                        "use quick_replace for a file-wide literal replacement",
+                        "use edit_node with the complete new node content when replacing the whole node"
+                    ]
+                }),
+            ),
+            NodePatchError::MatchCountMismatch {
+                node_path,
+                expected,
+                actual,
+            } => tool_error_with_data(
+                format!("{err}"),
+                "E_TEXT_MATCH_COUNT",
+                json!({
+                    "node_path": node_path,
+                    "expected": expected,
+                    "actual": actual,
+                    "written": false
+                }),
+            ),
+            NodePatchError::Identical { node_path } => tool_error_with_data(
+                format!("{err}"),
+                "E_TEXT_IDENTICAL_REPLACEMENT",
+                json!({"node_path": node_path, "old_equals_new": true, "written": false}),
+            ),
+            NodePatchError::InvalidInput(_) => tool_error_with_data(
+                format!("{err}"),
+                "E_DECLARED_ARGUMENTS",
+                json!({"written": false}),
+            ),
+            NodePatchError::EditRejected { message, verdict } => {
+                let recovery = format!(
+                        "Recovery, cheapest first: (a) `read_node` on {node_path:?} to confirm the node is the one you mean; (b) `locate` with the LINE or DECLARATION NAME; (c) `preview_edit` to see the diff before writing. Paths are POSITIONS and shift when earlier nodes change."
+                    );
+                let mut data = json!({"written": false});
+                if let Some(v) = verdict {
+                    data["edit_verdict"] = v.clone();
+                }
+                tool_error_with_data(
+                    format!("Patch rejected: {message}\n\n{recovery}"),
+                    "E_EDIT_REJECTED",
+                    data,
+                )
+            }
+            NodePatchError::CompositeRejected { detail } => tool_error_with_data(
+                format!("{err}"),
+                "E_EDIT_REJECTED",
+                json!({"composite": true, "detail": detail, "written": false}),
+            ),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn handle_edit_node_patch_mcp(
+        state: Arc<AppState>,
+        file_path: &str,
+        node_path: &str,
+        find: &str,
+        replace: &str,
+        expected_matches: usize,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        include_diff: bool,
+    ) -> Value {
+        let mut writer = match GnawTreeWriter::new(file_path) {
+            Ok(w) => w,
+            Err(e) => return open_error(file_path, &e),
+        };
+        let exec = match crate::core::patch::execute_node_patch(
+            &mut writer,
+            node_path,
+            find,
+            replace,
+            expected_matches,
+            preview,
+            expect_name,
+            expect_kind,
+        ) {
+            Ok(exec) => exec,
+            Err(err) => {
+                bump_duplex_metric(&state.project_root, "rejected");
+                return node_patch_error_value(&err, node_path);
+            }
+        };
+        let diff = generate_diff_string(&exec.before_source, &exec.after_source);
+        let node_hash = if exec.written {
+            json!(exec.node_content_hash)
+        } else {
+            json!(null)
+        };
+        if exec.preview {
+            return tool_success(
+                    format!(
+                        "edit_node_patch preview (nothing written): node {} — {} occurrence(s) in the patch; {} line(s) removed, {} added.{}",
+                        exec.node_path,
+                        exec.occurrences,
+                        exec.changed_removed,
+                        exec.changed_added,
+                        if include_diff {
+                            format!("\n{}", diff_for_text(&diff, 1200))
+                        } else {
+                            format!(
+                                "\nDiff omitted (`include_diff:false`) — {} lines, {} bytes. Use the `diff` tool or read the file for the full diff.",
+                                diff.lines().count(),
+                                diff.len()
+                            )
+                        }
+                    ),
+                    Some(json!({
+                        "ok": true,
+                        "preview": true,
+                        "written": false,
+                        "node_path": exec.node_path,
+                        "new_node_path": exec.new_node_path,
+                        "node_hash": node_hash,
+                        "node_content_hash": node_hash,
+                        "changed_lines": { "added": exec.changed_added, "removed": exec.changed_removed },
+                        "occurrences": exec.occurrences,
+                        "expected_matches": expected_matches,
+                        "validation": exec.validation,
+                        "transaction_id": exec.transaction_id,
+                        "verified": exec.verified,
+                        "bytes_changed": exec.bytes_changed,
+                        "preexisting_duplicates": exec.preexisting_duplicates,
+                        "diff": if include_diff { json!(diff) } else { json!(null) },
+                        "diff_omitted": !include_diff
+                    })),
+                );
+        }
+        bump_duplex_metric(&state.project_root, "validated");
+        bump_duplex_metric(&state.project_root, "applied");
+        let pulse = generate_pulse(state, file_path, &exec.new_node_path);
+        let header = format!(
+                "Node patched: {} occurrence(s) replaced inside node {} ({} line(s) removed, {} added).",
+                exec.occurrences, exec.new_node_path, exec.changed_removed, exec.changed_added
+            );
+        let diff_text = if include_diff {
+            format!("\n{}", diff_for_text(&diff, 1200))
+        } else {
+            format!(
+                    "\nDiff omitted (`include_diff:false`) — {} lines, {} bytes. Use the `diff` tool or read the file for the full diff.",
+                    diff.lines().count(),
+                    diff.len()
+                )
+        };
+        attach_impact(
+            tool_success_with_pulse(
+                format!("{header}{diff_text}"),
+                Some(json!({
+                    "ok": true,
+                    "preview": false,
+                    "written": true,
+                    "node_path": exec.node_path,
+                    "new_node_path": exec.new_node_path,
+                    "node_hash": node_hash,
+                    "node_content_hash": node_hash,
+                    "changed_lines": { "added": exec.changed_added, "removed": exec.changed_removed },
+                    "occurrences": exec.occurrences,
+                    "expected_matches": expected_matches,
+                    "validation": exec.validation,
+                    "transaction_id": exec.transaction_id,
+                    "verified": exec.verified,
+                    "bytes_changed": exec.bytes_changed,
+                    "preexisting_duplicates": exec.preexisting_duplicates,
+                    "diff": if include_diff { json!(diff) } else { json!(null) },
+                    "diff_omitted": !include_diff
+                })),
+                pulse,
+            ),
+            &writer,
+        )
     }
 }
 

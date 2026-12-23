@@ -369,6 +369,7 @@ pub mod label_manager;
 pub mod macro_dispatcher;
 pub mod pack;
 pub mod parse_cache;
+pub mod patch;
 pub mod project_root;
 pub mod report;
 pub mod restoration_engine;

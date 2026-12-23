@@ -993,6 +993,26 @@ enum Commands {
         #[arg(long, short = 'f')]
         format: Option<String>,
     },
+    /// Patch a literal substring INSIDE one AST node (find/replace scoped to the node)
+    EditNodePatch {
+        file_path: String,
+        node_path: String,
+        find: String,
+        replace: String,
+        /// Exact number of `find` occurrences inside the node (explicit; default 1)
+        #[arg(long, default_value_t = 1)]
+        expected_matches: usize,
+        #[arg(short, long)]
+        preview: bool,
+        /// Stale-path guard: expected identifier of the node at node_path
+        #[arg(long)]
+        expect_name: Option<String>,
+        /// Stale-path guard: expected tree-sitter kind of the node at node_path
+        #[arg(long)]
+        expect_kind: Option<String>,
+        #[arg(long, default_value_t = true)]
+        include_diff: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1126,6 +1146,30 @@ impl Cli {
         declared.mechanism = Some("cli".to_string());
         crate::core::attribution::set_process_attribution(declared);
         match self.command {
+            Commands::EditNodePatch {
+                file_path,
+                node_path,
+                find,
+                replace,
+                expected_matches,
+                preview,
+                expect_name,
+                expect_kind,
+                include_diff,
+            } => {
+                let preview = preview || global_dry_run;
+                Self::handle_edit_node_patch(
+                    &file_path,
+                    &node_path,
+                    &find,
+                    &replace,
+                    expected_matches,
+                    preview,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    include_diff,
+                )?;
+            }
             Commands::Analyze {
                 paths,
                 format: _fmt,
@@ -7756,6 +7800,71 @@ Use without --preview to apply the clone"
         println!("  System is ready for agentic surgical operations.");
         println!();
 
+        Ok(())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn handle_edit_node_patch(
+        file_path: &str,
+        node_path: &str,
+        find: &str,
+        replace: &str,
+        expected_matches: usize,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        include_diff: bool,
+    ) -> Result<()> {
+        let mut writer = GnawTreeWriter::new(file_path)?;
+        let exec = crate::core::patch::execute_node_patch(
+            &mut writer,
+            node_path,
+            find,
+            replace,
+            expected_matches,
+            preview,
+            expect_name,
+            expect_kind,
+        )?;
+        if preview {
+            if include_diff {
+                print_diff(&exec.before_source, &exec.after_source);
+            } else {
+                println!(
+                    "Diff omitted (--include-diff false) — {} line(s) changed in preview.",
+                    exec.changed_added + exec.changed_removed
+                );
+            }
+            println!(
+                    "✓ edit_node_patch preview (nothing written) — {} occurrence(s) in node {}\n  changed_lines: +{} / -{}\n  validation: {}",
+                    exec.occurrences,
+                    exec.node_path,
+                    exec.changed_added,
+                    exec.changed_removed,
+                    exec.validation
+                );
+            return Ok(());
+        }
+        if include_diff {
+            print_diff(&exec.before_source, &exec.after_source);
+        }
+        println!(
+                "✓ edit_node_patch applied (txn {})\n  node_path: {}\n  new_node_path: {}\n  occurrences: {}\n  changed_lines: +{} / -{}\n  node_hash: {}\n  validation: {}\n  verified: {}",
+                exec.transaction_id.clone().unwrap_or_default(),
+                exec.node_path,
+                exec.new_node_path,
+                exec.occurrences,
+                exec.changed_added,
+                exec.changed_removed,
+                exec.node_content_hash,
+                exec.validation,
+                exec.verified
+            );
+        if !exec.preexisting_duplicates.is_empty() {
+            eprintln!(
+                    "⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by this patch, not blocking it): {}",
+                    exec.preexisting_duplicates.join("; ")
+                );
+        }
         Ok(())
     }
 }
