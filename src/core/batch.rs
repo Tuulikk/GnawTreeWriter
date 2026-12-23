@@ -391,6 +391,23 @@ impl Batch {
                                     file
                                 );
                             }
+                            let (removed, added) =
+                                crate::core::text_edit::TextReplacement::line_diff_counts(
+                                    src, &replaced,
+                                );
+                            if added > removed {
+                                anyhow::bail!(
+                                    "replace_text: additive replacement refused — would add {} \
+                                     line(s) while removing {} in {} (net +{}); use edit_node for \
+                                     a named node, insert_node/semantic_insert for a structural \
+                                     insert, semantic_edit for intent, or quick_insert only for \
+                                     a literal unique line anchor — the whole batch is refused",
+                                    added,
+                                    removed,
+                                    file,
+                                    added.saturating_sub(removed)
+                                );
+                            }
                             replaced
                         }
                         _ => unreachable!("every non-text op maps to an EditOperation"),
@@ -1158,6 +1175,53 @@ mod tests {
             }],
         };
         assert!(batch.apply().is_err(), "0 occurrences must be an error");
+        Ok(())
+    }
+
+    /// Batch replace_text shares the quick_replace additive gate: net line
+    /// growth refuses the whole batch before any file is written.
+    #[test]
+    fn replace_text_additive_growth_refuses_the_whole_batch() -> Result<()> {
+        let tmp = tempdir()?;
+        let a = tmp.path().join("a.rs");
+        let b = tmp.path().join("b.rs");
+        fs::write(&a, "fn a() {}\n")?;
+        fs::write(&b, "fn b() {}\n")?;
+        let before_a = fs::read_to_string(&a)?;
+        let before_b = fs::read_to_string(&b)?;
+        let batch = Batch {
+            description: Some("additive replace".into()),
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            operations: vec![
+                BatchOp::ReplaceText {
+                    file: a.to_string_lossy().to_string(),
+                    old_string: "fn a() {}".into(),
+                    new_string: "fn a() {}\nfn a2() {}".into(),
+                    expected_matches: Some(1),
+                },
+                BatchOp::ReplaceText {
+                    file: b.to_string_lossy().to_string(),
+                    old_string: "fn b() {}".into(),
+                    new_string: "fn b2() {}".into(),
+                    expected_matches: Some(1),
+                },
+            ],
+        };
+        let err = batch.apply().expect_err("additive replace must refuse");
+        let msg = err.to_string();
+        assert!(msg.contains("additive replacement refused"), "got: {msg}");
+        assert_eq!(
+            fs::read_to_string(&a)?,
+            before_a,
+            "refused batch must leave the first file untouched"
+        );
+        assert_eq!(
+            fs::read_to_string(&b)?,
+            before_b,
+            "refused batch must leave the sibling file untouched"
+        );
         Ok(())
     }
 

@@ -3002,7 +3002,7 @@ Use --no-preview to write batch file"
                 crate::core::code_index::check_index(Path::new(path), &committed, &opts, fix)?;
             if res.ok {
                 println!(
-                    "✓ code-index aktuell: {} (body-hash + färsk render stämmer)",
+                    "✓ code-index up to date: {} (body-hash + fresh render match)",
                     committed.display()
                 );
                 return Ok(());
@@ -3012,12 +3012,12 @@ Use --no-preview to write batch file"
             }
             if res.fixed {
                 println!(
-                    "→ omskriven: {} — kör --check igen för att bekräfta",
+                    "→ rewritten: {} — run --check again to confirm",
                     committed.display()
                 );
                 return Ok(());
             }
-            eprintln!("  hint: gnawtreewriter code-index --fix skriver om artefakten");
+            eprintln!("  hint: gnawtreewriter code-index --fix rewrites the artifact");
             return Err(anyhow::anyhow!(
                 "code-index check failed: {}",
                 res.failures.join("; ")
@@ -3028,25 +3028,27 @@ Use --no-preview to write batch file"
                 Ok(run) => {
                     let s = &run.stats;
                     eprintln!(
-                        "code-index db: {} filer · {} parsade · {} återanvända · {} borttagna{}",
+                        "code-index db: {} files · {} parsed · {} reused · {} removed{}",
                         s.files_total,
                         s.files_parsed,
                         s.files_reused,
                         s.files_removed,
                         if s.full_rebuild {
-                            " · helombyggnad (generation ändrad)"
+                            " · full rebuild (generation changed)"
                         } else {
                             ""
                         }
                     );
                     for n in &run.notices {
-                        eprintln!("notis: {n}");
+                        eprintln!("notice: {n}");
                     }
                     (run.doc, Some(run.stats), run.notices)
                 }
                 Err(e) if crate::core::code_index_db::is_busy_error(&e) => {
                     // P5: contend, degrade — the operation must still succeed.
-                    eprintln!("varning: code-index-databasen upptagen — kör direktläget utan DB");
+                    eprintln!(
+                        "warning: code-index database is busy — running the direct mode without DB"
+                    );
                     (
                         crate::core::code_index::generate_index(Path::new(path), &opts)?,
                         None,
@@ -3115,7 +3117,7 @@ Use --no-preview to write batch file"
                     .unwrap_or_else(|| "code-index.md".to_string());
                 std::fs::write(&file, &doc).with_context(|| format!("writing {file}"))?;
                 let lines = doc.lines().count();
-                println!("code-index skriven: {} ({} rader)", file, lines);
+                println!("code-index written: {} ({} lines)", file, lines);
             }
             None => println!("{}", doc),
         }
@@ -3186,7 +3188,7 @@ fi
         if uninstall {
             if !existing.contains(Self::HOOK_BEGIN) {
                 println!(
-                    "inget gnawtreewriter-block i {} — inget att ta bort",
+                    "no gnawtreewriter block in {} — nothing to remove",
                     hook_file.display()
                 );
                 return Ok(());
@@ -3214,12 +3216,12 @@ fi
             if meaningful {
                 std::fs::write(&hook_file, stripped)?;
                 println!(
-                    "block borttaget: {} (övrigt innehåll bevarat)",
+                    "block removed: {} (rest of the content preserved)",
                     hook_file.display()
                 );
             } else {
                 std::fs::remove_file(&hook_file)?;
-                println!("block + tom hook borttagen: {}", hook_file.display());
+                println!("block + empty hook removed: {}", hook_file.display());
             }
             return Ok(());
         }
@@ -3262,7 +3264,7 @@ fi
             "✓ post-commit-hook installerad: {} — refreshar store + markdown efter varje commit (staggar ALDRIG; p4: per-clone, explicit)",
             hook_file.display()
         );
-        println!("  ta bort med: gnawtreewriter code-index --uninstall-hook");
+        println!("  remove with: gnawtreewriter code-index --uninstall-hook");
         Ok(())
     }
 
@@ -7051,7 +7053,7 @@ Use without --preview to apply the clone"
             "🔬 Doctor checks: parsers, backup integrity, transaction log".bold()
         );
         println!(
-            "Nivå: {} (bas alltid; struktur = store/graf; semantik = bge-base installerad — verktyg degraderar och namnger sin nivå)",
+            "Level: {} (baseline always; structure = store/graph; semantics = bge-base installed — tools degrade and name their level)",
             report.capability
         );
         // Which features the model actually gates — the single question users
@@ -7062,7 +7064,7 @@ Use without --preview to apply the clone"
             let free = crate::core::capabilities::first_model_row();
             let total = crate::core::capabilities::CAPABILITIES.len();
             println!(
-                "Modellgräns: {} av {} funktioner körs helt utan modell (L3-embedder = bge-base 768, inte ModernBERT) — `gnawtreewriter capabilities` för tabellen",
+                "Model boundary: {} of {} functions run entirely without a model (L3 embedder = bge-base 768, not ModernBERT) — see `gnawtreewriter capabilities` for the table",
                 free, total
             );
         }

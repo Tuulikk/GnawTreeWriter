@@ -176,7 +176,7 @@ impl BlueprintEngine {
             md.push_str(&format!("- ✅ `{}`\n", ep));
         }
 
-        md.push_str("\n---\n*Gnag vidare! Allting är relativt.*");
+        md.push_str("\n---\n*Keep gnawing! Everything is relative.*");
         md
     }
 }

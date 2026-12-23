@@ -1336,7 +1336,7 @@ pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun> {
     let mut artifact_notices = Vec::new();
     if index_root != root {
         notices.push(format!(
-            "indexroten normaliserad till git-toplevel: {}",
+            "index root normalized to git toplevel: {}",
             index_root.display()
         ));
     }
@@ -1356,13 +1356,13 @@ pub fn generate_with_db(root: &Path, opts: &CodeIndexOptions) -> Result<DbRun> {
     let source =
         std::env::var("GTW_CODE_INDEX_SOURCE").unwrap_or_else(|_| "refresh_manual".to_string());
     if let Err(e) = record_revision(&mut conn, &index_root, &source, &stats.relation_deltas) {
-        notices.push(format!("revisionspost kunde inte skrivas: {e:#}"));
+        notices.push(format!("revision record could not be written: {e:#}"));
     }
     // Freshness sweep after the revision: prose claims are facts-checked
     // against the NEW store state (fresh / stale / invalid — D9-family
     // semantics, reports never gates).
     if let Err(e) = sweep_prose_freshness(&mut conn) {
-        notices.push(format!("prosa-färskhet kunde inte uppdateras: {e:#}"));
+        notices.push(format!("prose freshness could not be updated: {e:#}"));
     }
     let doc = render(&conn, &index_root, opts, &artifact_notices)?;
     Ok(DbRun {

@@ -1472,7 +1472,7 @@ fn integration_mcp_instructions_listed() {
     // only checked PRESENCE. A number in the docs that nobody verifies is the
     // same class as a generated file citing its own creation rev — it looks
     // authoritative and is stale. Pin it to the registry.
-    let expected = format!("{} GTW-verktyg", names.len());
+    let expected = format!("{} GTW tools", names.len());
     assert!(
         doc.contains(&expected),
         "GTW_INSTRUCTIONS.md must state the registry size: expected a line containing \

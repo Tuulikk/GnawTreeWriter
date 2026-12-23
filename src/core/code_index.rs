@@ -440,9 +440,10 @@ pub(crate) fn render_doc(
         env!("CARGO_PKG_VERSION"),
     ));
     head.push_str(
-        "> Återskapa: `gnawtreewriter code-index <root> -o code-index.md --intro <introfil>`\n",
+        "> Rebuild: `gnawtreewriter code-index <root> -o code-index.md --intro <intro-file>`\n",
     );
-    head.push_str("> Inaktuellt om `code-index --check` failar — kör om kommandot, redigera ALDRIG det genererade innehållet för hand.\n> Merge-konflikt i code-index.md: tag valfri sida och kör om verktyget — hand-merga aldrig (P3).\n");
+    head.push_str("> Stale if `code-index --check` fails — re-run the command; NEVER edit the generated content by hand.\n> Merge conflict in code-index.md: take either side and re-run the tool — never hand-merge (P3).\n"
+);
 
     // Body: everything from the first "## " section — the hash-gated part
     // (review decision #6). Built separately so the header can carry the
@@ -450,7 +451,7 @@ pub(crate) fn render_doc(
     let mut body = String::new();
 
     // Tree section — directories that contain included files.
-    body.push_str("## Träd\n\n```\n");
+    body.push_str("## Tree\n\n```\n");
     let mut by_dir: BTreeMap<String, Vec<&FileIndex>> = BTreeMap::new();
     for f in indexed {
         let dir = match f.path.rfind('/') {
@@ -463,7 +464,11 @@ pub(crate) fn render_doc(
         body.push_str(&format!("{dir}/\n"));
         for f in fs {
             let name = f.path.rsplit('/').next().unwrap_or(&f.path);
-            body.push_str(&format!("  {name} ({} rader)\n", f.lines));
+            body.push_str(&format!(
+                "  {name} ({} lines)
+",
+                f.lines
+            ));
         }
     }
     body.push_str("```\n\n");
@@ -478,9 +483,13 @@ pub(crate) fn render_doc(
         }
         for f in fs {
             let name = f.path.rsplit('/').next().unwrap_or(&f.path);
-            body.push_str(&format!("### {name} ({} rader)\n", f.lines));
+            body.push_str(&format!(
+                "### {name} ({} lines)
+",
+                f.lines
+            ));
             if f.items.is_empty() {
-                body.push_str("_(inga toppnivå-items)_\n");
+                body.push_str("_(no top-level items)_\n");
             }
             for item in &f.items {
                 body.push_str(&format!(
@@ -502,13 +511,15 @@ pub(crate) fn render_doc(
 
     if !unknown_intros.is_empty() {
         body.push_str(&format!(
-            "> ⚠ intros utan sektion (stale/typo — ingen effekt): {}\n",
+            "> ⚠ intros without a section (stale/typo — no effect): {}
+",
             unknown_intros.join(", ")
         ));
     }
     if !warned_files.is_empty() {
         body.push_str(&format!(
-            "> ⚠ {} fil(er) med syntaxvarning (partiell AST, items kan saknas):\n",
+            "> ⚠ {} file(s) with syntax warnings (partial AST; items may be missing):
+",
             warned_files.len()
         ));
         for w in warned_files {

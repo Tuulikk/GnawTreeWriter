@@ -14,10 +14,8 @@ description: >-
   code", "where is X implemented", "file structure", "batch edit",
   "fix bug", "implement feature", "refactor", "rename", "undo edit", "GTW", "gnawtreewriter",
   "what breaks if I change", "who calls this", "dependency cycles", "code index",
-  "which files matter", "blast radius",
-  "ändra en funktion", "var är X implementerat", "struktur på filen", "vad påverkas om jag ändrar",
-  "vem anropar", "beroenden", "lint", "doctor", "markdown", "edit docs",
-  "readme", "ändra dokument", "ändra readme", "dokumentsektion". Prefer
+  "which files matter", "blast radius", "lint", "doctor", "markdown", "edit docs",
+  "readme". Prefer
   GTW tools over plain text editing when the target is code or a parsed
   document (Markdown sections are addressable by their heading text).
 ---
@@ -36,7 +34,7 @@ You are an expert in using **GnawTreeWriter** for surgical, AST-based code editi
 6. **Semantic search**: prefer `sense` over `grep` when the project is indexed — then confirm with `read_node` (one cheap read beats re-searching)
 7. **Structure before meaning**: `code_index` answers *where code sits and what depends on what* in ONE call; `sense` answers *what it means*; `grep` answers neither well. If you are about to grep to find a file or a dependency, use the index instead.
 8. **Guard a reused path**: a numeric node path is a POSITION and shifts on every insert/delete. Pass `expect_name` (MCP) / `--expect-name <name>` (CLI) when the path came from an earlier call — GTW then REJECTS a stale path instead of silently editing the wrong node.
-9. **Edit route — default order (2026-12-20)**: named node/block → `edit_node` (with `expect_name`/`expect_kind`); structural insert → `insert_node` (`after_node`/`after_name`); intent without a path → `semantic_edit`/`semantic_insert`; multi-file/multi-step → `batch`; Markdown sections → locate heading → `edit_node`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — literal, unique anchors only (a one-line swap with `expected_matches`), NEVER the default for blocks, document sections, or multi-line rewrites. A structural change through a text anchor is the wrong route even when the gates pass.
+9. **Edit route — default order (2026-12-20)**: named node/block → `edit_node` (with `expect_name`/`expect_kind`); structural insert → `insert_node` (`after_node`/`after_name`); intent without a path → `semantic_edit`/`semantic_insert`; multi-file/multi-step → `batch`; Markdown sections → locate heading → `edit_node`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — literal, unique anchors only (a one-line swap with `expected_matches`), NEVER the default for blocks, document sections, or multi-line rewrites. A structural change through a text anchor is the wrong route even when the gates pass. `quick_replace` refuses a replacement that adds more lines than it removes (`E_QUICK_REPLACE_ADDITIVE`) — that is an insertion: use `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` for a literal, unique line anchor.
 
 ## 🧰 HOW TO CALL GTW (pick your host row — read this first!)
 
@@ -80,7 +78,7 @@ const preview = await tools.gnawtreewriter.preview_edit({ file_path: "a.rs", nod
   Reconnected tools appear in the NEXT session — until then use the CLI binary
   (`gnawtreewriter <command>`, same tool names in CLI form), which bypasses Code Mode
   entirely and always works.
-- **Char-boundary panic (å/ä/ö in the message)? Check the RUNNING binary's age first** —
+- **Char-boundary panic (multi-byte characters in the message)? Check the RUNNING binary's age first** —
   `gnawtreewriter --version` + `ls -l ~/.cargo/libexec/gnawtreewriter` vs the repo
   CHANGELOG. A stale installed binary can predate released UTF-8 fixes: on 2026-10-28
   a 0.18.0 daemon kept a bug alive for 3 weeks after it was fixed in source (the panic's
@@ -128,11 +126,11 @@ column is the fallback when the MCP namespace is missing.
 | "How big is this codebase?" | `stats` → `gnawtreewriter stats` | `stats {}` → files/lines/tokens/languages + largest files |
 | Plain-language explanation | `explain` / `investigate` (mamba build) | `explain {"file_path": "src/core/batch.rs", "node": "1.2"}` |
 | Find text inside one file | `search_nodes` → `search <file> "<pattern>"` | `search_nodes {"file_path": "cli.rs", "pattern": "handle_lint"}` |
-| Mechanical text swap, all occurrences (text-level FLOOR — for named blocks prefer locate+edit_node; wrong ROUTE for big rewrites: > ~60 lines in one call, or ≥ 3 quick_edits piling up on one file → `edit_node`/`insert_node`/`semantic_edit`, multi-step → `batch`; `quick_insert` is NOT the automatic alternative — only for literal, unique line anchors) | `quick_replace` → `quick-replace` — FAILS LOUD on no-match | `quick_replace {"file_path": "f.rs", "old_string": "old", "new_string": "new", "expected_matches": 1}` — the answer names the enclosing node + fresh path |
+| Mechanical text swap, all occurrences (text-level FLOOR — for named blocks prefer locate+edit_node; wrong ROUTE for big rewrites: > ~60 lines in one call, or ≥ 3 quick_edits piling up on one file → `edit_node`/`insert_node`/`semantic_edit`, multi-step → `batch`; `quick_insert` is NOT the automatic alternative — only for literal, unique line anchors; REFUSES net line growth with `E_QUICK_REPLACE_ADDITIVE`) | `quick_replace` → `quick-replace` — FAILS LOUD on no-match or additive growth | `quick_replace {"file_path": "f.rs", "old_string": "old", "new_string": "new", "expected_matches": 1}` — the answer names the enclosing node + fresh path |
 | Which tool fits this situation? (no skill loaded) | `guide` | `guide {"situation": "undo a bad edit"}` → {when, tool, example} |
-| Is this file safe to edit? (syntax gate) | `validate` → `gnawtreewriter validate <file>` | `validate {"file_path": "src/main.rs"}` → {valid, nodes} eller E_STRICT_PARSE |
-| Verify exactly what changed after a write | `diff` (samma kärna som `gnaw-diff`) | `diff {"old_file": "before.rs", "new_file": "src/lib.rs"}` |
-| Show what undo WOULD revert first | `undo {preview: true}` | `undo {"steps": 1, "preview": true}` → operations-lista, noll ändringar |
+| Is this file safe to edit? (syntax gate) | `validate` → `gnawtreewriter validate <file>` | `validate {"file_path": "src/main.rs"}` → {valid, nodes} or E_STRICT_PARSE |
+| Verify exactly what changed after a write | `diff` (same core as `gnaw-diff`) | `diff {"old_file": "before.rs", "new_file": "src/lib.rs"}` |
+| Show what undo WOULD revert first | `undo {preview: true}` | `undo {"steps": 1, "preview": true}` → operations list, zero changes |
 | **"Where does code sit?"** / what's in this module | `code_index` (query) → `code-index <root>` | `code_index {"mode": "query", "kind": "items", "path_prefix": "src/core"}` |
 | **"What breaks if I change X?"** | `code_index kind=impact` → `code-index <root> --impact <name>` | `code_index {"mode": "query", "kind": "impact", "symbol": "parse_file", "depth": 3}` |
 | Are there dependency cycles? | `code_index kind=cycles` → `code-index <root> --cycles` | `code_index {"mode": "query", "kind": "cycles", "depth": 20}` |
@@ -221,6 +219,7 @@ flat score when these flag it — adjust the query or fall back.
 | Error | What it means / do |
 |---|---|
 | `search text not found … nothing was written` | quick-replace no-match — re-read the file (it changed, e.g. fmt) and retry. Zero bytes touched. |
+| `E_QUICK_REPLACE_ADDITIVE` (`additive replacement refused …`) | the replacement adds more lines than it removes — that is an insertion, not a literal replacement; nothing written (also on preview). Use `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` only for a literal, unique line anchor |
 | `Node not found at path` | file changed — `analyze`/`list` again for fresh paths |
 | `Validation failed` | your code has syntax errors; the message carries language-specific tips — fix, don't force |
 | `unknown rule id …` | typo or rule not loaded — `rules list` / `gnawtreewriter rules list` |
@@ -232,7 +231,7 @@ flat score when these flag it — adjust the query or fall back.
 
 ## 🔧 MCP tool reference (core)
 
-Full schemas via `tools/list` — every description carries VAD/NÄR/RETURNERAR/EXEMPEL. Core set:
+Full schemas via `tools/list` — every description carries WHAT/WHEN/RETURNS/EXAMPLE. Core set:
 
 ```
 analyze {"file_path"}            list_nodes {"file_path", "filter"?, "max_depth"?}

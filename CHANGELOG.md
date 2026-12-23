@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Added — quick_replace refuses additive replacements; English warning policy (2026-12-23)
+
+`quick_replace` (MCP, CLI, and batch `replace_text`) now refuses a replacement
+that adds more lines than it removes (`E_QUICK_REPLACE_ADDITIVE`) — net growth is
+an insertion, not a literal replacement. The gate runs on apply AND preview and
+names the right tools (`edit_node`, `insert_node`/`semantic_insert`,
+`semantic_edit`, `quick_insert` only for a literal unique line anchor, `batch`
+for multi-step changes). Nothing is written on refusal; `lines_added` /
+`lines_removed` ride with the MCP error data.
+
+Existing quick_replace usage warnings and CLI/MCP messages translated to English.
+`SKILL.md`, `GTW_INSTRUCTIONS.md`, and the AGENTS.md language rule now state that
+all durable artifacts are English (live conversation may stay Swedish). Remaining
+Swedish comments/docs/release notes and the GTW addon policy texts are tracked for
+the follow-up language sweep.
+
 ### Fixed — insert_node after_node i markdown: toppnivå-punkt nästades / sektionsposition efter nästa rubrik (2026-12-20)
 
 Två live-rapporter (2026-12-07 Motor2-sektion, 2026-12-20 listpunkt) hade samma

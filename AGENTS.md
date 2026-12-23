@@ -1608,35 +1608,38 @@ All features available as MCP tools: `compress`, `pack`, `curate`
 
 ---
 
-## Språkregel — kod och JSON på engelska (övergångsregel, BINDANDE, 2026-10-09)
+## Language rule — English for every durable artifact (BINDING)
 
-> Användaren (2026-10-09): "kod + JSON-nycklar på engelska, bara samtal på
-> svenska" — regeln har gällt i praktiken men var aldrig nedskriven.
+The operator clarified (2026-12-23): the preference to speak Swedish applies
+**only to live conversation**. Everything written to disk in this repository
+— code, identifiers, comments, warnings, error messages, CLI/MCP descriptions,
+docs, skills, instructions, issue logs, changelogs, test messages — must be in
+English. The earlier wording "code + JSON in English, only conversation in
+Swedish" was misread as "all human prose follows the session language"; that
+is the opposite of the intent, and it makes the work harder to share and
+recognize outside the Swedish-speaking context.
 
-**Övergångsregeln (bryt inte befintligt i onödan):**
-
-1. **Nytt innehåll på engelska.** Ny kod, nya identifierare, nya kommentarer,
-   nya JSON-nycklar, nya config-/API-fält, nya loggmeddelanden skrivs på
-   engelska.
-2. **Fixar som ändå görs skrivs om på engelska.** Rör du befintlig svensk
-   kod/kommentar/nyckel av annan anledning → den delen skrivs på engelska i
-   SAMMA ändring. Ingen separat språk-sweep krävs eller görs.
-3. **Nyckel-strukturer är atomära.** I en struktur av nycklar (JSON-output,
-   wire-format, event-fält, DB-kolumner) kan enskilda nycklar INTE byta
-   språk var för sig — en fix som rör en av dem kan inte bara engelska den.
-   Antingen skrivs HELA strukturen om till engelska (brytande ändring —
-   alla konsumenter uppdateras i samma ändring), eller fortsätter den på
-   svenska (då är dess nycklar frusna; NYA fält i SAMMA struktur följer
-   samma språk). Inga blandade strukturer.
-4. **ASCII i kod och JSON.** å/ä/ö (och övriga multi-byte-tecken) i
-   identifierare, JSON-nycklar och maskinläst strängdata ska ersättas med
-   ASCII när de påträffas — de är bränslet i char-boundary-panik-klassen
-   (Motor2 §28.2, sex återkomster). ASCII-text tål byte-slicing; åäö-text
-   gör inte det. Ny slice på text → char-säker klippning
-   (`chars().take()`-mönstret).
-5. **Mänsklig prosa undantas.** Samtal och dokument (planer, handover,
-   AGENTS.md) följer sessionens språk — regeln gäller kod, JSON-nycklar
-   och maskinläst data, inte mänsklig text.
+1. **All new content in English.** New code, identifiers, comments, warnings,
+   errors, JSON keys, config/API fields, log lines, docs, skills and tests are
+   written in English.
+2. **Existing Swedish touched by a change is rewritten in English in the same
+   change.** Do not add a separate language sweep just for its own sake; the
+   next substantive pass over a surface translates what it touches.
+3. **Key structures are atomic.** In a structure of keys (JSON output,
+   wire-format, event fields, DB columns) individual keys cannot switch
+   language on their own. Either rewrite the WHOLE structure to English
+   (breaking change — update every consumer in the same change), or keep it on
+   Swedish (its keys are frozen; NEW fields in the SAME structure follow the
+   same language). Never mix languages in one structure.
+4. **ASCII in code and JSON.** å/ä/ö (and other multi-byte characters) in
+   identifiers, JSON keys and machine-read string data should be replaced with
+   ASCII when encountered — they are the fuel of the char-boundary panic class
+   (Motor2 §28.2, six recurrences). ASCII text tolerates byte slicing; åäö
+   text does not. New slice on text → char-safe clipping
+   (`chars().take()` pattern).
+5. **Conversation only.** Live conversation may follow the operator's language
+   (Swedish or English); durable artifacts do not. Warnings and error messages
+   are product surface and are always English.
 
 ---
 

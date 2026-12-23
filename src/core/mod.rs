@@ -2368,12 +2368,12 @@ impl GnawTreeWriter {
     /// underlag. Parkerad uppföljning, se CHANGELOG 0.23.1.
     fn json_semantic_edit(&self, node_path: &str, new_content: &str) -> Result<String> {
         let mut root: serde_json::Value = serde_json::from_str(&self.source_code)
-            .map_err(|e| anyhow::anyhow!("JSON-edit: källfilen är inte giltig JSON: {e}"))?;
+            .map_err(|e| anyhow::anyhow!("JSON-edit: source file is not valid JSON: {e}"))?;
 
         // Tom path = roten (JsonParser ger roten id "").
         if node_path.is_empty() {
             let v = Self::json_new_value(new_content, true)
-                .ok_or_else(|| Self::json_content_error(new_content, "dokumentet (roten)"))?;
+                .ok_or_else(|| Self::json_content_error(new_content, "the document (root)"))?;
             return Ok(Self::json_render(&v));
         }
 
@@ -2387,7 +2387,7 @@ impl GnawTreeWriter {
             cursor = match cursor {
                 serde_json::Value::Object(map) => map.get_mut(*seg).ok_or_else(|| {
                     anyhow::anyhow!(
-                        "JSON-edit: segment {} ('{}') finns inte — pathen pekar ingenstans",
+                        "JSON-edit: segment {} ('{}') does not exist — the path points nowhere",
                         i + 1,
                         seg
                     )
@@ -2395,14 +2395,14 @@ impl GnawTreeWriter {
                 serde_json::Value::Array(arr) => {
                     let idx: usize = seg.parse().map_err(|_| {
                         anyhow::anyhow!(
-                            "JSON-edit: segment {} ('{}') är inte ett array-index",
+                            "JSON-edit: segment {} ('{}') is not an array index",
                             i + 1,
                             seg
                         )
                     })?;
                     arr.get_mut(idx).ok_or_else(|| {
                         anyhow::anyhow!(
-                            "JSON-edit: array-index {} utanför gränsen (segment {})",
+                            "JSON-edit: array index {} out of bounds (segment {})",
                             idx,
                             i + 1
                         )
@@ -2410,7 +2410,7 @@ impl GnawTreeWriter {
                 }
                 _ => {
                     return Err(anyhow::anyhow!(
-                        "JSON-edit: segment {} ('{}') går genom ett skalärt värde",
+                        "JSON-edit: segment {} ('{}') traverses a scalar value",
                         i + 1,
                         seg
                     ))
@@ -2431,25 +2431,25 @@ impl GnawTreeWriter {
             _ => false,
         };
         let new_value = Self::json_new_value(new_content, target_is_string)
-            .ok_or_else(|| Self::json_content_error(new_content, "noden"))?;
+            .ok_or_else(|| Self::json_content_error(new_content, "the node"))?;
 
         match cursor {
             serde_json::Value::Object(map) => {
                 if !map.contains_key(*last) {
                     return Err(anyhow::anyhow!(
-                        "JSON-edit: nyckeln '{}' finns inte i objektet — edit ändrar, den skapar inte (insert_node för tillägg)",
+                        "JSON-edit: key '{}' does not exist in the object — edit modifies, it does not create (use insert_node to add)",
                         last
                     ));
                 }
                 map.insert(last.to_string(), new_value);
             }
             serde_json::Value::Array(arr) => {
-                let idx: usize = last.parse().map_err(|_| {
-                    anyhow::anyhow!("JSON-edit: '{}' är inte ett array-index", last)
-                })?;
+                let idx: usize = last
+                    .parse()
+                    .map_err(|_| anyhow::anyhow!("JSON-edit: '{}' is not an array index", last))?;
                 if idx >= arr.len() {
                     return Err(anyhow::anyhow!(
-                        "JSON-edit: array-index {} utanför gränsen (längd {})",
+                        "JSON-edit: array index {} out of bounds (length {})",
                         idx,
                         arr.len()
                     ));
@@ -2458,7 +2458,7 @@ impl GnawTreeWriter {
             }
             _ => {
                 return Err(anyhow::anyhow!(
-                    "JSON-edit: föräldern till '{}' är ett skalärt värde",
+                    "JSON-edit: the parent of '{}' is a scalar value",
                     last
                 ))
             }
@@ -2481,9 +2481,9 @@ impl GnawTreeWriter {
 
     fn json_content_error(content: &str, target: &str) -> anyhow::Error {
         anyhow::anyhow!(
-            "JSON-edit: innehållet är inte giltig JSON och målet ({}) är inte en sträng-nod \
-             (sträng-noder tar ociterad text som literal; objekt/array/tal kräver giltig JSON: \
-             {{…}}, […], 42, true). Innehållet börjar med: '{}'",
+            "JSON-edit: content is not valid JSON and the target ({}) is not a string node \
+             (string nodes take unquoted text as a literal; objects/arrays/numbers require valid JSON: \
+             {{…}}, […], 42, true). The content begins with: '{}'",
             target,
             content.chars().take(40).collect::<String>()
         )
@@ -3882,8 +3882,8 @@ mod tests {
                 false,
             )
             .unwrap_err();
-        assert!(err.to_string().contains("inte giltig JSON"), "{err}");
-        assert!(err.to_string().contains("sträng-noder"), "{err}");
+        assert!(err.to_string().contains("not valid JSON"), "{err}");
+        assert!(err.to_string().contains("string nodes"), "{err}");
     }
 
     /// J1: nyckelordningen bevaras vid re-serialisering (preserve_order)
@@ -3942,7 +3942,7 @@ mod tests {
         // känner bara existerande noder) eller i den semantiska editen.
         let m = err.to_string();
         assert!(
-            m.contains("finns inte") || m.contains("Could not resolve"),
+            m.contains("does not exist") || m.contains("Could not resolve"),
             "okänd nyckel ska nekas högt: {m}"
         );
 
@@ -3958,7 +3958,7 @@ mod tests {
             .unwrap_err();
         let m = err.to_string();
         assert!(
-            m.contains("utanför gränsen") || m.contains("Could not resolve"),
+            m.contains("out of bounds") || m.contains("Could not resolve"),
             "utanför-gräns-index ska nekas högt: {m}"
         );
     }

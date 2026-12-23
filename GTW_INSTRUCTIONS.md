@@ -1,65 +1,70 @@
-GnawTreeWriter MCP-server är registrerad för alla OpenCode-sessioner.
-50 GTW-verktyg nås i OpenCode **endast via Code Mode** (`execute` + `search`) —
-direkta `gnawtreewriter_*`-anrop finns inte (sedan 2026-10-15). Saknas namespace
-`gnawtreewriter` i katalogen → servern är nere:
-`opencode api post /api/experimental/mcp/gnawtreewriter/connect`. Verktygen kommer
-tillbaka i **nästa** session; till dess gäller CLI-binären `gnawtreewriter`
-(samma kommandon, inget Code Mode-beroende).
+The GnawTreeWriter MCP server is registered for all OpenCode sessions.
+The 50 GTW tools are reachable in OpenCode **only through Code Mode**
+(`execute` + `search`) — direct `gnawtreewriter_*` calls do not exist
+(since 2026-10-15). If the `gnawtreewriter` namespace is missing from the
+catalog, the server is down:
+`opencode api post /api/experimental/mcp/gnawtreewriter/connect`. The tools
+return in the **next** session; until then the CLI binary `gnawtreewriter`
+is the fallback (same commands, no Code Mode dependency).
 
-## När GTW — inte edit
+## When GTW — not edit
 
-| Situation | Verktyg |
+| Situation | Tool |
 |---|---|
-| Ändra funktion/klass/namngivet block i AST-stödd fil (.rs .py .ts .tsx .js .jsx .go .java .c/.cpp .zig .php .css .qml m.fl.) | **GTW** (`edit_node`/`semantic_edit`) |
-| Strukturell insättning, rename, flytt, multi-fil batch | **GTW** (`insert_node`/`move_node`/`batch`) |
-| "Var är X implementerat?" utan filnamn | **GTW** (`sense`/`search_semantic`) |
-| Prosa (README, CHANGELOG, doc), comments-only-ändring | edit/write räcker |
-| Filtyp GTW inte stödjer | edit/write |
+| Change a function/class/named block in an AST-supported file (.rs .py .ts .tsx .js .jsx .go .java .c/.cpp .zig .php .css .qml etc.) | **GTW** (`edit_node`/`semantic_edit`) |
+| Structural insertion, rename, move, multi-file batch | **GTW** (`insert_node`/`move_node`/`batch`) |
+| "Where is X implemented?" without a filename | **GTW** (`sense`/`search_semantic`) |
+| Prose (README, CHANGELOG, docs), comments-only change | edit/write is enough |
+| File type GTW does not support | edit/write |
 
-> Kontraktstest `integration_mcp_instructions_listed`: alla registrerade verktyg
-> måste finnas bakticksade i listan nedan; nya verktyg läggs till här samtidigt.
+> Contract test `integration_mcp_instructions_listed`: every registered tool
+> must be backticked in the list below; new tools are added here at the same time.
 
-| Steg | Verktyg |
+| Step | Tool |
 |------|---------|
-| Orientera | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` |
-| Hitta | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` |
-| Läsa & claims | `read_node`, `explain`, `validate`, `describe`, `claims`, `describe_queue` |
-| Redigera | `edit_node`, `insert_node`, `move_node`, `delete_node`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff`, `batch`, `undo`, `redo` |
-| Semantisk redigering | `semantic_edit`, `semantic_insert` |
-| Skapa & laga | `scaffold`, `heal` |
-| Historik & status | `history`, `stats`, `doctor` |
-| AI-kontext | `compress`, `pack`, `curate`, `diff_since`, `save_state` |
-| Indexera | `index_project`, `index_entities`, `index_relations`, `code_index` |
-| Lint & regler | `lint`, `add_rule` |
-| Skanna | `claim_scan`, `island_scan` |
-| AI-rapporter | `get_semantic_report` |
+| Orient | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` |
+| Find | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` |
+| Read & claims | `read_node`, `explain`, `validate`, `describe`, `claims`, `describe_queue` |
+| Edit | `edit_node`, `insert_node`, `move_node`, `delete_node`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff`, `batch`, `undo`, `redo` |
+| Semantic editing | `semantic_edit`, `semantic_insert` |
+| Create & repair | `scaffold`, `heal` |
+| History & status | `history`, `stats`, `doctor` |
+| AI context | `compress`, `pack`, `curate`, `diff_since`, `save_state` |
+| Index | `index_project`, `index_entities`, `index_relations`, `code_index` |
+| Lint & rules | `lint`, `add_rule` |
+| Scan | `claim_scan`, `island_scan` |
+| AI reports | `get_semantic_report` |
 
-## Kärnprinciper
+## Core principles
 
-- **Redigera via AST-nod, aldrig "första träffen" av en sträng.** Nod-sökvägar är
-  stabla (radnummer förskjuts vid varje redigering); syntax valideras FÖRE skrivning.
-- **Diagnostik kedja:** `get_skeleton`/`analyze` → `sense`/`search_nodes` →
-  `read_node` → `preview_edit` (vid risk) → `edit_node`/`semantic_edit` →
-  verifiera (`cargo check`/test) → `undo` vid fel. Gissa aldrig radnummer.
-- **Välj redigeringsmetod (default-ordning):** namngiven nod/block → `edit_node`
-  (med `expect_name`/`expect_kind`); strukturell insättning → `insert_node`
-  (`after_node`/`after_name` relativt en nod); avsikt utan nod-sökväg →
-  `semantic_edit`/`semantic_insert`; flera filer eller flera steg atomiskt →
-  `batch`. `quick_replace`/`quick_insert` är TEXT-NIVÅ-GOLVET — endast för
-  literala, unika textankare (en-rads-swap, exakt strängbyte), aldrig standard
-  för block, dokumentsektioner eller flerradiga omskrivningar. En strukturell
-  förändring genom ett textankare är fel RUTT även om den passerar grindarna.
-- **Rutt, inte bara verktyg:** fel RUTT har tre oberoende tecken — stor PAYLOAD
-  (> ~60 rader i ett anrop), SERIE (≥ 3 `quick_replace` på samma fil i rad) och
-  svaga ANKARE (flerträff, whitespace). Block hör till `edit_node`/`insert_node`/
-  `semantic_edit`, multi-steg till `batch`; `quick_insert` är inte automatiska
-  svaret — bara för literal, unika rad-ankare. Sätt `expected_matches` när
-  antal träffar är intentionellt.
-- **`edit_node`/`delete_node` tar `expect_name`/`expect_kind`** — en stale path
-  nekas med `E_PATH_STALE` istället för att träffa fel nod.
-- **GTW-fel → EN omväg (grep/CLI), gå vidare, logga i `GTW_MCP_ISSUE_LOG.md`.**
-  Aldrig blinda retries, aldrig tysta fallbacks.
+- **Edit through an AST node, never the "first match" of a string.** Node paths are
+  stable (line numbers shift on every edit); syntax is validated BEFORE writing.
+- **Diagnostic chain:** `get_skeleton`/`analyze` → `sense`/`search_nodes` →
+  `read_node` → `preview_edit` (when risky) → `edit_node`/`semantic_edit` →
+  verify (`cargo check`/tests) → `undo` on error. Never guess line numbers.
+- **Choose the edit method (default order):** named node/block → `edit_node`
+  (with `expect_name`/`expect_kind`); structural insertion → `insert_node`
+  (`after_node`/`after_name` relative to a node); intent without a node path →
+  `semantic_edit`/`semantic_insert`; multiple files or multiple steps atomically →
+  `batch`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — only for
+  literal, unique text anchors (a one-line swap, an exact string change), never the
+  default for blocks, document sections, or multi-line rewrites. A structural
+  change through a text anchor is the wrong ROUTE even when the gates pass.
+  `quick_replace` REFUSES any replacement that adds more lines than it removes
+  (`E_QUICK_REPLACE_ADDITIVE`) — growth is an insertion and belongs to
+  `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` for a literal,
+  unique line anchor.
+- **Route, not just tool:** a wrong ROUTE has three independent signs — large
+  PAYLOAD (> ~60 lines in one call), SERIES (>= 3 `quick_replace` on the same
+  file in a row) and weak ANCHORS (multi-match, whitespace). Blocks belong to
+  `edit_node`/`insert_node`/`semantic_edit`, multi-step to `batch`; `quick_insert`
+  is not the automatic answer — only for literal, unique line anchors. Set
+  `expected_matches` when the number of matches is intentional.
+- **`edit_node`/`delete_node` take `expect_name`/`expect_kind`** — a stale path
+  is refused with `E_PATH_STALE` instead of hitting the wrong node.
+- **GTW error → ONE detour (grep/CLI), move on, log in `GTW_MCP_ISSUE_LOG.md`.**
+  Never blind retries, never silent fallbacks.
 
-Detaljerad parametertabell för redigeringsfamilien, fullständiga verktygsbeskrivningar,
-fällgropar och diagnostik: **`docs/GTW_REFERENCE.md`** (läs vid behov) + skillen
-`gnawtreewriter`.
+Full parameter table for the edit family, complete tool descriptions,
+pitfalls and diagnostics: **`docs/GTW_REFERENCE.md`** (read when needed) + the
+`gnawtreewriter` skill.

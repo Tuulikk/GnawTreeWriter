@@ -2179,7 +2179,7 @@ pub mod mcp_server {
         tools.push(json!({
             "name": "quick_replace",
             "title": "Replace text without sending the whole node",
-            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. It is the text-level FLOOR, not the default: for named work (a function; a Markdown SECTION) prefer locate-by-name + edit_node - smaller validated units, and the answer carries the fresh node path. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, or when the result would not parse — nothing is written in any of those cases. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
+            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. It is the text-level FLOOR, not the default: for named work (a function; a Markdown SECTION) prefer locate-by-name + edit_node - smaller validated units, and the answer carries the fresh node path. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, when the result would not parse, or when the replacement ADDS MORE LINES THAN IT REMOVES (net growth = insertion, not replacement: E_QUICK_REPLACE_ADDITIVE; use edit_node/insert_node/semantic_edit, or quick_insert only for a literal unique line anchor) — nothing is written in any of those cases, and preview takes the same gates. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -5108,6 +5108,7 @@ structured \"node\" field for the whole tree",
             TextEditError::NotFound { .. } => Some("E_TEXT_ANCHOR_NOT_FOUND"),
             TextEditError::Identical => Some("E_TEXT_IDENTICAL_REPLACEMENT"),
             TextEditError::MatchCountMismatch { .. } => Some("E_TEXT_MATCH_COUNT"),
+            TextEditError::AdditiveReplacement { .. } => Some("E_QUICK_REPLACE_ADDITIVE"),
             TextEditError::WouldBreakSyntax { .. } => Some("E_TEXT_WOULD_BREAK_SYNTAX"),
             TextEditError::Other(_) => None,
         }
@@ -5130,6 +5131,9 @@ structured \"node\" field for the whole tree",
             TextEditError::Identical => json!({"old_equals_new": true}),
             TextEditError::MatchCountMismatch { expected, actual } => {
                 json!({"expected": expected, "actual": actual})
+            }
+            TextEditError::AdditiveReplacement { added, removed } => {
+                json!({"lines_added": added, "lines_removed": removed})
             }
             TextEditError::WouldBreakSyntax { detail } => json!({"detail": detail}),
             TextEditError::NotFound { .. } => {
@@ -6934,7 +6938,7 @@ structured \"node\" field for the whole tree",
             .collect();
         if rows.is_empty() {
             return tool_error(format!(
-                "No guide entry matches {:?} - browse tools/list (every description carries VAD/NAR/RETURNERAR/EXEMPEL), or load the full tables in SKILL.md / GTW_INSTRUCTIONS.md.",
+                "No guide entry matches {:?} - browse tools/list (every description carries WHAT/WHEN/RETURNS/EXAMPLE), or load the full tables in SKILL.md / GTW_INSTRUCTIONS.md.",
                 situation.unwrap_or("")
             ));
         }
@@ -7831,9 +7835,9 @@ use get_skeleton or list_nodes to see the names that exist"
                             // lämnar en trasig källfil är värre än ett nekat.
                             let restored = std::fs::write(source_file, &src_snapshot).is_ok();
                             let extra = if restored {
-                                " Källfilen ÅTERSTÄLLD (ingen halvflytt)."
+                                " Source file RESTORED (no half-move)."
                             } else {
-                                " VARNING: källfilen kunde inte återställas — kontrollera den."
+                                " WARNING: the source file could not be restored — check it."
                             };
                             return tool_error_code(
                                 format!(
@@ -9127,29 +9131,41 @@ use get_skeleton or list_nodes to see the names that exist"
         /// silent on the sanctioned shapes — proof on the MCP surface (the CLI
         /// prints the same hint from the shared core).
         #[test]
-        fn quick_replace_answer_carries_usage_hint_only_for_anchor_reinsert() {
-            // Anchor-reinsert: small anchor reinserted with appended code. A
-            // single-fn fixture — replace-all on the two-alpha sample would
-            // duplicate every appended fn and take the refusal path instead.
+        fn quick_replace_refuses_additive_anchor_reinsert_and_keeps_plain_swap() {
+            // Anchor-reinsert: small anchor reinserted with appended code is an
+            // additive replacement — the shared core refuses it on BOTH apply
+            // and preview, with structured line counts.
             let dir = tempfile::tempdir().unwrap();
             let fp = dir.path().join("anchor.rs");
             std::fs::write(&fp, "fn solo() {}\n").unwrap();
-            let res = handle_quick_replace_mcp(
-                fp.to_str().unwrap(),
-                "fn solo() {}",
-                "fn solo() {}\nfn beta() {}\nfn gamma() {}\nfn delta() {}\nfn epsilon() {}",
-                None,
-                false,
-            );
-            let hint = res["usage_hint"]
-                .as_str()
-                .expect("anchor-reinsert must carry usage_hint");
-            assert!(
-                hint.contains("INSERTION"),
-                "hint must name the contract: {hint}"
+            let replacement =
+                "fn solo() {}\nfn beta() {}\nfn gamma() {}\nfn delta() {}\nfn epsilon() {}";
+            for preview in [false, true] {
+                let res = handle_quick_replace_mcp(
+                    fp.to_str().unwrap(),
+                    "fn solo() {}",
+                    replacement,
+                    None,
+                    preview,
+                );
+                assert_eq!(res["isError"], json!(true), "must refuse: {res}");
+                assert_eq!(code_of(&res), "E_QUICK_REPLACE_ADDITIVE");
+                let added = res["lines_added"].as_u64().expect("lines_added");
+                let removed = res["lines_removed"].as_u64().expect("lines_removed");
+                assert!(added > removed, "growth must be reported: {res}");
+                let text = res["content"][0]["text"].as_str().unwrap_or_default();
+                assert!(
+                    text.contains("edit_node") && text.contains("quick_insert"),
+                    "refusal must name the right tools: {text}"
+                );
+            }
+            assert_eq!(
+                std::fs::read_to_string(&fp).unwrap(),
+                "fn solo() {}\n",
+                "refusal must leave the file byte-identical"
             );
 
-            // Plain swap on a fresh single-fn file: no steering noise.
+            // Plain swap on a fresh single-fn file: success, no steering noise.
             let dir2 = tempfile::tempdir().unwrap();
             let fp2 = dir2.path().join("plain.rs");
             std::fs::write(&fp2, "fn solo() {}\n").unwrap();
@@ -9203,6 +9219,27 @@ use get_skeleton or list_nodes to see the names that exist"
             let res = handle_quick_replace_mcp(&fp, "alpha() {}", "alpha() {", None, false);
             assert_eq!(code_of(&res), "E_TEXT_WOULD_BREAK_SYNTAX");
             assert!(res["detail"].is_string());
+
+            // AdditiveReplacement: net line growth is an insertion, not a
+            // literal replacement; nothing is written and counts ride along.
+            let add = dir.path().join("additive.rs");
+            std::fs::write(&add, "fn alpha() {}\n").unwrap();
+            let add_s = add.to_str().unwrap();
+            let before = std::fs::read_to_string(&add).unwrap();
+            let res = handle_quick_replace_mcp(
+                add_s,
+                "fn alpha() {}",
+                "fn alpha() {}\nfn beta() {}",
+                Some(1),
+                false,
+            );
+            assert_eq!(res["isError"], json!(true));
+            assert_eq!(code_of(&res), "E_QUICK_REPLACE_ADDITIVE");
+            assert!(
+                res["lines_added"].as_u64().unwrap() > res["lines_removed"].as_u64().unwrap(),
+                "growth counts must ride with the code: {res}"
+            );
+            assert_eq!(std::fs::read_to_string(&add).unwrap(), before);
 
             // Other keeps the per-tool catch-all (append-only contract).
             let res = handle_quick_replace_mcp(&fp, "", "x", None, false);

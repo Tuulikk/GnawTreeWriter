@@ -660,8 +660,8 @@ impl DoctorReport {
                 category: "durability".to_string(),
                 name: "incomplete_batches".to_string(),
                 status: "pass".to_string(),
-                message: "Inga ofullständiga batchar (deklarerat antal operationer matchar \
-                              journalförda filer)"
+                message: "No incomplete batches (the declared number of operations matches \
+                              journalled files)"
                     .to_string(),
                 detail: None,
             });
@@ -671,11 +671,11 @@ impl DoctorReport {
                 name: "incomplete_batches".to_string(),
                 status: "warn".to_string(),
                 message: format!(
-                    "{} batch(ar) stoppade halvvägs: deklarerat antal operationer matchar \
-                         inte antalet journalförda filer. Tillståndet är KONSEKVENT (journal och \
-                         filer stämmer) men OFULLSTÄNDIGT. Granska och slutför eller rulla \
-                         tillbaka för hand — GTW rullar inte tillbaka automatiskt, eftersom en \
-                         avbruten batch kan ha varit avsiktligt avbruten.",
+                    "{} batch(es) stopped part-way: the declared number of operations do not \
+                         match the number of journalled files. The state is CONSISTENT (journal and \
+                         files agree) but INCOMPLETE. Review and finish or roll \
+                         back by hand — GTW does not roll back automatically, because an \
+                         interrupted batch may have been interrupted deliberately.",
                     incomplete.len()
                 ),
                 detail: Some(incomplete.join("; ")),
@@ -794,7 +794,7 @@ impl DoctorReport {
             self.pass(
                 "interrupted_operations",
                 "none",
-                "Inga avvikelser mellan journal och filer",
+                "No discrepancies between journal and files",
             );
         } else {
             // A WARNING, never a failure. Nothing in this measurement establishes a
@@ -806,7 +806,7 @@ impl DoctorReport {
                 "interrupted_operations",
                 "indication_only",
                 &format!(
-                    "{} fil(er) där journal och fil INTE stämmer överens. Det är den enda fastställda delen. Vad som hände är en SLUTSATS, inte en mätning: en misslyckad skrivning och en senare återställning ger samma bild, och en bevarad tidsstämpel (`cp -p`, tar, vissa checkouts) ser likadan ut som en orörd fil. Använd `head --verify` (läser om lagrade blobs) eller historiken för starkare underlag. Granska: {}",
+                    "{} file(s) where journal and file do NOT agree. That is the only established part. What happened is an INFERENCE, not a measurement: a failed write and a later restoration look the same, and a preserved timestamp (`cp -p`, tar, some checkouts) looks like an untouched file. Use `head --verify` (re-reads stored blobs) or the history for stronger evidence. Review: {}",
                     linked_only.len(),
                     // CAP the list and say how many were omitted: a 50-file dump is not
                     // an answer, and truncating silently would look complete. The count
@@ -820,7 +820,7 @@ impl DoctorReport {
                             .join("; ");
                         if linked_only.len() > shown.len() {
                             s.push_str(&format!(
-                                "; ... och {} fler (kör `head --verify` för hela listan)",
+                                "; ... and {} more (run `head --verify` for the full list)",
                                 linked_only.len() - shown.len()
                             ));
                         }
@@ -1513,7 +1513,7 @@ mod incomplete_batch_tests {
             "a batch declaring 6 but journalling 2 must be reported: {found:?}"
         );
         assert!(
-            found.message.contains("stoppade halvvägs"),
+            found.message.contains("stopped part-way"),
             "the message must say it stopped part-way: {}",
             found.message
         );

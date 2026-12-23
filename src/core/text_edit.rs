@@ -156,37 +156,37 @@ impl TextReplacement {
         self.after.lines().count() as i64 - self.before.lines().count() as i64
     }
 
-    /// Lines present in `before` but absent from `after` (>= 0).
-    ///
-    /// Reported separately from [\`Self::lines_delta\`] because a replacement can
-    /// both remove and add lines; "how much disappeared" must not be cancelled
-    /// out by how much arrived.
-    ///
-    /// Counted from the SAME line diff the preview renders
-    /// (similar::TextDiff), so the numbers in the answer and the `-`/`+`
-    /// lines in the preview cannot disagree. The former whole-file net-clamped
-    /// heuristic (`before.lines().count().saturating_sub(after...)`) reported
-    /// "19 removed, 0 added" for a real markdown swap that removed 19 AND
-    /// added 12 — net-clamping zeroes one side of every two-sided swap, which
-    /// is exactly the loss this answer exists to surface (issue-log entry
-    /// 2026-12-12, candidate-bug class; span_contract test still owns the
-    /// pure-deletion clause).
-    pub fn lines_removed(&self) -> usize {
+    /// Line diff counts, returned as `(removed, added)`, from the SAME diff the
+    /// preview renders (similar::TextDiff), so the numbers in the answer and
+    /// the `-`/`+` lines in the preview cannot disagree. Shared by the
+    /// quick_replace gate, the response metadata, and batch replace_text.
+    pub fn line_diff_counts(before: &str, after: &str) -> (usize, usize) {
         use similar::{ChangeTag, TextDiff};
-        TextDiff::from_lines(&self.before, &self.after)
-            .iter_all_changes()
-            .filter(|c| c.tag() == ChangeTag::Delete)
-            .count()
+        let mut removed = 0usize;
+        let mut added = 0usize;
+        for change in TextDiff::from_lines(before, after).iter_all_changes() {
+            match change.tag() {
+                ChangeTag::Delete => removed += 1,
+                ChangeTag::Insert => added += 1,
+                _ => {}
+            }
+        }
+        (removed, added)
     }
 
-    /// Lines present in `after` but absent from `before` (>= 0) — same
-    /// diff source as [`Self::lines_removed`], see its rationale.
+    /// Lines present in `before` but absent from `after` (>= 0).
+    ///
+    /// Reported separately from [`Self::lines_delta`] because a replacement can
+    /// both remove and add lines; "how much disappeared" must not be cancelled
+    /// out by how much arrived.
+    pub fn lines_removed(&self) -> usize {
+        Self::line_diff_counts(&self.before, &self.after).0
+    }
+
+    /// Lines present in `after` but absent from `before` (>= 0) — same diff
+    /// source as [`Self::lines_removed`], see its rationale.
     pub fn lines_added(&self) -> usize {
-        use similar::{ChangeTag, TextDiff};
-        TextDiff::from_lines(&self.before, &self.after)
-            .iter_all_changes()
-            .filter(|c| c.tag() == ChangeTag::Insert)
-            .count()
+        Self::line_diff_counts(&self.before, &self.after).1
     }
 }
 
@@ -206,6 +206,10 @@ pub enum TextEditError {
     Identical,
     /// `expected_matches` was given and disagrees with reality.
     MatchCountMismatch { expected: usize, actual: usize },
+    /// The replacement would add more lines than it removes: that is an
+    /// insertion/expansion, not a literal replacement. Refused on every
+    /// surface (CLI, MCP, batch) and on preview, before anything is written.
+    AdditiveReplacement { added: usize, removed: usize },
     /// The replacement would make the file unparseable.
     WouldBreakSyntax { detail: String },
     /// Anything else (IO, transaction log, parser selection).
@@ -237,6 +241,16 @@ impl std::fmt::Display for TextEditError {
                 f,
                 "expected {expected} occurrence(s) of the search text but found {actual} — \
                  nothing was written. Re-read the file; the anchor is not what you think it is."
+            ),
+            Self::AdditiveReplacement { added, removed } => write!(
+                f,
+                "additive replacement refused: this replacement would add {added} line(s) while \
+                 removing {removed} (net +{} line(s)) — quick_replace is a literal REPLACEMENT \
+                 tool, not an insertion tool, and nothing was written. Use edit_node for a named \
+                 node, insert_node/semantic_insert for a structural insert, semantic_edit for \
+                 intent, or batch for multi-step changes; quick_insert is only for a literal, \
+                 unique line anchor.",
+                added.saturating_sub(*removed)
             ),
             Self::WouldBreakSyntax { detail } => write!(
                 f,
@@ -310,6 +324,17 @@ pub fn apply_text_replacement(
         }
     }
 
+    // ADDITIVE GATE (owner directive): quick_replace is a literal REPLACEMENT
+    // tool. A replacement that grows the file by more lines than it removes is
+    // an insertion/expansion and belongs to edit_node, insert_node,
+    // semantic_insert/semantic_edit, quick_insert (literal unique line anchor)
+    // or batch. The same diff that answers "how many lines changed" decides;
+    // preview takes the same gate so it never promises a write that will fail.
+    let (removed, added) = TextReplacement::line_diff_counts(&before, &after);
+    if added > removed {
+        return Err(TextEditError::AdditiveReplacement { added, removed });
+    }
+
     let mut out = TextReplacement {
         before,
         after,
@@ -317,7 +342,7 @@ pub fn apply_text_replacement(
         transaction_id: None,
         warnings: Vec::new(),
     };
-    // USAGE WARNINGS (Spår 2, docs/TOOL_CHOICE_STUDY.md §5): the op above is
+    // USAGE WARNINGS (Track 2, docs/TOOL_CHOICE_STUDY.md §5): the op above is
     // SAFE (it passed every gate) — these say the ROUTE was risky. Advisory,
     // never gating; the separation from the safety layer is the design.
     out.warnings = usage_warnings(
@@ -653,9 +678,9 @@ pub fn usage_warnings(
         v.push(UsageWarning {
             code: "GTW_BLOCK".to_string(),
             message: format!(
-                "~{lines} rader genom ett textankare saknar nod-identitet (inget \
-                 expect_name-skydd) — blocket hör till edit_node/insert_node/\
-                 semantic_edit; flera steg till batch"
+                "~{lines} line(s) through a text anchor lack node identity (no \
+                 expect_name protection) — a block belongs to edit_node/insert_node/\
+                 semantic_edit; multi-step goes to batch"
             ),
         });
     }
@@ -666,9 +691,9 @@ pub fn usage_warnings(
     {
         v.push(UsageWarning {
             code: "GTW_GROWTH".to_string(),
-            message: "litet ankare, stor expansion (>3x, utan reinsert) — samma \
-                 riskklass som anchor-reinsert men tyst för hinten; använd \
-                 edit_node på den omslutande noden eller insert_node"
+            message: "small anchor, large expansion (>3x without reinsert) — same \
+                 risk class as anchor-reinsert but silent to the hint; use \
+                 edit_node on the enclosing node or insert_node"
                 .to_string(),
         });
     }
@@ -676,21 +701,21 @@ pub fn usage_warnings(
         v.push(UsageWarning {
             code: "GTW_NARROW".to_string(),
             message: format!(
-                "{occurrences} träffar och ALLA ersätts — sätt expected_matches \
-                 när antalet är intentionellt, eller förträng ankaret"
+                "{occurrences} occurrence(s) and ALL are replaced — set expected_matches \
+                 when the count is intentional, or narrow the anchor"
             ),
         });
     }
-    // GTW_DOC_SECTION (2026-12-16, sista signalen från studiens tabell): ett
-    // FLERRADIGT dokumentblock via textankare i ett RUBRIKSTRUKTURERAT
-    // dokument — sektioner är adresserbara med rubriktext, så blocket har
-    // en namngiven hemmaadress som textankaret saknar. Prövat live i klassen:
-    // dokumentredigeringar via textankare trots PAYLOAD-varningar.
+    // GTW_DOC_SECTION (2026-12-16, last signal from the study table): a
+    // MULTI-LINE document block through a text anchor in a HEADING-STRUCTURED
+    // document — sections are addressable by heading text, so the block has a
+    // named home address the text anchor lacks. Tried live in this class:
+    // document edits through text anchors despite PAYLOAD warnings.
     let is_markdown = file_path.ends_with(".md") || file_path.ends_with(".markdown");
     if is_markdown && lines >= 3 && before.lines().any(|l| l.starts_with('#')) {
         v.push(UsageWarning {
             code: "GTW_DOC_SECTION".to_string(),
-            message: "dokumentet är rubrikstrukturerat — locate { file_path, name: \"<rubrik>\" } → edit_node ger sektionen en namngiven hemmaadress; ett fler-radigt block via textankare saknar den identiteten".to_string(),
+            message: "the document is heading-structured — locate { file_path, name: \"<heading>\" } → edit_node gives the section a named address; a multi-line block through a text anchor lacks that identity".to_string(),
         });
     }
     if !preview {
@@ -699,9 +724,9 @@ pub fn usage_warnings(
             v.push(UsageWarning {
                 code: "GTW_CHAIN".to_string(),
                 message: format!(
-                    "{prior} quick_replace på den här filen inom 30 min — \
-                     inkrementellt blockbyggande är kedjeklassen; block hör \
-                     till edit_node/insert_node, flera steg till batch"
+                    "{prior} quick_replace on this file within 30 min — \
+                     incremental block-building is the chain class; blocks belong \
+                     to edit_node/insert_node, multi-step to batch"
                 ),
             });
         }
@@ -786,22 +811,38 @@ mod tests {
         assert!(usage_steering_hint("darkblue", "navy").is_none());
     }
 
-    /// Spår 2 (2026-12-15): the op is VALID but the route is risky — the
-    /// warnings layer must SAY so (GTW_BLOCK + GTW_GROWTH on a big rewrite).
+    /// Track 2 (2026-12-15): the op is VALID but the route is risky — the
+    /// warnings layer must SAY so (GTW_BLOCK on a big equal-size rewrite;
+    /// GTW_GROWTH on a >3x single-line expansion that does not grow line count).
     #[test]
     fn big_replacement_warns_block_and_growth() {
-        let f = fixture("fn a() {}\n");
-        let big = "let x = 1;\n".repeat(70);
+        let old = "// old line\n".repeat(60);
+        let new = "// new line\n".repeat(60);
+        let f = fixture(&old);
         let rep = apply_text_replacement(
             f.path().to_str().unwrap(),
-            "fn a() {}",
-            big.trim_end(),
-            None,
+            old.trim_end(),
+            new.trim_end(),
+            Some(1),
             true,
         )
         .unwrap();
         let codes: Vec<&str> = rep.warnings.iter().map(|w| w.code.as_str()).collect();
         assert!(codes.contains(&"GTW_BLOCK"), "got {codes:?}");
+
+        // GTW_GROWTH is the pure warning layer's >3x expansion signal; the
+        // additive gate blocks line-count growth, so exercise a single-line
+        // byte expansion whose line count stays the same.
+        let warnings = usage_warnings(
+            "src/x.rs",
+            "x = 1;",
+            "x = compute_long_name();",
+            "x = 1;\n",
+            1,
+            Some(1),
+            true,
+        );
+        let codes: Vec<&str> = warnings.iter().map(|w| w.code.as_str()).collect();
         assert!(codes.contains(&"GTW_GROWTH"), "got {codes:?}");
     }
 
@@ -940,47 +981,45 @@ mod tests {
 
     #[test]
     fn markdown_block_warns_doc_section_but_plain_swap_and_rs_stay_silent() {
-        // fixture() är .rs-suffixed — DOC_SECTION styr på FILÄNDELSEN, så
-        // md-fallet behöver en äkta .md-fil (annars testar det ingenting).
+        // fixture() is .rs-suffixed — DOC_SECTION checks the FILE EXTENSION, so
+        // the md case needs a real .md file (or the test checks nothing).
         let mut md = tempfile::Builder::new()
             .prefix("gtw_textedit_")
             .suffix(".md")
             .tempfile()
             .unwrap();
-        std::io::Write::write_all(&mut md, b"# Rubrik\n\ntext under rubriken.\n").unwrap();
+        std::io::Write::write_all(&mut md, b"# Heading\n\nalpha\nbeta\ngamma\n").unwrap();
         std::io::Write::flush(&mut md).unwrap();
         let md_path = md.path().to_str().unwrap();
-        let block = "rad ett\nrad två\nrad tre";
-        let rep =
-            apply_text_replacement(md_path, "text under rubriken.", block, Some(1), true).unwrap();
-        assert!(
-            rep.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
-            "md block must warn doc-section: {:?}",
-            rep.warnings
-        );
-        // en-rads-swap i samma .md: ingen DOC_SECTION
-        let rep2 = apply_text_replacement(
+        let rep = apply_text_replacement(
             md_path,
-            "text under rubriken.",
-            "annan text.",
+            "alpha\nbeta\ngamma",
+            "one\ntwo\nthree",
             Some(1),
             true,
         )
         .unwrap();
         assert!(
+            rep.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
+            "md block must warn doc-section: {:?}",
+            rep.warnings
+        );
+        // A one-line swap in the same .md: no DOC_SECTION.
+        let rep2 = apply_text_replacement(md_path, "alpha", "one", Some(1), true).unwrap();
+        assert!(
             !rep2.warnings.iter().any(|w| w.code == "GTW_DOC_SECTION"),
             "one-line swap must stay silent: {:?}",
             rep2.warnings
         );
-        // samma kontroll i en .rs-fil: ingen DOC_SECTION. Ersättningen är
-        // giltig multi-rad Rust — WouldBreakSyntax (ogiltig ersättning) är
-        // SÄKERHETSGATTEN, inte risklagret, och får inte blandas in här.
-        let rs = fixture("fn a() {}\n");
-        let rust_block = "fn a() {\n    let _ = 1;\n    let _ = 2;\n}";
+        // The same check in an .rs file: no DOC_SECTION. The replacement is
+        // valid multi-line Rust and keeps the line count; WouldBreakSyntax
+        // (invalid replacement) is the SAFETY gate, not the risk layer, and
+        // must not be mixed in here.
+        let rs = fixture("fn a() {\n    let _ = 1;\n    let _ = 2;\n    let _ = 3;\n}\n");
         let rep3 = apply_text_replacement(
             rs.path().to_str().unwrap(),
-            "fn a() {}",
-            rust_block,
+            "    let _ = 1;\n    let _ = 2;\n    let _ = 3;",
+            "    let _ = 4;\n    let _ = 5;\n    let _ = 6;",
             Some(1),
             true,
         )
@@ -1007,12 +1046,73 @@ mod tests {
         assert!(usage_steering_hint(&node, &edited).is_none());
     }
 
-    /// An expansion swap (anchor replaced by a bigger body NOT containing it)
-    /// is a legitimate replacement - must not steer.
+    /// The steering HINT only fires on reinsert (replacement contains search);
+    /// non-containing growth is still a wrong route for net line growth and is
+    /// refused by the additive gate, while this pure hint stays silent.
     #[test]
     fn usage_hint_silent_on_expansion_swap() {
         let hint = usage_steering_hint("x = 1;", "x = compute();\ncheck(x);\nlog(x);");
         assert!(hint.is_none(), "non-containing growth is a swap: {hint:?}");
+    }
+
+    /// Additive gate: a replacement whose line diff grows the file is refused
+    /// on BOTH apply and preview, and nothing is written.
+    #[test]
+    fn additive_replacement_is_refused_on_apply_and_preview() {
+        let f = fixture("fn a() {}\n");
+        let before = std::fs::read_to_string(f.path()).unwrap();
+        for preview in [true, false] {
+            let err = apply_text_replacement(
+                f.path().to_str().unwrap(),
+                "fn a() {}",
+                "fn a() {}\nfn b() {}",
+                Some(1),
+                preview,
+            )
+            .expect_err("line growth must be refused");
+            let message = err.to_string();
+            match err {
+                TextEditError::AdditiveReplacement { added, removed } => {
+                    assert!(added > removed, "expected growth, got {added} > {removed}");
+                }
+                other => panic!("expected AdditiveReplacement, got {other:?}"),
+            }
+            assert!(
+                message.contains("edit_node") && message.contains("quick_insert"),
+                "refusal must name the right tools: {message}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(f.path()).unwrap(),
+                before,
+                "refusal must leave the file byte-identical"
+            );
+        }
+    }
+
+    /// Replacements that keep the line count are still allowed (equal-size
+    /// multi-line swap), and deletions remain allowed; only net growth is gated.
+    #[test]
+    fn equal_size_and_deletion_replacements_are_allowed() {
+        let f = fixture("fn a() {\n    let _ = 1;\n}\n");
+        let equal = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {\n    let _ = 1;\n}",
+            "fn a() {\n    let _ = 2;\n}",
+            Some(1),
+            true,
+        )
+        .expect("equal-size multi-line swap must be allowed");
+        assert!(equal.changed());
+
+        let deletion = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "    let _ = 1;\n",
+            "",
+            Some(1),
+            true,
+        )
+        .expect("a deletion must be allowed");
+        assert!(deletion.lines_removed() > 0);
     }
 
     /// The 2026-12-12 counter bug: on a swap that removes AND adds lines, the

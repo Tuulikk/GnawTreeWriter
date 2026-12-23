@@ -486,7 +486,9 @@ impl RelationalIndexer {
             Ok(graphs) if !graphs.is_empty() => return Ok(graphs),
             Ok(_) => {}
             Err(e) => {
-                eprintln!("varning: code-index storen oläslig — läser graf-JSON i stället ({e:#})");
+                eprintln!(
+                    "warning: code-index store is unreadable — reading graph JSON instead ({e:#})"
+                );
             }
         }
         let mut graphs = Vec::new();
