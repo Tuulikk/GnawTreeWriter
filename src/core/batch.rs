@@ -367,7 +367,7 @@ impl Batch {
             }
             serde_json::Value::Array(arr) => arr,
             _ => {
-                return Err(BatchInputError::InvalidInput(
+                return Err(BatchInputError::MissingInput(
                     "`operations` must be a JSON array of operation objects".to_string(),
                 ));
             }
@@ -435,7 +435,7 @@ impl Batch {
                 })?;
                 Self::from_batch_file(bf)
             }
-            _ => Err(BatchInputError::InvalidInput(
+            _ => Err(BatchInputError::MissingInput(
                 "inline batch must be a JSON array of operations or an object with `operations`"
                     .to_string(),
             )),

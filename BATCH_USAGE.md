@@ -23,10 +23,10 @@ JSON). The same contract applies to the MCP `batch` tool (`file` OR
 `operations`).
 
 - Both selectors supplied -> `E_BATCH_AMBIGUOUS_INPUT`
-- Neither / null / empty (empty file path, `file: null`, `operations: null`,
-  `operations: []`, empty stdin) -> `E_BATCH_MISSING_INPUT`
-- Malformed JSON, wrong JSON type, invalid operation object or unreadable
-  file path -> `E_BATCH_INVALID_INPUT`
+- Neither / null / empty or wrong type (empty path, null, non-string
+  `file`, non-array `operations`, `[]`, empty stdin) -> `E_BATCH_MISSING_INPUT`
+- Malformed JSON, invalid operation object or unreadable file path ->
+  `E_BATCH_INVALID_INPUT`
 - Hard caps: 200 operations and 1 MiB serialized payload ->
   `E_BATCH_LIMIT_EXCEEDED`
 

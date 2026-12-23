@@ -8,7 +8,7 @@ array of the same operation objects): on the CLI via `--operations '<json>'` or
 `--operations -` (stdin; an inline batch object with `operations` is also
 accepted), and over MCP via the `operations` array argument. Supplying both
 returns `E_BATCH_AMBIGUOUS_INPUT`; neither, null or empty returns
-`E_BATCH_MISSING_INPUT`; wrong types, malformed JSON or invalid ops return
+`E_BATCH_MISSING_INPUT` (including non-string `file` and non-array `operations`); malformed JSON or invalid ops return
 `E_BATCH_INVALID_INPUT`. Hard caps apply on both input paths: 200 operations
 and 1 MiB serialized payload (`E_BATCH_LIMIT_EXCEEDED`). All operations still
 validate in memory atomically before any write, `preview` writes nothing, and

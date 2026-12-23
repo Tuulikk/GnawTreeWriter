@@ -132,6 +132,7 @@ fn batch_cli_selector_and_input_refusals_are_coded() {
         vec!["batch", "--operations", "null"],
         vec!["batch", "--operations", "[]"],
         vec!["batch", "--preview"],
+        vec!["batch", "--operations", "42"],
     ] {
         let out = Command::new(BIN)
             .args(&args)

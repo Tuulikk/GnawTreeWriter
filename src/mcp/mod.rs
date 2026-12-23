@@ -1417,15 +1417,9 @@ pub mod mcp_server {
                                 Some(file) if !file.trim().is_empty() => {
                                     Ok(handle_batch_mcp(file, preview))
                                 }
-                                Some(_) => Ok(batch_input_error_value(
+                                _ => Ok(batch_input_error_value(
                                     &crate::core::batch::BatchInputError::MissingInput(
                                         "`file` must be a non-empty string path".to_string(),
-                                    ),
-                                    "arguments",
-                                )),
-                                None => Ok(batch_input_error_value(
-                                    &crate::core::batch::BatchInputError::InvalidInput(
-                                        "`file` must be a string path".to_string(),
                                     ),
                                     "arguments",
                                 )),
@@ -2233,7 +2227,7 @@ pub mod mcp_server {
             json!({
                             "name": "batch",
                             "title": "Apply batch operations atomically",
-                            "description": "Apply a batch of AST edit operations atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. Supply EXACTLY ONE of `file` (path to a JSON spec on disk) or `operations` (inline non-empty JSON array of the same operation objects). Both supplied => E_BATCH_AMBIGUOUS_INPUT; neither supplied or empty/null => E_BATCH_MISSING_INPUT; wrong types or malformed JSON => E_BATCH_INVALID_INPUT. Caps: 200 operations and 1 MiB serialized payload (E_BATCH_LIMIT_EXCEEDED). Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\"|\"replace_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op); \"replace_text\" applies the quick_replace core (atomic multi-site text replacement, optional per-file expected_matches; additive growth is refused with E_QUICK_REPLACE_ADDITIVE). Every successful preview/apply returns a compact `operations_receipt` array (index, type, file, target, lines_added, lines_removed) in spec order. See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
+                            "description": "Apply a batch of AST edit operations atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. Supply EXACTLY ONE of `file` (path to a JSON spec on disk) or `operations` (inline non-empty JSON array of the same operation objects). Both supplied => E_BATCH_AMBIGUOUS_INPUT; neither supplied, empty/null, non-string `file` or non-array `operations` => E_BATCH_MISSING_INPUT; malformed JSON or invalid operation objects => E_BATCH_INVALID_INPUT. Caps: 200 operations and 1 MiB serialized payload (E_BATCH_LIMIT_EXCEEDED). Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\"|\"replace_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op); \"replace_text\" applies the quick_replace core (atomic multi-site text replacement, optional per-file expected_matches; additive growth is refused with E_QUICK_REPLACE_ADDITIVE). Every successful preview/apply returns a compact `operations_receipt` array (index, type, file, target, lines_added, lines_removed) in spec order. See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {

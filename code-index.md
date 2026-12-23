@@ -4,7 +4,7 @@
 > Rebuild: `gnawtreewriter code-index <root> -o code-index.md --intro <intro-file>`
 > Stale if `code-index --check` fails — re-run the command; NEVER edit the generated content by hand.
 > Merge conflict in code-index.md: take either side and re-run the tool — never hand-merge (P3).
-> Body-hash: 77ef878295e2586d0160a750ab6a2579
+> Body-hash: 24c44a7905c9885c830ba771a0134189
 
 ## Tree
 
@@ -328,7 +328,7 @@ src/llm/
   relational_index.rs (686 lines)
   semantic_index.rs (2401 lines)
 src/mcp/
-  mod.rs (10071 lines)
+  mod.rs (10065 lines)
 src/parser/
   bash.rs (84 lines)
   c.rs (84 lines)
@@ -381,7 +381,7 @@ tests/
   ai_modernbert_tests.rs (184 lines)
   attached_attributes_region.rs (171 lines)
   b1_path_validation.rs (106 lines)
-  batch_cli.rs (199 lines)
+  batch_cli.rs (200 lines)
   batch_inline_contract.rs (199 lines)
   binding_negative.rs (52 lines)
   binding_observations.rs (106 lines)
@@ -403,7 +403,7 @@ tests/
   legacy_parser_surgical_edit.rs (194 lines)
   locate_prose.rs (99 lines)
   markdown_insert_sibling.rs (107 lines)
-  mcp_integration.rs (3109 lines)
+  mcp_integration.rs (3110 lines)
   mcp_parity.rs (336 lines)
   move_node_regression.rs (153 lines)
   phase3_graph.rs (106 lines)
@@ -5931,9 +5931,9 @@ _(no top-level items)_
 
 ## src/mcp/
 
-### mod.rs (10071 lines)
-- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9984
-- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9999
+### mod.rs (10065 lines)
+- `pub fn tool_definitions_for_test() -> Vec<serde_json::Value>` :9978
+- `pub fn dispatched_tool_names_for_test() -> std::collections::BTreeSet<String>` :9993
 
 ## src/parser/
 
@@ -6407,7 +6407,7 @@ _(no top-level items)_
 - `fn the_2026_11_03_incident_is_caught_by_expect()` :79
 - `fn missing_path_is_a_clear_stale_path_error()` :99
 
-### batch_cli.rs (199 lines)
+### batch_cli.rs (200 lines)
 - `const BIN: &str = env!("CARGO_BIN_EXE_gnawtreewriter")` :9
 - `fn temp_project() -> tempfile::TempDir` :11
 - `fn stderr_of(out: &std::process::Output) -> String` :17
@@ -6591,36 +6591,36 @@ _(no top-level items)_
 - `const TWO_SECTIONS: &str = "## A\n\ntext a\n\n## B\n\ntext b\n"` :75
 - `fn insert_after_markdown_section_lands_between_sections()` :80
 
-### mcp_integration.rs (3109 lines)
+### mcp_integration.rs (3110 lines)
 - `async fn integration_mcp_auth() -> Result<(), Box<dyn std::error::Error>>` :16
 - `async fn integration_mcp_tools_list() -> Result<(), Box<dyn std::error::Error>>` :85
 - `async fn integration_mcp_tools_call_missing_args() -> Result<(), Box<dyn std::error::Error>>` :164
 - `async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Error>>` :244
-- `async fn integration_mcp_tools_call_unknown_tool() -> Result<(), Box<dyn std::error::Error>>` :526
-- `async fn integration_mcp_tools_call_file_not_found() -> Result<(), Box<dyn std::error::Error>>` :595
-- `async fn integration_mcp_tools_call_undo() -> Result<(), Box<dyn std::error::Error>>` :664
-- `async fn integration_mcp_concurrent_requests() -> Result<(), Box<dyn std::error::Error>>` :752
-- `async fn integration_mcp_tools_call_analyze() -> Result<(), Box<dyn std::error::Error>>` :825
-- `async fn integration_mcp_tools_adoption_contract() -> Result<(), Box<dyn std::error::Error>>` :916
-- `fn integration_sources_semantic_report_payload()` :1094
-- `fn integration_sources_investigate_payload()` :1128
-- `async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn std::error::Error>>` :1150
-- `async fn integration_mcp_doctor_reports_health() -> Result<(), Box<dyn std::error::Error>>` :1275
-- `fn integration_error_strings_carry_guidance()` :1365
-- `fn integration_error_codes_documented()` :1417
-- `async fn integration_mcp_index_project_status() -> Result<(), Box<dyn std::error::Error>>` :1480
-- `fn integration_mcp_instructions_listed()` :1583
-- `fn integration_duplex_metrics_persist()` :1633
-- `async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::error::Error>>` :1676
-- `async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Error>>` :1829
-- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :2185
-- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2291
-- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2397
-- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2508
-- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2604
-- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2719
-- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2846
-- `async fn integration_mcp_edit_method_guidance() -> Result<(), Box<dyn std::error::Error>>` :2944
+- `async fn integration_mcp_tools_call_unknown_tool() -> Result<(), Box<dyn std::error::Error>>` :527
+- `async fn integration_mcp_tools_call_file_not_found() -> Result<(), Box<dyn std::error::Error>>` :596
+- `async fn integration_mcp_tools_call_undo() -> Result<(), Box<dyn std::error::Error>>` :665
+- `async fn integration_mcp_concurrent_requests() -> Result<(), Box<dyn std::error::Error>>` :753
+- `async fn integration_mcp_tools_call_analyze() -> Result<(), Box<dyn std::error::Error>>` :826
+- `async fn integration_mcp_tools_adoption_contract() -> Result<(), Box<dyn std::error::Error>>` :917
+- `fn integration_sources_semantic_report_payload()` :1095
+- `fn integration_sources_investigate_payload()` :1129
+- `async fn integration_mcp_get_skeleton_never_bare_header() -> Result<(), Box<dyn std::error::Error>>` :1151
+- `async fn integration_mcp_doctor_reports_health() -> Result<(), Box<dyn std::error::Error>>` :1276
+- `fn integration_error_strings_carry_guidance()` :1366
+- `fn integration_error_codes_documented()` :1418
+- `async fn integration_mcp_index_project_status() -> Result<(), Box<dyn std::error::Error>>` :1481
+- `fn integration_mcp_instructions_listed()` :1584
+- `fn integration_duplex_metrics_persist()` :1634
+- `async fn integration_mcp_partial_parse_read_paths() -> Result<(), Box<dyn std::error::Error>>` :1677
+- `async fn integration_mcp_phase10_surfaces() -> Result<(), Box<dyn std::error::Error>>` :1830
+- `async fn integration_mcp_write_receipts_idempotent() -> Result<(), Box<dyn std::error::Error>>` :2186
+- `async fn integration_mcp_edit_rejection_carries_edit_verdict(` :2292
+- `async fn integration_mcp_edit_reports_impact_on_signature_change(` :2398
+- `async fn integration_mcp_batch_rejection_carries_edit_verdict(` :2509
+- `async fn integration_mcp_search_nodes_alternation() -> Result<(), Box<dyn std::error::Error>>` :2605
+- `async fn integration_mcp_edit_node_expect_name_guard() -> Result<(), Box<dyn std::error::Error>>` :2720
+- `async fn integration_mcp_large_edit_keeps_full_diff_in_the_field(` :2847
+- `async fn integration_mcp_edit_method_guidance() -> Result<(), Box<dyn std::error::Error>>` :2945
 
 ### mcp_parity.rs (336 lines)
 - `enum Parity` :37

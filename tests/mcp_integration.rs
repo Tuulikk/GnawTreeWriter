@@ -453,8 +453,11 @@ async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Er
     for args in [
         json!({"file": ""}),
         json!({"file": null}),
+        json!({"file": 42}),
         json!({"operations": null}),
         json!({"operations": []}),
+        json!({"operations": {"not": "an array"}}),
+        json!({"operations": "not-an-array"}),
     ] {
         let r = batch_call!(9, args);
         assert_eq!(r["isError"], json!(true), "{:?}", r["content"]);
@@ -468,8 +471,6 @@ async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Er
     }
 
     for args in [
-        json!({"file": 42}),
-        json!({"operations": {"not": "an array"}}),
         json!({"operations": [{"type": "edit", "file": "x"}]}),
         json!({"file": "/definitely/not/a/batch.json"}),
     ] {

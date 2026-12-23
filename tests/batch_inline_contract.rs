@@ -23,7 +23,7 @@ fn input_selectors_and_caps_fail_with_stable_codes() {
     assert_eq!(missing_null.code(), "E_BATCH_MISSING_INPUT");
 
     let wrong_type = Batch::from_operations_value(&json!({"operations": []})).unwrap_err();
-    assert_eq!(wrong_type.code(), "E_BATCH_INVALID_INPUT");
+    assert_eq!(wrong_type.code(), "E_BATCH_MISSING_INPUT");
 
     let missing_content =
         Batch::from_operations_value(&json!([{"type": "edit", "file": "x", "path": "0"}]))
@@ -67,7 +67,7 @@ fn input_selectors_and_caps_fail_with_stable_codes() {
         Batch::from_inline_json_checked("\"{}\"")
             .unwrap_err()
             .code(),
-        "E_BATCH_INVALID_INPUT"
+        "E_BATCH_MISSING_INPUT"
     );
     assert_eq!(
         Batch::from_inline_json_checked("{bad").unwrap_err().code(),
