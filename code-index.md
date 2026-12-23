@@ -4,7 +4,7 @@
 > Rebuild: `gnawtreewriter code-index <root> -o code-index.md --intro <intro-file>`
 > Stale if `code-index --check` fails — re-run the command; NEVER edit the generated content by hand.
 > Merge conflict in code-index.md: take either side and re-run the tool — never hand-merge (P3).
-> Body-hash: 6d244e474a3596a42a1461a62d86a8eb
+> Body-hash: 0d20a3633cffed18376762dfd629a66e
 
 ## Tree
 
@@ -137,6 +137,7 @@ docs/
   GNAWSENSE_SPEC.md (65 lines)
   GNAWTREEWRITER_EXTENSIONS.md (1209 lines)
   GTW_REFERENCE.md (86 lines)
+  GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md (392 lines)
   GUARDIAN_V2_PLAN.md (392 lines)
   HANDOVER-LATEST.md (230 lines)
   HISTORY_STORAGE_DESIGN.md (569 lines)
@@ -3131,6 +3132,25 @@ _(no top-level items)_
 - `## Redigeringsmetod: parametertabell för redigeringsfamiljen (gnawdriver dogfooding 2026-11-30)` :48
 - `## Diagnostisk kedja (standard-arbetsflöde)` :68
 - `## Varför AST-nivå istället för textnivå` :80
+
+### GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md (392 lines)
+- `# GTW tool ergonomics — consolidated proposal, revision 3` :1
+- `## Purpose` :11
+- `## Current state` :17
+- `## P0-A — `semantic_edit`: safe match + compact receipt` :39
+- `## P0-B — `quick_replace` additive gate: ordered diagnostics, not masking` :87
+- `## P1-A — node-scoped patching` :166
+- `## P1-B — inline batch operations` :195
+- `### Input contract` :200
+- `## P1-C — receipt parity and stable handles` :236
+- `## P2` :255
+- `## New error codes to register in `docs/ERROR_CODES.md`` :286
+- `## Acceptance criteria` :312
+- `## Guardrails` :331
+- `## Implementation readiness` :344
+- `### Ready to implement after acceptance` :346
+- `### Needs focused groundwork first` :360
+- `### Not yet ready as one bulk implementation` :383
 
 ### GUARDIAN_V2_PLAN.md (392 lines)
 - `# Guardian v2 — Designplan: detektera "bad edits" även när AST:n är korrekt` :1
