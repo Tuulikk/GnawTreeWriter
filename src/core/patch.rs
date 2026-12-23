@@ -42,6 +42,12 @@ pub enum NodePatchError {
     NodeNotFound { node_path: String },
     /// `expect_name`/`expect_kind` disagreed with the node at `node_path`.
     PathStale(String),
+    /// `expect_hash` disagreed with the node's current content hash.
+    HashStale {
+        node_path: String,
+        expected: String,
+        actual: String,
+    },
     /// `find` occurs outside (or straddles) the addressed node's text.
     OutsideNode {
         node_path: String,
@@ -72,6 +78,7 @@ impl NodePatchError {
         match self {
             Self::NodeNotFound { .. } => "E_NODE_NOT_FOUND",
             Self::PathStale(_) => "E_PATH_STALE",
+            Self::HashStale { .. } => "E_NODE_HASH_STALE",
             Self::OutsideNode { .. } => "E_PATCH_OUTSIDE_NODE",
             Self::MatchCountMismatch { .. } => "E_TEXT_MATCH_COUNT",
             Self::Identical { .. } => "E_TEXT_IDENTICAL_REPLACEMENT",
@@ -95,6 +102,16 @@ impl std::fmt::Display for NodePatchError {
                 f,
                 "E_PATH_STALE: {msg} — the addressed node did not match the expectation; nothing \
                  was written."
+            ),
+            Self::HashStale {
+                node_path,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "E_NODE_HASH_STALE: node at path {node_path} has content hash {actual}, expected \
+                 {expected} — the node changed since its hash was read (or the path shifted); \
+                 nothing was written. Re-read it (read_node/locate) and retry with the fresh hash."
             ),
             Self::OutsideNode {
                 node_path,
@@ -359,11 +376,23 @@ pub fn execute_node_patch(
     preview: bool,
     expect_name: Option<&str>,
     expect_kind: Option<&str>,
+    expect_hash: Option<&str>,
 ) -> Result<NodePatchExecution, NodePatchError> {
-    if expect_name.is_some() || expect_kind.is_some() {
+    if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
         writer
-            .expect_node(node_path, expect_name, expect_kind)
-            .map_err(|e| NodePatchError::PathStale(e.to_string()))?;
+            .expect_node_with_hash(node_path, expect_name, expect_kind, expect_hash)
+            .map_err(|e| match e {
+                crate::core::ExpectNodeError::PathStale(msg) => NodePatchError::PathStale(msg),
+                crate::core::ExpectNodeError::HashStale {
+                    node_path,
+                    expected,
+                    actual,
+                } => NodePatchError::HashStale {
+                    node_path,
+                    expected,
+                    actual,
+                },
+            })?;
     }
     let plan = plan_node_patch(writer, node_path, find, replace, expected_matches)?;
     let before_source = writer.get_source().to_string();

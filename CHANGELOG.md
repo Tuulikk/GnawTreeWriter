@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Added — stable node handles and receipt parity for delete/move (2026-12-23)
+
+`locate`, `read_node` and `get_skeleton` now return a content-derived
+`node_hash` (md5 of the node's source text) — the same hash carried by write
+receipts (`node_hash` / `node_content_hash`). `edit_node`, `edit_node_patch`,
+`insert_node`, `delete_node`, `move_node` and `semantic_edit` accept
+`expect_hash` beside `expect_name`/`expect_kind`; a mismatch refuses before
+writing with the new `E_NODE_HASH_STALE` code (carrying `expected`/`actual`)
+instead of `E_PATH_STALE`. `delete_node` receipts now include the removed
+name/kind/hash, parent path, sibling anchor, changed lines, transaction id and
+verification (same receipt family as the other writes). `move_node` receipts
+include source/target paths, `new_node_path`, `node_hash`, transaction ids and
+verification. CLI and MCP expose the same parameters and fields; CLI `show` and
+`skeleton` print `node_hash`, and edit/insert/delete/move print the receipt
+fields after the existing summary lines.
+
 ### Added — `edit_node_patch`: node-scoped literal patching (2026-12-23)
 
 `edit_node_patch` (CLI `edit-node-patch`, MCP `edit_node_patch`) performs a

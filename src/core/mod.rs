@@ -3426,6 +3426,244 @@ impl GnawTreeWriter {
     pub fn get_source(&self) -> &str {
         &self.source_code
     }
+    /// Content-derived hash (md5 hex) of the node's source text — the stable
+    /// handle returned by locate/read_node/get_skeleton and verified by
+    /// `expect_hash`. None when `node_path` does not resolve.
+    pub fn node_hash(&self, node_path: &str) -> Option<String> {
+        self.resolve_path(node_path)
+            .map(|n| crate::core::transaction_log::calculate_content_hash(&n.content))
+    }
+
+    /// Combined identity + content-hash guard. `expect_name`/`expect_kind`
+    /// behave exactly like `expect_node`; `expect_hash` compares the node's
+    /// content hash (the `node_hash` from locate/read_node/get_skeleton and
+    /// the receipt hash of writes) and distinguishes a stale hash
+    /// (`E_NODE_HASH_STALE`) from a stale path (`E_PATH_STALE`).
+    pub fn expect_node_with_hash(
+        &self,
+        node_path: &str,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+    ) -> std::result::Result<(), ExpectNodeError> {
+        self.expect_node(node_path, expect_name, expect_kind)
+            .map_err(|e| ExpectNodeError::PathStale(e.to_string()))?;
+        if let Some(want) = expect_hash {
+            let node = self.resolve_path(node_path).ok_or_else(|| {
+                    ExpectNodeError::PathStale(format!(
+                        "Node not found at path: {} — node paths are positional and invalidate after structural edits; re-run search_nodes.",
+                        node_path
+                    ))
+                })?;
+            let actual = crate::core::transaction_log::calculate_content_hash(&node.content);
+            let want = want.trim();
+            if !actual.eq_ignore_ascii_case(want) {
+                return Err(ExpectNodeError::HashStale {
+                    node_path: node.path.clone(),
+                    expected: want.to_string(),
+                    actual,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Everything `delete_node` reports BEFORE the write: the removed node's
+    /// identity/hash, its parent path, and the nearest surviving sibling
+    /// anchor (previous preferred because its path is stable after the delete).
+    pub fn delete_context(&self, node_path: &str) -> Option<NodeDeleteContext> {
+        let node = self.resolve_path(node_path)?;
+        let resolved_path = node.path.clone();
+        let node_hash = crate::core::transaction_log::calculate_content_hash(&node.content);
+        if resolved_path.is_empty() {
+            return Some(NodeDeleteContext {
+                resolved_path,
+                name: node.get_name(),
+                node_type: node.node_type.clone(),
+                node_hash,
+                parent_path: String::new(),
+                sibling_anchor: None,
+            });
+        }
+        let parent_path = match resolved_path.rsplit_once('.') {
+            Some((parent, _)) => parent.to_string(),
+            None => String::new(),
+        };
+        let parent = if parent_path.is_empty() {
+            self.resolve_path("")?
+        } else {
+            self.resolve_path(&parent_path)?
+        };
+        let position = parent
+            .children
+            .iter()
+            .position(|c| c.path == resolved_path)?;
+        fn is_punctuation_token(n: &TreeNode) -> bool {
+            n.node_type
+                .chars()
+                .all(|ch| !ch.is_alphanumeric() && ch != '_')
+        }
+        let mut anchor: Option<SiblingAnchor> = None;
+        for sib in parent.children[..position].iter().rev() {
+            if is_punctuation_token(sib) {
+                continue;
+            }
+            anchor = Some(SiblingAnchor {
+                path: sib.path.clone(),
+                node_type: sib.node_type.clone(),
+                name: sib.get_name(),
+                relation: "previous",
+            });
+            break;
+        }
+        if anchor.is_none() {
+            for sib in parent.children.iter().skip(position + 1) {
+                if is_punctuation_token(sib) {
+                    continue;
+                }
+                // The next sibling slides into the deleted slot.
+                let path = if parent_path.is_empty() {
+                    position.to_string()
+                } else {
+                    format!("{parent_path}.{position}")
+                };
+                anchor = Some(SiblingAnchor {
+                    path,
+                    node_type: sib.node_type.clone(),
+                    name: sib.get_name(),
+                    relation: "next",
+                });
+                break;
+            }
+        }
+        Some(NodeDeleteContext {
+            resolved_path,
+            name: node.get_name(),
+            node_type: node.node_type.clone(),
+            node_hash,
+            parent_path,
+            sibling_anchor: anchor,
+        })
+    }
+
+    /// Identify the node introduced by an insert write, for the receipt: the
+    /// inserted line range is derived from `old_source` vs the current source,
+    /// then resolved to the matching node in the fresh tree.
+    pub fn inserted_node_after_edit(
+        &self,
+        old_source: &str,
+        content: &str,
+    ) -> Option<(String, String)> {
+        use similar::{ChangeTag, TextDiff};
+        let new_source = self.get_source();
+        if old_source == new_source {
+            return None;
+        }
+        let mut new_line = 0usize;
+        let mut added_first: Option<usize> = None;
+        let mut added_last: Option<usize> = None;
+        for change in TextDiff::from_lines(old_source, new_source).iter_all_changes() {
+            match change.tag() {
+                ChangeTag::Equal => new_line += 1,
+                ChangeTag::Insert => {
+                    let line_no = new_line + 1;
+                    if added_first.is_none() {
+                        added_first = Some(line_no);
+                    }
+                    added_last = Some(line_no);
+                    new_line += 1;
+                }
+                ChangeTag::Delete => {}
+            }
+        }
+        let first = added_first?;
+        let last = added_last?;
+        let desired = content.trim();
+        let tree = self.analyze();
+
+        fn collect<'a>(n: &'a TreeNode, out: &mut Vec<&'a TreeNode>) {
+            if !n.path.is_empty() {
+                out.push(n);
+            }
+            for c in &n.children {
+                collect(c, out);
+            }
+        }
+
+        fn pick_largest<'a>(
+            cands: Vec<&'a TreeNode>,
+            first: usize,
+            out: &mut Option<&'a TreeNode>,
+        ) {
+            for n in cands {
+                let take = match out {
+                    None => true,
+                    Some(b) => {
+                        n.content.len() > b.content.len()
+                            || (n.content.len() == b.content.len()
+                                && n.start_line.abs_diff(first) < b.start_line.abs_diff(first))
+                    }
+                };
+                if take {
+                    *out = Some(n);
+                }
+            }
+        }
+
+        let mut all = Vec::new();
+        collect(tree, &mut all);
+
+        let overlapping = |n: &TreeNode| n.end_line >= first && n.start_line <= last;
+
+        let mut best: Option<&TreeNode> = None;
+        if !desired.is_empty() {
+            // 1. Exact content match (compare trimmed text: inserted content is
+            //    the node's content, while trailing separators are boundary).
+            let exact: Vec<&TreeNode> = all
+                .iter()
+                .copied()
+                .filter(|n| n.content.trim() == desired)
+                .collect();
+            pick_largest(
+                exact.iter().copied().filter(|n| overlapping(n)).collect(),
+                first,
+                &mut best,
+            );
+            if best.is_none() {
+                pick_largest(exact, first, &mut best);
+            }
+            // 2. A node whose content CONTAINS the inserted text and overlaps
+            //    the added lines (several statements inserted in one block).
+            if best.is_none() {
+                let containing: Vec<&TreeNode> = all
+                    .iter()
+                    .copied()
+                    .filter(|n| overlapping(n) && n.content.contains(desired))
+                    .collect();
+                pick_largest(containing, first, &mut best);
+            }
+        }
+        // 3. Fallback: smallest node covering the inserted line range.
+        let node = best.or_else(|| {
+            let mut acc: Option<&TreeNode> = None;
+            for n in &all {
+                if n.start_line <= first && n.end_line >= last {
+                    let take = match acc {
+                        None => true,
+                        Some(a) => (n.end_line - n.start_line) < (a.end_line - a.start_line),
+                    };
+                    if take {
+                        acc = Some(*n);
+                    }
+                }
+            }
+            acc
+        })?;
+        Some((
+            node.path.clone(),
+            crate::core::transaction_log::calculate_content_hash(&node.content),
+        ))
+    }
 }
 
 /// Helper function to find the project root
@@ -5374,4 +5612,66 @@ echo distinct-b
             msg
         );
     }
+}
+/// Error from `expect_node_with_hash`: identity (`expect_name`/`expect_kind`)
+/// and content-hash (`expect_hash`) failures carry different stable codes.
+#[derive(Debug, Clone)]
+pub enum ExpectNodeError {
+    PathStale(String),
+    HashStale {
+        node_path: String,
+        expected: String,
+        actual: String,
+    },
+}
+
+impl ExpectNodeError {
+    /// Stable machine code: `E_PATH_STALE` for identity disagreement,
+    /// `E_NODE_HASH_STALE` for a content-hash disagreement.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::PathStale(_) => "E_PATH_STALE",
+            Self::HashStale { .. } => "E_NODE_HASH_STALE",
+        }
+    }
+}
+
+impl std::fmt::Display for ExpectNodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PathStale(msg) => write!(f, "{msg}"),
+            Self::HashStale {
+                node_path,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "E_NODE_HASH_STALE: node at path {node_path} has content hash {actual}, expected {expected} — the node changed since its hash was read (or the path shifted); nothing was written. Re-read it (read_node/locate) and retry with the fresh hash."
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ExpectNodeError {}
+
+/// Nearest surviving sibling of a deleted node: `previous` keeps its path
+/// after the delete; `next` slides into the deleted slot (`path` is the path
+/// it WILL have after the delete).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SiblingAnchor {
+    pub path: String,
+    pub node_type: String,
+    pub name: Option<String>,
+    pub relation: &'static str,
+}
+
+/// Stable delete receipt context computed BEFORE the write.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct NodeDeleteContext {
+    pub resolved_path: String,
+    pub name: Option<String>,
+    pub node_type: String,
+    pub node_hash: String,
+    pub parent_path: String,
+    pub sibling_anchor: Option<SiblingAnchor>,
 }

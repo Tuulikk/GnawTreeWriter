@@ -221,6 +221,12 @@ enum Commands {
         /// (measured: one insert later, a cached path rewrote `fn a() {}`).
         #[arg(long)]
         expect_name: Option<String>,
+        /// Stale-path guard: expected tree-sitter kind of the addressed node
+        #[arg(long)]
+        expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash from locate/read_node)
+        #[arg(long)]
+        expect_hash: Option<String>,
         #[arg(short, long)]
         preview: bool,
         #[arg(long)]
@@ -245,6 +251,15 @@ enum Commands {
         content: Option<String>,
         #[arg(long, conflicts_with = "content")]
         source_file: Option<String>,
+        /// Stale-path guard: expected identifier of the addressed parent/anchor node
+        #[arg(long)]
+        expect_name: Option<String>,
+        /// Stale-path guard: expected tree-sitter kind of the addressed parent/anchor node
+        #[arg(long)]
+        expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash) of the addressed parent/anchor node
+        #[arg(long)]
+        expect_hash: Option<String>,
         #[arg(short, long)]
         preview: bool,
         #[arg(long)]
@@ -628,6 +643,15 @@ enum Commands {
         target_file: Option<String>,
         #[arg(required_unless_present = "target_file")]
         target_path: Option<String>,
+        /// Stale-path guard: expected identifier of the source node
+        #[arg(long)]
+        expect_name: Option<String>,
+        /// Stale-path guard: expected tree-sitter kind of the source node
+        #[arg(long)]
+        expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash) of the source node
+        #[arg(long)]
+        expect_hash: Option<String>,
         #[arg(short, long)]
         preview: bool,
     },
@@ -638,6 +662,15 @@ enum Commands {
         node_path: Option<String>,
         #[arg(long)]
         tag: Option<String>,
+        /// Stale-path guard: expected identifier of the node to delete
+        #[arg(long)]
+        expect_name: Option<String>,
+        /// Stale-path guard: expected tree-sitter kind of the node to delete
+        #[arg(long)]
+        expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash) of the node to delete
+        #[arg(long)]
+        expect_hash: Option<String>,
         #[arg(short, long)]
         preview: bool,
     },
@@ -894,6 +927,9 @@ enum Commands {
         expect_name: Option<String>,
         #[arg(long)]
         expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash from locate/read_node)
+        #[arg(long)]
+        expect_hash: Option<String>,
         /// Optional confidence floor; omitted keeps the gate off
         #[arg(long)]
         min_confidence: Option<f32>,
@@ -1010,6 +1046,9 @@ enum Commands {
         /// Stale-path guard: expected tree-sitter kind of the node at node_path
         #[arg(long)]
         expect_kind: Option<String>,
+        /// Stale-path guard: expected content hash (node_hash) of the node at node_path
+        #[arg(long)]
+        expect_hash: Option<String>,
         #[arg(long, default_value_t = true)]
         include_diff: bool,
     },
@@ -1155,6 +1194,7 @@ impl Cli {
                 preview,
                 expect_name,
                 expect_kind,
+                expect_hash,
                 include_diff,
             } => {
                 let preview = preview || global_dry_run;
@@ -1167,6 +1207,7 @@ impl Cli {
                     preview,
                     expect_name.as_deref(),
                     expect_kind.as_deref(),
+                    expect_hash.as_deref(),
                     include_diff,
                 )?;
             }
@@ -1197,7 +1238,10 @@ impl Cli {
                 node_path,
             } => {
                 let writer = GnawTreeWriter::new(&file_path)?;
-                println!("{}", writer.show_node(&node_path)?);
+                let body = writer.show_node(&node_path)?;
+                let node_hash = writer.node_hash(&node_path).unwrap_or_default();
+                println!("{body}");
+                println!("node_hash: {node_hash}");
             }
             Commands::Edit {
                 file_path,
@@ -1208,6 +1252,8 @@ impl Cli {
                 ask,
                 all,
                 expect_name,
+                expect_kind,
+                expect_hash,
                 preview,
                 unescape_newlines,
                 force,
@@ -1255,21 +1301,17 @@ impl Cli {
                 // DIFFERENT node. Without this guard the edit succeeds and
                 // silently rewrites the wrong function (exit 0) — the worst
                 // failure mode for an agent that caches paths between calls.
-                if let Some(expected) = expect_name.as_deref() {
-                    match writer.describe_node(&target_path) {
-                        Some((_path, _kind, Some(name))) if name == expected => {}
-                        Some((path, kind, name)) => anyhow::bail!(
-                            "stale path: {path} is {kind} {:?}, expected name {expected:?} — re-run list/analyze for fresh paths",
-                            name
-                        ),
-                        None => anyhow::bail!(
-                            "stale path: {target_path} no longer resolves — re-run list/analyze for fresh paths"
-                        ),
-                    }
-                }
+                Self::check_node_expectations(
+                    &writer,
+                    &target_path,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
+                )?;
 
                 // Capture old node for visual diff
                 let old_node = writer.analyze().clone().find_path(&target_path).cloned();
+                let old_source = writer.get_source().to_string();
 
                 let op = EditOperation::Edit {
                     node_path: target_path.clone(),
@@ -1277,14 +1319,35 @@ impl Cli {
                 };
                 if preview {
                     let modified = writer.preview_edit(op)?;
-                    print_diff(writer.get_source(), &modified);
+                    print_diff(&old_source, &modified);
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &modified,
+                        );
+                    println!(
+                        "✓ edit preview (nothing written) — node {target_path}: changed_lines +{added} / -{removed}, validation: ast+duplicate_definitions"
+                    );
                 } else {
                     writer.edit(op, force)?;
+                    let new_source = writer.get_source().to_string();
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &new_source,
+                        );
                     if let Some(r) = writer.last_edit_receipt() {
                         println!(
                             "✓ applied & verified on disk (bytes changed: {})",
                             r.bytes_changed
                         );
+                        println!("  node_path: {target_path}");
+                        println!("  new_node_path: {}", r.new_node_path);
+                        println!("  node_hash: {}", r.node_content_hash);
+                        println!("  changed_lines: +{added} / -{removed}");
+                        println!("  transaction_id: {}", r.transaction_id);
+                        println!("  validation: ast+duplicate_definitions");
+                        println!("  verified: {}", r.verified);
                     }
                     if let Some(impact) = writer.last_edit_impact() {
                         let sites = impact["sites"].as_array().map(|a| a.len()).unwrap_or(0);
@@ -1319,6 +1382,9 @@ impl Cli {
                 position,
                 content,
                 source_file,
+                expect_name,
+                expect_kind,
+                expect_hash,
                 preview,
                 unescape_newlines,
                 narrative,
@@ -1362,16 +1428,51 @@ impl Cli {
                 } else {
                     println!("parent: (path {insert_parent} does not resolve — insert will fail)");
                 }
+                Self::check_node_expectations(
+                    &writer,
+                    &insert_parent,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
+                )?;
+                let old_source = writer.get_source().to_string();
                 let op = EditOperation::Insert {
                     parent_path: insert_parent.clone(),
                     position: position.unwrap_or(1),
-                    content,
+                    content: content.clone(),
                 };
                 if preview {
                     let modified = writer.preview_edit(op)?;
-                    print_diff(writer.get_source(), &modified);
+                    print_diff(&old_source, &modified);
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &modified,
+                        );
+                    println!(
+                        "✓ edit preview (nothing written) — parent {insert_parent}: changed_lines +{added} / -{removed}, validation: ast+duplicate_definitions"
+                    );
                 } else {
                     writer.edit(op, false)?;
+                    let receipt = writer.last_edit_receipt().cloned();
+                    let new_source = writer.get_source().to_string();
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &new_source,
+                        );
+                    let (new_node_path, node_hash) = writer
+                        .inserted_node_after_edit(&old_source, &content)
+                        .unwrap_or_default();
+                    if let Some(r) = &receipt {
+                        println!("✓ inserted (txn {})", r.transaction_id);
+                        println!("  parent_path: {insert_parent}");
+                        println!("  new_node_path: {new_node_path}");
+                        println!("  node_hash: {node_hash}");
+                        println!("  changed_lines: +{added} / -{removed}");
+                        println!("  validation: ast+duplicate_definitions");
+                        println!("  verified: {}", r.verified);
+                    }
                     Self::show_visual_pulse(&writer, &insert_parent, narrative.as_deref());
                     show_hint();
                 }
@@ -1380,6 +1481,9 @@ impl Cli {
                 file_path,
                 node_path,
                 tag,
+                expect_name,
+                expect_kind,
+                expect_hash,
                 preview,
             } => {
                 let preview = preview || global_dry_run;
@@ -1407,14 +1511,67 @@ impl Cli {
                 };
 
                 let mut writer = GnawTreeWriter::new(&file_path)?;
+                let ctx = writer.delete_context(&target_path);
+                Self::check_node_expectations(
+                    &writer,
+                    &target_path,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
+                )?;
+                let removed_name = ctx
+                    .as_ref()
+                    .and_then(|c| c.name.clone())
+                    .unwrap_or_default();
+                let removed_kind = ctx
+                    .as_ref()
+                    .map(|c| c.node_type.clone())
+                    .unwrap_or_default();
+                let removed_hash = ctx
+                    .as_ref()
+                    .map(|c| c.node_hash.clone())
+                    .unwrap_or_default();
+                let parent_path = ctx
+                    .as_ref()
+                    .map(|c| c.parent_path.clone())
+                    .unwrap_or_default();
+                let sibling_anchor = ctx
+                    .as_ref()
+                    .and_then(|c| c.sibling_anchor.as_ref())
+                    .map(|s| format!("{} ({})", s.path, s.relation))
+                    .unwrap_or_else(|| "(none)".to_string());
+                let old_source = writer.get_source().to_string();
                 let op = EditOperation::Delete {
-                    node_path: target_path,
+                    node_path: target_path.clone(),
                 };
                 if preview {
                     let modified = writer.preview_edit(op)?;
-                    print_diff(writer.get_source(), &modified);
+                    print_diff(&old_source, &modified);
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &modified,
+                        );
+                    println!(
+                        "✓ delete preview (nothing written) — node {target_path}: changed_lines +{added} / -{removed}\n  removed_name: {removed_name}\n  removed_kind: {removed_kind}\n  removed_hash: {removed_hash}\n  node_hash: {removed_hash}\n  parent_path: {parent_path}\n  sibling_anchor: {sibling_anchor}\n  validation: ast+duplicate_definitions"
+                    );
                 } else {
                     writer.edit(op, false)?;
+                    let receipt = writer.last_edit_receipt().cloned();
+                    let new_source = writer.get_source().to_string();
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &new_source,
+                        );
+                    let verified = receipt.as_ref().map(|r| r.verified).unwrap_or(false);
+                    let txid = receipt
+                        .as_ref()
+                        .map(|r| r.transaction_id.clone())
+                        .unwrap_or_default();
+                    println!(
+                        "✓ deleted node {target_path} from {file_path} (txn {txid})\n  node_path: {target_path}\n  removed_name: {removed_name}\n  removed_kind: {removed_kind}\n  removed_hash: {removed_hash}\n  node_hash: {removed_hash}\n  parent_path: {parent_path}\n  sibling_anchor: {sibling_anchor}\n  transaction_id: {txid}\n  changed_lines: +{added} / -{removed}\n  validation: ast+duplicate_definitions\n  verified: {verified}"
+                    );
                     show_hint();
                 }
             }
@@ -1613,6 +1770,9 @@ impl Cli {
                 source_path,
                 target_file,
                 target_path,
+                expect_name,
+                expect_kind,
+                expect_hash,
                 preview,
             } => {
                 let preview = preview || global_dry_run;
@@ -1621,6 +1781,9 @@ impl Cli {
                     &source_path,
                     target_file.as_deref(),
                     target_path.as_deref(),
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
                     preview,
                 )?;
             }
@@ -2139,6 +2302,7 @@ impl Cli {
                 preview,
                 expect_name,
                 expect_kind,
+                expect_hash,
                 min_confidence,
                 ambiguity_margin,
                 include_diff,
@@ -2163,6 +2327,7 @@ impl Cli {
                     ambiguity_margin,
                     include_diff,
                     diff_mode,
+                    expect_hash.as_deref(),
                 )
                 .await?;
             }
@@ -3414,6 +3579,7 @@ fi
         let writer = GnawTreeWriter::new(file_path)?;
         let tree = writer.analyze();
         let outline = !raw;
+        let node_hash = crate::core::transaction_log::calculate_content_hash(&tree.content);
 
         println!(
             "Skeletal view of {} (max depth {}{})",
@@ -3421,6 +3587,7 @@ fi
             max_depth,
             if outline { ", outline" } else { ", raw" }
         );
+        println!("node_hash: {node_hash}");
 
         let (text, visible, collapsed) = crate::core::skeleton_outline(tree, max_depth, outline);
         print!("{}", text);
@@ -4628,6 +4795,7 @@ fi
         ambiguity_margin: Option<f32>,
         include_diff: bool,
         diff_mode: Option<crate::llm::SemanticDiffMode>,
+        expect_hash: Option<&str>,
     ) -> Result<()> {
         #[cfg(feature = "ai")]
         {
@@ -4699,8 +4867,14 @@ fi
 
                 let content = resolve_content(content, source_file, false)?;
                 let mut writer = GnawTreeWriter::new(file_path)?;
-                if expect_name.is_some() || expect_kind.is_some() {
-                    writer.expect_node(&best_node.path, expect_name, expect_kind)?;
+                if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+                    Self::check_node_expectations(
+                        &writer,
+                        &best_node.path,
+                        expect_name,
+                        expect_kind,
+                        expect_hash,
+                    )?;
                 }
 
                 let identity = writer
@@ -4813,6 +4987,7 @@ fi
                 ambiguity_margin,
                 include_diff,
                 diff_mode,
+                expect_hash,
             );
             return Self::err_modernbert_disabled();
         }
@@ -6747,11 +6922,15 @@ Use without --preview to apply the clone"
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_move(
         source_file: &str,
         source_path: &str,
         target_file: Option<&str>,
         target_path: Option<&str>,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
         preview: bool,
     ) -> Result<()> {
         use crate::core::EditOperation;
@@ -6760,6 +6939,18 @@ Use without --preview to apply the clone"
         use anyhow::Context as _;
 
         let target_file_path = target_file.unwrap_or(source_file);
+
+        // Identity/hash guard BEFORE any read-modify-write.
+        {
+            let guard_writer = GnawTreeWriter::new(source_file)?;
+            Self::check_node_expectations(
+                &guard_writer,
+                source_path,
+                expect_name,
+                expect_kind,
+                expect_hash,
+            )?;
+        }
 
         // Read source file
         let parser = get_parser(std::path::Path::new(source_file))?;
@@ -6789,11 +6980,9 @@ Use without --preview to apply the clone"
             let modified = preview_writer.preview_edit(EditOperation::Delete {
                 node_path: source_path.to_string(),
             })?;
-            // Simple preview: show delete diff
             print_diff(&source_code, &modified);
             println!(
-                "
-✓ Preview complete (would then insert at {} [{}])",
+                "\n✓ Preview complete (would then insert at {} [{}])",
                 target_file_path, target_node_path
             );
         } else {
@@ -6807,15 +6996,18 @@ Use without --preview to apply the clone"
 
             // Steg 1: radera källnoden.
             let mut source_writer = GnawTreeWriter::new(source_file)?;
+            let moved_ctx = source_writer.delete_context(source_path);
             source_writer.edit(
                 EditOperation::Delete {
                     node_path: source_path.to_string(),
                 },
                 false,
             )?;
+            let source_receipt = source_writer.last_edit_receipt().cloned();
 
             // Steg 2: läs om (samma fil) och infoga på målplatsen.
             let mut target_writer = GnawTreeWriter::new(target_file_path)?;
+            let old_target = target_writer.get_source().to_string();
             let insert_result = target_writer.edit(
                 EditOperation::Insert {
                     parent_path: target_node_path.to_string(),
@@ -6836,10 +7028,41 @@ Use without --preview to apply the clone"
                     }
                 ));
             }
-
+            let target_receipt = target_writer.last_edit_receipt().cloned();
+            let new_target = target_writer.get_source().to_string();
+            let (changed_removed, changed_added) =
+                crate::core::text_edit::TextReplacement::line_diff_counts(&old_target, &new_target);
+            let (new_node_path, node_hash) = target_writer
+                .inserted_node_after_edit(&old_target, &source_node.content)
+                .unwrap_or_default();
+            let removed_name = moved_ctx
+                .as_ref()
+                .and_then(|c| c.name.clone())
+                .unwrap_or_default();
+            let removed_kind = moved_ctx
+                .as_ref()
+                .map(|c| c.node_type.clone())
+                .unwrap_or_default();
+            let removed_hash = moved_ctx
+                .as_ref()
+                .map(|c| c.node_hash.clone())
+                .unwrap_or_default();
+            let source_tx = source_receipt
+                .as_ref()
+                .map(|r| r.transaction_id.clone())
+                .unwrap_or_default();
+            let target_tx = target_receipt
+                .as_ref()
+                .map(|r| r.transaction_id.clone())
+                .unwrap_or_default();
+            let verified = source_receipt.as_ref().map(|r| r.verified).unwrap_or(false)
+                && target_receipt.as_ref().map(|r| r.verified).unwrap_or(false);
             println!(
                 "  Moved from {} [{}] to {} [{}]",
                 source_file, source_path, target_file_path, target_node_path
+            );
+            println!(
+                "✓ move applied\n  source_file: {source_file}\n  source_path: {source_path}\n  target_file: {target_file_path}\n  target_path: {target_node_path}\n  new_node_path: {new_node_path}\n  node_hash: {node_hash}\n  moved_name: {removed_name}\n  moved_kind: {removed_kind}\n  removed_hash: {removed_hash}\n  transaction_id: {target_tx}\n  transaction_ids: [{source_tx}, {target_tx}]\n  changed_lines: +{changed_added} / -{changed_removed}\n  validation: ast+duplicate_definitions\n  verified: {verified}"
             );
         }
 
@@ -7812,6 +8035,7 @@ Use without --preview to apply the clone"
         preview: bool,
         expect_name: Option<&str>,
         expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
         include_diff: bool,
     ) -> Result<()> {
         let mut writer = GnawTreeWriter::new(file_path)?;
@@ -7824,6 +8048,7 @@ Use without --preview to apply the clone"
             preview,
             expect_name,
             expect_kind,
+            expect_hash,
         )?;
         if preview {
             if include_diff {
@@ -7835,37 +8060,51 @@ Use without --preview to apply the clone"
                 );
             }
             println!(
-                    "✓ edit_node_patch preview (nothing written) — {} occurrence(s) in node {}\n  changed_lines: +{} / -{}\n  validation: {}",
-                    exec.occurrences,
-                    exec.node_path,
-                    exec.changed_added,
-                    exec.changed_removed,
-                    exec.validation
-                );
+                "✓ edit_node_patch preview (nothing written) — {} occurrence(s) in node {}\n  changed_lines: +{} / -{}\n  validation: {}",
+                exec.occurrences,
+                exec.node_path,
+                exec.changed_added,
+                exec.changed_removed,
+                exec.validation
+            );
             return Ok(());
         }
         if include_diff {
             print_diff(&exec.before_source, &exec.after_source);
         }
         println!(
-                "✓ edit_node_patch applied (txn {})\n  node_path: {}\n  new_node_path: {}\n  occurrences: {}\n  changed_lines: +{} / -{}\n  node_hash: {}\n  validation: {}\n  verified: {}",
-                exec.transaction_id.clone().unwrap_or_default(),
-                exec.node_path,
-                exec.new_node_path,
-                exec.occurrences,
-                exec.changed_added,
-                exec.changed_removed,
-                exec.node_content_hash,
-                exec.validation,
-                exec.verified
-            );
+            "✓ edit_node_patch applied (txn {})\n  node_path: {}\n  new_node_path: {}\n  occurrences: {}\n  changed_lines: +{} / -{}\n  node_hash: {}\n  validation: {}\n  verified: {}",
+            exec.transaction_id.clone().unwrap_or_default(),
+            exec.node_path,
+            exec.new_node_path,
+            exec.occurrences,
+            exec.changed_added,
+            exec.changed_removed,
+            exec.node_content_hash,
+            exec.validation,
+            exec.verified
+        );
         if !exec.preexisting_duplicates.is_empty() {
             eprintln!(
-                    "⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by this patch, not blocking it): {}",
-                    exec.preexisting_duplicates.join("; ")
-                );
+                "⚠ PRE-EXISTING duplicate definition(s) in this file (not caused by this patch, not blocking it): {}",
+                exec.preexisting_duplicates.join("; ")
+            );
         }
         Ok(())
+    }
+    fn check_node_expectations(
+        writer: &GnawTreeWriter,
+        target_path: &str,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+    ) -> Result<()> {
+        if expect_name.is_none() && expect_kind.is_none() && expect_hash.is_none() {
+            return Ok(());
+        }
+        writer
+            .expect_node_with_hash(target_path, expect_name, expect_kind, expect_hash)
+            .map_err(|e| anyhow::anyhow!("stale path: {e}"))
     }
 }
 

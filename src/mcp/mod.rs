@@ -1239,6 +1239,7 @@ pub mod mcp_server {
                             .unwrap_or(true);
                         let expect_name = arguments.get("expect_name").and_then(Value::as_str);
                         let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
                         Ok(handle_edit_node_internal(
                             state,
                             fp,
@@ -1248,6 +1249,7 @@ pub mod mcp_server {
                             expect_name,
                             expect_kind,
                             include_diff,
+                            expect_hash,
                         ))
                     }
                     "edit_node_patch" => {
@@ -1256,20 +1258,20 @@ pub mod mcp_server {
                         let find = validate_arg("find")?;
                         let replace = validate_arg("replace")?;
                         let expected_matches = match arguments.get("expected_matches") {
-                                                None | Some(Value::Null) => {
-                                                    crate::core::patch::DEFAULT_EXPECTED_MATCHES
-                                                }
-                                                Some(v) => match v.as_u64() {
-                                                    Some(n) => n as usize,
-                                                    None => {
-                                                        return Ok(tool_error_code(
-                                                            "edit_node_patch `expected_matches` must be a non-negative integer — nothing written."
-                                                                .to_string(),
-                                                            "E_DECLARED_ARGUMENTS",
-                                                        ))
-                                                    }
-                                                },
-                                            };
+                            None | Some(Value::Null) => {
+                                crate::core::patch::DEFAULT_EXPECTED_MATCHES
+                            }
+                            Some(v) => match v.as_u64() {
+                                Some(n) => n as usize,
+                                None => {
+                                    return Ok(tool_error_code(
+                                        "edit_node_patch `expected_matches` must be a non-negative integer — nothing written."
+                                            .to_string(),
+                                        "E_DECLARED_ARGUMENTS",
+                                    ))
+                                }
+                            },
+                        };
                         let preview = arguments
                             .get("preview")
                             .and_then(Value::as_bool)
@@ -1280,6 +1282,7 @@ pub mod mcp_server {
                             .unwrap_or(true);
                         let expect_name = arguments.get("expect_name").and_then(Value::as_str);
                         let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
                         Ok(handle_edit_node_patch_mcp(
                             state,
                             fp,
@@ -1291,6 +1294,7 @@ pub mod mcp_server {
                             expect_name,
                             expect_kind,
                             include_diff,
+                            expect_hash,
                         ))
                     }
                     "preview_edit" => {
@@ -1307,7 +1311,19 @@ pub mod mcp_server {
                             .and_then(Value::as_str)
                             .unwrap_or(sf);
                         let tp = validate_arg("target_path")?;
-                        Ok(handle_move_node(state, sf, sp, tf, tp))
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
+                        Ok(handle_move_node(
+                            state,
+                            sf,
+                            sp,
+                            tf,
+                            tp,
+                            expect_name,
+                            expect_kind,
+                            expect_hash,
+                        ))
                     }
                     "insert_node" => {
                         let fp = validate_arg("file_path")?;
@@ -1316,16 +1332,22 @@ pub mod mcp_server {
                             .get("include_diff")
                             .and_then(Value::as_bool)
                             .unwrap_or(true);
-                        // RELATIONAL PLACEMENT (measured 2026-11-28): `after_node` states
-                        // the INTENT ("put this after that item") and GTW computes the
-                        // line. Needed because the equivalent `position` integer is
-                        // ambiguous at the tail — with N children the slot for "before
-                        // child k" and the Motor2 append encoding (`len + 1`) collide, so
-                        // the slot is deliberately unreachable and the caller silently gets
-                        // an append. `after_node`/`after_name` are alternatives to
-                        // `position`, never a re-reading of it.
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
+                        // RELATIONAL PLACEMENT (measured 2026-11-28): after_node/after_name
+                        // state the INTENT and GTW computes the line; position is never re-read.
                         if let Some(after) = arguments.get("after_node").and_then(Value::as_str) {
-                            return Ok(handle_insert_after_node(state, fp, after, c, include_diff));
+                            return Ok(handle_insert_after_node(
+                                state,
+                                fp,
+                                after,
+                                c,
+                                include_diff,
+                                expect_name,
+                                expect_kind,
+                                expect_hash,
+                            ));
                         }
                         if let Some(name) = arguments.get("after_name").and_then(Value::as_str) {
                             // Resolve the NAME to a node with the existing addresser, so
@@ -1344,6 +1366,9 @@ pub mod mcp_server {
                                         &p,
                                         c,
                                         include_diff,
+                                        expect_name,
+                                        expect_kind,
+                                        expect_hash,
                                     ));
                                 }
                                 None => {
@@ -1366,7 +1391,17 @@ pub mod mcp_server {
                             .get("position")
                             .and_then(Value::as_u64)
                             .unwrap_or(1) as usize;
-                        Ok(handle_insert_node(state, fp, pp, pos, c, include_diff))
+                        Ok(handle_insert_node(
+                            state,
+                            fp,
+                            pp,
+                            pos,
+                            c,
+                            include_diff,
+                            expect_name,
+                            expect_kind,
+                            expect_hash,
+                        ))
                     }
                     "sense" => {
                         let query = validate_arg("query")?;
@@ -1399,6 +1434,7 @@ pub mod mcp_server {
                             .unwrap_or(false);
                         let expect_name = arguments.get("expect_name").and_then(Value::as_str);
                         let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
                         let min_confidence = arguments
                             .get("min_confidence")
                             .and_then(Value::as_f64)
@@ -1434,6 +1470,7 @@ pub mod mcp_server {
                             ambiguity_margin,
                             include_diff,
                             diff_mode,
+                            expect_hash,
                         )
                         .await)
                     }
@@ -1477,6 +1514,7 @@ pub mod mcp_server {
                         let np = validate_arg("node_path")?;
                         let expect_name = arguments.get("expect_name").and_then(Value::as_str);
                         let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
                         let preview = arguments
                             .get("preview")
                             .and_then(Value::as_bool)
@@ -1487,6 +1525,7 @@ pub mod mcp_server {
                             expect_name,
                             expect_kind,
                             preview,
+                            expect_hash,
                         ))
                     }
                     "redo" => {
@@ -1786,7 +1825,7 @@ pub mod mcp_server {
             json!({
                 "name": "get_skeleton",
                 "title": "Get skeletal view (optionally scoped to one node)",
-                "description": "Hierarchical outline of a file's definitions (functions, structs, impls - Markdown: sections named by their heading text) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
+                "description": "Hierarchical outline of a file's definitions (functions, structs, impls - Markdown: sections named by their heading text) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: node_hash (content-derived; scope node or file root), an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2077,7 +2116,7 @@ pub mod mcp_server {
             json!({
                 "name": "locate",
                 "title": "Resolve an observation to a node path",
-                "description": "Turn what you SAW into an exact structural node path — the missing link between reading/searching and editing. WHEN: you have a LINE number from a diff, a log, or a file view and need the node to edit; you have a (line,column) position; or you know a declaration's name but not its path. Prefer this over guessing a dot-path (a wrong guess silently edits a different node) and over reading a large region to find the target. INPUT: exactly one of `line`, `line`+`column`, or `name` (+ optional `kind`, a substring of the node type — 'function' matches both function_item and function_definition). RETURNS: {node: {path,type,name,start,end}, containers: [narrowest..file], enclosing_declaration: {path,type,name}} — the ancestry is included so you can choose granularity (the exact hit OR its function) without a second call. An out-of-range line is an ERROR, never a silent fallback to the file root. Example: {\"file_path\": \"src/core/mod.rs\", \"line\": 885}.",
+                "description": "Turn what you SAW into an exact structural node path — the missing link between reading/searching and editing. WHEN: you have a LINE number from a diff, a log, or a file view and need the node to edit; you have a (line,column) position; or you know a declaration's name but not its path. Prefer this over guessing a dot-path (a wrong guess silently edits a different node) and over reading a large region to find the target. INPUT: exactly one of `line`, `line`+`column`, or `name` (+ optional `kind`, a substring of the node type — 'function' matches both function_item and function_definition). RETURNS: {node: {path,type,name,start,end,node_hash}, node_hash, containers: [narrowest..file], enclosing_declaration: {path,type,name}} — the ancestry is included so you can choose granularity (the exact hit OR its function) without a second call. An out-of-range line is an ERROR, never a silent fallback to the file root. Example: {\"file_path\": \"src/core/mod.rs\", \"line\": 885}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2093,7 +2132,7 @@ pub mod mcp_server {
             json!({
                 "name": "read_node",
                 "title": "Read node content",
-                "description": "Read the exact source text of ONE AST node by dot-path — the surgical alternative to dumping a whole file. WHEN: verifying content before or after an edit, or inspecting one function in a large file. RETURNS: a short header line `read_node <path> [<type>] <name>` (identity, so a wrong node cannot look like a successful read), a blank line, then the node's source text. THE HEADER IS NOT PART OF THE FILE — when using the text as a `quick_replace` old_string, drop the first line AND the blank line after it, or the anchor will not be found. The body is the node's TEXT: trailing blank lines are the boundary to the next node and are excluded (docs/SPAN_CONTRACT.md), which is what makes `read_node` -> `quick_replace(body -> \"\")` safe; the excluded separator is NOT part of the node. Example: {\"file_path\": \"src/cli.rs\", \"node_path\": \"35.2.105\"}.",
+                "description": "Read the exact source text of ONE AST node by dot-path — the surgical alternative to dumping a whole file. WHEN: verifying content before or after an edit, or inspecting one function in a large file. RETURNS: node_hash (content-derived) plus a short header line `read_node <path> [<type>] <name>` (identity, so a wrong node cannot look like a successful read), a blank line, then the node's source text. THE HEADER IS NOT PART OF THE FILE — when using the text as a `quick_replace` old_string, drop the first line AND the blank line after it, or the anchor will not be found. The body is the node's TEXT: trailing blank lines are the boundary to the next node and are excluded (docs/SPAN_CONTRACT.md), which is what makes `read_node` -> `quick_replace(body -> \"\")` safe; the excluded separator is NOT part of the node. Example: {\"file_path\": \"src/cli.rs\", \"node_path\": \"35.2.105\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2107,7 +2146,7 @@ pub mod mcp_server {
             json!({
                 "name": "edit_node",
                 "title": "Edit node content",
-                "description": "Replace the content of ONE AST node (by dot-path) with new code or document content — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. Every parsed format works the same way: in Markdown a node_path addresses a SECTION (its name is the heading text - locate it by name first). WHEN: changing a function/struct/impl/section you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. DIFF TRANSFER: `include_diff` (default true) — set false to OMIT the diff from the answer entirely (text says the size, `diff_omitted` is set) for large-file edits where a >1 MB diff would dominate the context; use the `diff` tool or read the file when you need it. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
+                "description": "Replace the content of ONE AST node (by dot-path) with new code or document content — syntax-validated BEFORE writing, so a broken replacement is rejected instead of corrupting the file. Every parsed format works the same way: in Markdown a node_path addresses a SECTION (its name is the heading text - locate it by name first). WHEN: changing a function/struct/impl/section you already located; safer than text search-replace because the target cannot silently mismatch. B1: pass expect_name (and/or expect_kind, expect_hash) when replaying stored paths — a stale path rejects with E_PATH_STALE instead of writing the wrong node, and the success response carries new_node_path + node_hash/node_content_hash for the next edit. RETURNS: a diff, transaction id, receipt. WHERE THE DIFF IS: the `diff` FIELD is always the complete diff — read it, not the text. CONTENT ALSO TAKES '-' (STDIN): pipe the replacement in instead of building an inline string — the path that replaces python-heredocs for 'read a file, transform a block'. DIFF TRANSFER: `include_diff` (default true) — set false to OMIT the diff from the answer entirely (text says the size, `diff_omitted` is set) for large-file edits where a >1 MB diff would dominate the context; use the `diff` tool or read the file when you need it. The readable text shows the diff only while it fits in 1200 bytes and otherwise says how large it is and that the full diff is in the field, so a shortened text never means a shortened diff. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"content\": \"fn fixed() { }\", \"expect_name\": \"fixed\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2117,6 +2156,7 @@ pub mod mcp_server {
                         "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file edits where a multi-megabyte diff would dominate the context. The edit itself is unaffected either way" },
                         "expect_name": { "type": "string", "description": "B1: expected identifier of the node at node_path — mismatch (stale path) rejects with E_PATH_STALE instead of writing the wrong node. Strongly recommended when replaying stored paths" },
                         "expect_kind": { "type": "string", "description": "B1: expected tree-sitter kind (e.g. function_item, struct_item) at node_path — same stale-path guard as expect_name" },
+                        "expect_hash": { "type": "string", "description": "B1: expected content hash (node_hash from locate/read_node/get_skeleton) at node_path — a mismatch refuses with E_NODE_HASH_STALE (expected/actual in the result) instead of writing the wrong or changed node" },
                         "force": { "type": "boolean", "description": "Bypass a guardian critical-block ONLY after confirming the flagged reduction is intentional via read_node (default false — exists because the statement-diff can flag legit restructures)" }
                     },
                     "required": ["file_path", "node_path", "content"]
@@ -2125,7 +2165,7 @@ pub mod mcp_server {
             json!({
                 "name": "delete_node",
                 "title": "Delete one node",
-                "description": "Delete ONE AST node (by dot-path) — syntax-validated before writing, logged as a transaction so undo restores it. WHEN: removing a function, method, field, statement or an obsolete block. This is the counterpart to insert_node that edit_node cannot express: replacing a node with empty content is NOT a deletion (it leaves the container), so a real delete op is required. RETURNS: a deletion report and transaction id (revert via undo). B1: pass expect_name (and/or expect_kind) when replaying a stored path — a stale path rejects with E_PATH_STALE instead of deleting the wrong node. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"expect_name\": \"obsolete_helper\"}.",
+                "description": "Delete ONE AST node (by dot-path) — syntax-validated before writing, logged as a transaction so undo restores it. WHEN: removing a function, method, field, statement or an obsolete block. This is the counterpart to insert_node that edit_node cannot express: replacing a node with empty content is NOT a deletion (it leaves the container), so a real delete op is required. RETURNS: receipt with removed name/kind/hash, parent path, sibling anchor, changed lines, transaction id and verification (revert via undo). B1: pass expect_name (and/or expect_kind) when replaying a stored path — a stale path rejects with E_PATH_STALE instead of deleting the wrong node. Example: {\"file_path\": \"a.rs\", \"node_path\": \"1.2\", \"expect_name\": \"obsolete_helper\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2133,6 +2173,7 @@ pub mod mcp_server {
                         "node_path": { "type": "string", "description": "Dot-path of the node to delete" },
                         "expect_name": { "type": "string", "description": "B1: expected identifier at node_path — a mismatch (stale path) rejects instead of deleting the wrong node" },
                         "expect_kind": { "type": "string", "description": "B1: expected tree-sitter kind at node_path (e.g. function_item)" },
+                        "expect_hash": { "type": "string", "description": "B1: expected content hash (node_hash from locate/read_node) at node_path — mismatch refuses with E_NODE_HASH_STALE instead of deleting a changed node" },
                         "preview": { "type": "boolean", "description": "true = show what WOULD be deleted and write nothing (default false)" }
                     },
                     "required": ["file_path", "node_path"]
@@ -2171,14 +2212,17 @@ pub mod mcp_server {
             json!({
                 "name": "move_node",
                 "title": "Move node to new location",
-                "description": "Atomically move an AST node to another location — delete + reinsert in one transaction, optionally across files, so no half-moved state can exist. The node is APPENDED at the END of target_path's span (position 1), and target_path is resolved on the POST-DELETE tree — an index that came after the source has shifted by one, so re-list before picking it. In NESTING formats (Markdown, HTML) naming the SIBLING you want to land after therefore yields sibling order: moving section X with target_path = <the section it should follow> reorders the document. In FLAT formats (e.g. top-level Rust fns) a sibling target has no interior to append into and the move is REFUSED (invalid syntax) — use `batch` with replace_text + insert_text there. WHEN: relocating functions, methods or blocks between parents/files, and reordering Markdown sections. RETURNS: a move report and transaction id (revert via undo). Example: {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_file\": \"b.rs\", \"target_path\": \"0\"}; target_file defaults to source_file.",
+                "description": "Atomically move an AST node to another location — delete + reinsert in one transaction, optionally across files, so no half-moved state can exist. The node is APPENDED at the END of target_path's span (position 1), and target_path is resolved on the POST-DELETE tree — an index that came after the source has shifted by one, so re-list before picking it. In NESTING formats (Markdown, HTML) naming the SIBLING you want to land after therefore yields sibling order: moving section X with target_path = <the section it should follow> reorders the document. In FLAT formats (e.g. top-level Rust fns) a sibling target has no interior to append into and the move is REFUSED (invalid syntax) — use `batch` with replace_text + insert_text there. WHEN: relocating functions, methods or blocks between parents/files, and reordering Markdown sections. RETURNS: receipt with source/target paths, new_node_path, node_hash, changed_lines, transaction ids and verification (revert via undo); expect_hash guards the source node. Example: {\"source_file\": \"a.rs\", \"source_path\": \"1.2\", \"target_file\": \"b.rs\", \"target_path\": \"0\"}; target_file defaults to source_file.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "source_file": { "type": "string", "description": "File containing the node" },
                         "source_path": { "type": "string", "description": "Dot-path of the node to move" },
                         "target_file": { "type": "string", "description": "Destination file (default: same as source_file)" },
-                        "target_path": { "type": "string", "description": "Destination to append INTO, addressed on the POST-DELETE tree (indices after the source have shifted by one). For Markdown reordering, name the SIBLING section the moved one should follow." }
+                        "target_path": { "type": "string", "description": "Destination to append INTO, addressed on the POST-DELETE tree (indices after the source have shifted by one). For Markdown reordering, name the SIBLING section the moved one should follow." },
+                        "expect_name": { "type": "string", "description": "Stale-path guard: expected identifier of the SOURCE node at source_path — mismatch refuses with E_PATH_STALE, nothing moved" },
+                        "expect_kind": { "type": "string", "description": "Stale-path guard: expected tree-sitter kind of the SOURCE node at source_path — mismatch refuses with E_PATH_STALE" },
+                        "expect_hash": { "type": "string", "description": "Stale-path guard: expected content hash (node_hash from locate/read_node) of the SOURCE node at source_path — mismatch refuses with E_NODE_HASH_STALE, nothing moved" },
                     },
                     "required": ["source_file", "source_path", "target_path"]
                 }
@@ -2186,7 +2230,7 @@ pub mod mcp_server {
             json!({
                 "name": "insert_node",
                 "title": "Insert new content",
-                "description": "Insert new code as a child of a parent node at a given position — syntax-validated before writing, so it lands at a structurally valid spot. WHEN: adding a function, method, import, field or statement. RETURNS: an insertion report and transaction id (revert via undo). Example: {\"file_path\": \"a.rs\", \"parent_path\": \"35.2\", \"position\": 2, \"content\": \"fn helper() {}\"}.",
+                "description": "Insert new code as a child of a parent node at a given position — syntax-validated before writing, so it lands at a structurally valid spot. WHEN: adding a function, method, import, field or statement. RETURNS: receipt with new_node_path, node_hash, changed_lines, transaction id and verification (revert via undo); expect_hash guards the addressed parent/anchor. Example: {\"file_path\": \"a.rs\", \"parent_path\": \"35.2\", \"position\": 2, \"content\": \"fn helper() {}\"}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -2196,7 +2240,10 @@ pub mod mcp_server {
                         "content": { "type": "string", "description": "Code to insert (validated as code before write)" },
                         "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text) — for large-file inserts where a multi-megabyte diff would dominate the context. The insert itself is unaffected either way" },
                         "after_node": { "type": "string", "description": "RELATIONAL PLACEMENT: insert as a SIBLING immediately after the item at this node path, instead of using `position`. The caller states the relation; GTW computes the line, including the item's attached attributes/comments as part of it. Use this when you mean 'after that function/struct' — the equivalent `position` integer is ambiguous at the tail of a parent (the slot for 'before child k' and the append encoding len+1 can be the same number), so it can silently append instead. Mutually exclusive with parent_path/position" },
-                        "after_name": { "type": "string", "description": "Same as after_node, but names the anchor by DECLARATION NAME (resolved with the same addresser as locate) — use when you know the function/struct name but not its node path. An unknown name is a named error (E_NOT_FOUND), never a silent fallback" }
+                        "after_name": { "type": "string", "description": "Same as after_node, but names the anchor by DECLARATION NAME (resolved with the same addresser as locate) — use when you know the function/struct name but not its node path. An unknown name is a named error (E_NOT_FOUND), never a silent fallback" },
+                        "expect_name": { "type": "string", "description": "Stale-path guard: expected identifier of the addressed parent/anchor node — mismatch refuses with E_PATH_STALE, nothing written" },
+                        "expect_kind": { "type": "string", "description": "Stale-path guard: expected tree-sitter kind of the addressed parent/anchor node — mismatch refuses with E_PATH_STALE" },
+                        "expect_hash": { "type": "string", "description": "Stale-path guard: expected content hash (node_hash from locate/read_node) of the addressed parent/anchor node — mismatch refuses with E_NODE_HASH_STALE, nothing written" },
                     },
                     "required": ["file_path"]
                 }
@@ -2259,6 +2306,7 @@ pub mod mcp_server {
                                     "preview": { "type": "boolean", "description": "true = validate the gated match and return the diff without writing (default false)" },
                                     "expect_name": { "type": "string", "description": "Optional declaration-name guard for the matched node; mismatch refuses with E_PATH_STALE and writes nothing" },
                                     "expect_kind": { "type": "string", "description": "Optional AST-kind guard for the matched node; mismatch refuses with E_PATH_STALE and writes nothing" },
+                                    "expect_hash": { "type": "string", "description": "Optional content-hash guard for the matched node (node_hash from locate/read_node); mismatch refuses with E_NODE_HASH_STALE and writes nothing" },
                                     "min_confidence": { "type": "number", "description": "Optional confidence floor. No hard-coded default; omitted means the gate is off. Refusal code: E_SEMANTIC_LOW_CONFIDENCE" },
                                     "ambiguity_margin": { "type": "number", "description": "Optional top1-top2 margin. No hard-coded default; omitted means the gate is off. Refusal code: E_SEMANTIC_AMBIGUOUS_MATCH" },
                                     "include_diff": { "type": "boolean", "description": "Include the full diff in the answer (default true; kept for wire compatibility)" },
@@ -2431,7 +2479,8 @@ pub mod mcp_server {
                     "preview": { "type": "boolean", "description": "true = compute and validate the patch, return the diff, write nothing (default false)" },
                     "include_diff": { "type": "boolean", "description": "Default true: the answer carries the full diff in the `diff` field. Set false to omit it (diff_omitted:true, size stated in text)" },
                     "expect_name": { "type": "string", "description": "B1 stale-path guard: expected identifier of the node at node_path — mismatch rejects with E_PATH_STALE instead of patching the wrong node" },
-                    "expect_kind": { "type": "string", "description": "B1 stale-path guard: expected tree-sitter kind at node_path (e.g. function_item, struct_item)" }
+                    "expect_kind": { "type": "string", "description": "B1 stale-path guard: expected tree-sitter kind at node_path (e.g. function_item, struct_item)" },
+                    "expect_hash": { "type": "string", "description": "B1 stale-path guard: expected content hash (node_hash from locate/read_node) at node_path — mismatch refuses with E_NODE_HASH_STALE and writes nothing" },
                 },
                 "required": ["file_path", "node_path", "find", "replace"]
             }
@@ -3479,6 +3528,7 @@ pub mod mcp_server {
                                 "named_only": named_only,
                                 "collapsed": collapsed,
                                 "scope_node_path": np,
+                                "node_hash": w.node_hash(np),
                             });
                             if let Some(wn) = &warning {
                                 if let Some(obj) = payload.as_object_mut() {
@@ -3554,7 +3604,7 @@ or list_nodes for a flat index of this file.",
                     "nodes": count,
                     "truncated": truncated,
                     "named_only": named_only,
-                    "collapsed": collapsed
+                    "collapsed": collapsed, "node_hash": crate::core::transaction_log::calculate_content_hash(&w.analyze().content)
                 });
                 if let Some(wn) = &warning {
                     header = format!(
@@ -5143,6 +5193,7 @@ structured \"node\" field for the whole tree",
         expect_name: Option<&str>,
         expect_kind: Option<&str>,
         preview: bool,
+        expect_hash: Option<&str>,
     ) -> Value {
         let mut w = match GnawTreeWriter::new(file_path) {
             Ok(w) => w,
@@ -5153,23 +5204,75 @@ structured \"node\" field for the whole tree",
                 )
             }
         };
-        // B1: verify identity BEFORE any write, so a stale positional path
-        // rejects instead of deleting the wrong node.
-        if expect_name.is_some() || expect_kind.is_some() {
-            if let Err(e) = w.expect_node(node_path, expect_name, expect_kind) {
-                return tool_error_code(format!("{e} — nothing was deleted."), "E_PATH_STALE");
+        let ctx = w.delete_context(node_path);
+        if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+            if let Err(e) =
+                w.expect_node_with_hash(node_path, expect_name, expect_kind, expect_hash)
+            {
+                return expect_error_value(&e);
             }
         }
+        let resolved_path = ctx
+            .as_ref()
+            .map(|c| c.resolved_path.clone())
+            .unwrap_or_else(|| node_path.to_string());
+        let removed_name = ctx.as_ref().and_then(|c| c.name.clone());
+        let removed_kind = ctx
+            .as_ref()
+            .map(|c| c.node_type.clone())
+            .unwrap_or_default();
+        let removed_hash = ctx
+            .as_ref()
+            .map(|c| c.node_hash.clone())
+            .unwrap_or_default();
+        let parent_path = ctx
+            .as_ref()
+            .map(|c| c.parent_path.clone())
+            .unwrap_or_default();
+        let sibling_anchor = ctx.as_ref().and_then(|c| c.sibling_anchor.clone());
+        let removed_node = json!({
+            "path": resolved_path,
+            "name": removed_name,
+            "type": removed_kind,
+            "hash": removed_hash,
+        });
+        let old_source = w.get_source().to_string();
         let op = EditOperation::Delete {
             node_path: node_path.to_string(),
         };
         if preview {
             return match w.preview_edit(op) {
                 Ok(modified) => {
-                    let diff = generate_diff_string(w.get_source(), &modified);
+                    let diff = generate_diff_string(&old_source, &modified);
+                    let (changed_removed, changed_added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            &old_source,
+                            &modified,
+                        );
                     tool_success(
                         format!("delete_node preview (nothing written):\n{diff}"),
-                        Some(json!({"preview": true, "node_path": node_path, "diff": diff})),
+                        Some(json!({
+                            "ok": true,
+                            "preview": true,
+                            "written": false,
+                            "deleted": false,
+                            "file_path": file_path,
+                            "node_path": node_path,
+                            "resolved_node_path": resolved_path.clone(),
+                            "removed_node": removed_node.clone(),
+                            "removed_name": removed_name.clone(),
+                            "removed_kind": removed_kind.clone(),
+                            "removed_hash": removed_hash.clone(),
+                            "node_hash": removed_hash.clone(),
+                            "parent_path": parent_path.clone(),
+                            "sibling_anchor": sibling_anchor.clone(),
+                            "changed_lines": { "added": changed_added, "removed": changed_removed },
+                            "validation": "preview",
+                            "transaction_id": null,
+                            "verified": false,
+                            "diff": diff,
+                            "diff_omitted": false
+                        })),
                     )
                 }
                 Err(e) => tool_error_code(
@@ -5180,14 +5283,41 @@ structured \"node\" field for the whole tree",
         }
         match w.edit(op, false) {
             Ok(_) => {
-                let txid = w.last_edit_receipt().map(|r| r.transaction_id.clone());
+                let receipt = w.last_edit_receipt().cloned();
+                let new_source = w.get_source().to_string();
+                let (changed_removed, changed_added) =
+                    crate::core::text_edit::TextReplacement::line_diff_counts(
+                        &old_source,
+                        &new_source,
+                    );
+                let diff = generate_diff_string(&old_source, &new_source);
+                let txid = receipt.as_ref().map(|r| r.transaction_id.clone());
+                let verified = receipt.as_ref().map(|r| r.verified).unwrap_or(false);
+                let bytes_changed = receipt.as_ref().map(|r| r.bytes_changed).unwrap_or(0);
                 tool_success(
                     format!("Node {node_path} deleted from {file_path} (revert with undo)."),
                     Some(json!({
+                        "ok": true,
                         "deleted": true,
+                        "written": true,
+                        "preview": false,
                         "file_path": file_path,
                         "node_path": node_path,
+                        "resolved_node_path": resolved_path,
+                        "removed_node": removed_node,
+                        "removed_name": removed_name,
+                        "removed_kind": removed_kind,
+                        "removed_hash": removed_hash,
+                        "node_hash": removed_hash,
+                        "parent_path": parent_path,
+                        "sibling_anchor": sibling_anchor,
+                        "changed_lines": { "added": changed_added, "removed": changed_removed },
+                        "validation": "ast+duplicate_definitions",
                         "transaction_id": txid,
+                        "verified": verified,
+                        "bytes_changed": bytes_changed,
+                        "diff": diff,
+                        "diff_omitted": false
                     })),
                 )
             }
@@ -6933,6 +7063,7 @@ structured \"node\" field for the whole tree",
         ambiguity_margin: Option<f32>,
         include_diff: bool,
         diff_mode: Option<crate::llm::SemanticDiffMode>,
+        expect_hash: Option<&str>,
     ) -> Value {
         #[cfg(feature = "ai")]
         {
@@ -7085,7 +7216,7 @@ structured \"node\" field for the whole tree",
                         expect_name,
                         expect_kind,
                         include_diff,
-                        diff_mode,
+                        diff_mode, expect_hash,
                     )
                 }
                 Ok(_) => {
@@ -7119,6 +7250,7 @@ structured \"node\" field for the whole tree",
                 preview,
                 expect_name,
                 expect_kind,
+                expect_hash,
             );
             tool_error_code("AI features not enabled — rebuild with the AI features: cargo install --path . --features ai,mcp (README: Full power), then retry this call.".into(), "E_MODEL_UNAVAILABLE")
         }
@@ -7140,6 +7272,7 @@ structured \"node\" field for the whole tree",
         expect_kind: Option<&str>,
         include_diff: bool,
         diff_mode: Option<crate::llm::SemanticDiffMode>,
+        expect_hash: Option<&str>,
     ) -> Value {
         let w = match GnawTreeWriter::new(file_path) {
             Ok(w) => w,
@@ -7150,20 +7283,16 @@ structured \"node\" field for the whole tree",
                 )
             }
         };
-        if expect_name.is_some() || expect_kind.is_some() {
-            if let Err(e) = w.expect_node(matched_path, expect_name, expect_kind) {
-                return tool_error_with_data(
-                    format!("{e} — semantic_edit wrote nothing."),
-                    "E_PATH_STALE",
-                    json!({
-                        "semantic_match": {
-                            "matched_path": matched_path,
-                            "confidence": confidence,
-                            "candidates": candidates,
-                        },
-                        "written": false,
-                    }),
-                );
+        if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+            if let Err(e) =
+                w.expect_node_with_hash(matched_path, expect_name, expect_kind, expect_hash)
+            {
+                let mut err = expect_error_value(&e);
+                if let Some(obj) = err.as_object_mut() {
+                    obj.insert("semantic_match".to_string(), json!({"matched_path": matched_path, "confidence": confidence, "candidates": candidates.clone()}));
+                    obj.insert("written".to_string(), json!(false));
+                }
+                return err;
             }
         }
 
@@ -7260,6 +7389,7 @@ structured \"node\" field for the whole tree",
             expect_name,
             expect_kind,
             effective_include_diff,
+            expect_hash,
         );
 
         let result_error = result
@@ -7594,6 +7724,7 @@ use get_skeleton or list_nodes to see the names that exist"
             "name": addr.node.name,
             "start": addr.node.start_line,
             "end": addr.node.end_line,
+            "node_hash": w.node_hash(&addr.node.path),
         });
         let containers: Vec<Value> = addr
             .containers
@@ -7644,6 +7775,7 @@ use get_skeleton or list_nodes to see the names that exist"
                 "containers": containers,
                 "enclosing_declaration": decl,
                 "via": addr.via,
+                "node_hash": w.node_hash(&addr.node.path),
                 // Stated plainly: this resolves STRUCTURE, and the caller should
                 // confirm the type/name before editing (a line can sit inside a
                 // comment, which is a valid but usually unwanted target).
@@ -7700,7 +7832,7 @@ use get_skeleton or list_nodes to see the names that exist"
                         identity = Some(json!({
                             "path": n.path,
                             "type": n.node_type,
-                            "name": n.get_name(),
+                            "name": n.get_name(), "node_hash": w.node_hash(node_path),
                         }));
                     }                }
                 match w.show_node(node_path) {
@@ -7811,6 +7943,7 @@ use get_skeleton or list_nodes to see the names that exist"
                             "body_lines_total": c.lines().count(),
                             "body_truncated": truncated,
                             "attached_attributes": attached_attributes,
+                            "node_hash": w.node_hash(node_path),
                         });
                         if let Some(wn) = &warning {
                             data.as_object_mut().unwrap().insert(
@@ -7886,6 +8019,7 @@ use get_skeleton or list_nodes to see the names that exist"
         expect_name: Option<&str>,
         expect_kind: Option<&str>,
         include_diff: bool,
+        expect_hash: Option<&str>,
     ) -> Value {
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
@@ -7894,16 +8028,12 @@ use get_skeleton or list_nodes to see the names that exist"
                 // structural edits) rejects with guidance instead of
                 // landing on the wrong node. Runs before the idempotent
                 // check: a stale path should shout even on retries.
-                if expect_name.is_some() || expect_kind.is_some() {
-                    if let Err(e) = w.expect_node(node_path, expect_name, expect_kind) {
+                if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+                    if let Err(e) =
+                        w.expect_node_with_hash(node_path, expect_name, expect_kind, expect_hash)
+                    {
                         bump_duplex_metric(&state.project_root, "rejected");
-                        return tool_error_code(
-                            format!(
-                                "{} — the addressed node did not match the expectation; nothing was written.",
-                                e
-                            ),
-                            "E_PATH_STALE",
-                        );
+                        return expect_error_value(&e);
                     }
                 }
                 // Idempotent retry (Phase 10): after a host timeout the
@@ -7921,7 +8051,7 @@ use get_skeleton or list_nodes to see the names that exist"
                             Some(json!({
                                 "already_applied": true,
                                 "node_path": node_path,
-                                "diff": ""
+                                "diff": "", "ok": true, "written": false, "preview": false, "node_hash": w.node_hash(node_path), "node_content_hash": w.node_hash(node_path), "changed_lines": {"added": 0, "removed": 0}, "validation": "no-op"
                             })),
                         );
                     }
@@ -8049,7 +8179,7 @@ use get_skeleton or list_nodes to see the names that exist"
                             "verified": receipt.as_ref().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": receipt.as_ref().map(|r| r.bytes_changed).unwrap_or(0),
                             "new_node_path": receipt.as_ref().map(|r| r.new_node_path.clone()).unwrap_or_default(),
-                            "node_content_hash": receipt.as_ref().map(|r| r.node_content_hash.clone()).unwrap_or_default()
+                            "node_content_hash": receipt.as_ref().map(|r| r.node_content_hash.clone()).unwrap_or_default(), "node_hash": receipt.as_ref().map(|r| r.node_content_hash.clone()).unwrap_or_default(), "ok": true, "written": true, "preview": false, "changed_lines": { "added": crate::core::text_edit::TextReplacement::line_diff_counts(&old_source, &new_source_loaded).1, "removed": crate::core::text_edit::TextReplacement::line_diff_counts(&old_source, &new_source_loaded).0 }, "validation": "ast+duplicate_definitions"
                         })),
                         pulse,
                     ),
@@ -8060,6 +8190,7 @@ use get_skeleton or list_nodes to see the names that exist"
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_insert_node(
         state: Arc<AppState>,
         file_path: &str,
@@ -8067,19 +8198,21 @@ use get_skeleton or list_nodes to see the names that exist"
         position: usize,
         content: &str,
         include_diff: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
     ) -> Value {
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
                 let old_source = w.get_source().to_string();
-                // AN UNREACHABLE POSITION IS REFUSED BEFORE ANY WRITE (owner point,
-                // 2026-11-27). Writing first and reporting "not where you asked"
-                // afterwards leaves the caller with a change they did not request.
-                //
-                // The position CONTRACT is Motor2's (`len + 1` = append) and must not be
-                // reinterpreted — see docs/SPAN_CONTRACT.md §6. What changes is the
-                // failure mode: a position the validator would clamp is an ERROR that
-                // says so, instead of a substitution the caller must read a note to
-                // discover.
+                if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+                    if let Err(e) =
+                        w.expect_node_with_hash(parent_path, expect_name, expect_kind, expect_hash)
+                    {
+                        bump_duplex_metric(&state.project_root, "rejected");
+                        return expect_error_value(&e);
+                    }
+                }
                 let child_slots = w.analyze().children.len();
                 let asks_beyond = position >= 3 && position > child_slots + 2;
                 if asks_beyond {
@@ -8110,12 +8243,17 @@ use get_skeleton or list_nodes to see the names that exist"
 
                 let new_source_loaded = std::fs::read_to_string(file_path).unwrap_or_default();
                 let diff = generate_diff_string(&old_source, &new_source_loaded);
+                let (changed_removed, changed_added) =
+                    crate::core::text_edit::TextReplacement::line_diff_counts(
+                        &old_source,
+                        &new_source_loaded,
+                    );
+                let (new_node_path, node_hash) = w
+                    .inserted_node_after_edit(&old_source, content)
+                    .unwrap_or_default();
                 bump_duplex_metric(&state.project_root, "validated");
                 bump_duplex_metric(&state.project_root, "applied");
-                let pulse = generate_pulse(state, file_path, parent_path); // Pulse for parent
-                                                                           // A clamped position is a wrong-spot write that would otherwise
-                                                                           // look like a precise one (measured 2026-11-27: position 8 of a
-                                                                           // 6-child parent answered `Content inserted.` and landed last).
+                let pulse = generate_pulse(state, file_path, parent_path);
                 let clamp_note = w.last_insert_note().map(str::to_string);
                 let header = match &clamp_note {
                     Some(n) => {
@@ -8139,6 +8277,15 @@ use get_skeleton or list_nodes to see the names that exist"
                             }
                         ),
                         Some(json!({
+                            "ok": true,
+                            "written": true,
+                            "preview": false,
+                            "node_path": parent_path,
+                            "new_node_path": new_node_path,
+                            "node_hash": node_hash,
+                            "node_content_hash": node_hash,
+                            "changed_lines": { "added": changed_added, "removed": changed_removed },
+                            "validation": "ast+duplicate_definitions",
                             "diff": if include_diff { json!(diff) } else { json!(null) },
                             "diff_omitted": !include_diff,
                             "position_honoured": clamp_note.is_none(),
@@ -8156,27 +8303,28 @@ use get_skeleton or list_nodes to see the names that exist"
         }
     }
 
-    /// Insert content as a SIBLING immediately after the item at `after_node`.
-    ///
-    /// The caller states the RELATION; GTW computes the line. This exists because the
-    /// equivalent `position` integer is ambiguous at the tail of a parent: with N children
-    /// the slot for "before child k" and the Motor2 append encoding (`len + 1`) can be the
-    /// same number, so the slot is deliberately unreachable and the caller silently gets an
-    /// append (measured 2026-11-28: three attempts, three VALID but wrong placements).
-    ///
-    /// The answer names the anchor and the line the content landed on, so the caller can
-    /// check the placement against its intent — a transaction record proves an edit
-    /// happened, not that it matched the requested relation.
+    #[allow(clippy::too_many_arguments)]
     fn handle_insert_after_node(
         state: Arc<AppState>,
         file_path: &str,
         after_node: &str,
         content: &str,
         include_diff: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
     ) -> Value {
         match GnawTreeWriter::new(file_path) {
             Ok(mut w) => {
                 let old_source = w.get_source().to_string();
+                if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+                    if let Err(e) =
+                        w.expect_node_with_hash(after_node, expect_name, expect_kind, expect_hash)
+                    {
+                        bump_duplex_metric(&state.project_root, "rejected");
+                        return expect_error_value(&e);
+                    }
+                }
                 let op = EditOperation::InsertAfterNode {
                     node_path: after_node.to_string(),
                     content: content.to_string(),
@@ -8198,6 +8346,14 @@ use get_skeleton or list_nodes to see the names that exist"
 
                 let new_source_loaded = std::fs::read_to_string(file_path).unwrap_or_default();
                 let diff = generate_diff_string(&old_source, &new_source_loaded);
+                let (changed_removed, changed_added) =
+                    crate::core::text_edit::TextReplacement::line_diff_counts(
+                        &old_source,
+                        &new_source_loaded,
+                    );
+                let (new_node_path, node_hash) = w
+                    .inserted_node_after_edit(&old_source, content)
+                    .unwrap_or_default();
                 bump_duplex_metric(&state.project_root, "validated");
                 bump_duplex_metric(&state.project_root, "applied");
                 let pulse = generate_pulse(state, file_path, after_node);
@@ -8214,17 +8370,27 @@ use get_skeleton or list_nodes to see the names that exist"
                                 diff_for_text(&diff, 1200)
                             } else {
                                 format!(
-                                    "Diff omitted (`include_diff:false`) — {} lines, {} bytes.                                      Use the `diff` tool or read the file for the full diff.",
+                                    "Diff omitted (`include_diff:false`) — {} lines, {} bytes. \
+                                     Use the `diff` tool or read the file for the full diff.",
                                     diff.lines().count(),
                                     diff.len()
                                 )
                             }
                         ),
                         Some(json!({
+                            "ok": true,
+                            "written": true,
+                            "preview": false,
+                            "node_path": after_node,
+                            "anchor": after_node,
+                            "new_node_path": new_node_path,
+                            "node_hash": node_hash,
+                            "node_content_hash": node_hash,
+                            "changed_lines": { "added": changed_added, "removed": changed_removed },
+                            "validation": "ast+duplicate_definitions",
                             "diff": if include_diff { json!(diff) } else { json!(null) },
                             "diff_omitted": !include_diff,
                             "placement": placement,
-                            "anchor": after_node,
                             "transaction_id": w.last_transaction_id(),
                             "verified": w.last_edit_receipt().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": w.last_edit_receipt().map(|r| r.bytes_changed).unwrap_or(0)
@@ -8238,26 +8404,30 @@ use get_skeleton or list_nodes to see the names that exist"
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_move_node(
         state: Arc<AppState>,
         source_file: &str,
         source_path: &str,
         target_file: &str,
         target_path: &str,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
     ) -> Value {
         match GnawTreeWriter::new(source_file) {
             Ok(mut src_w) => {
-                // ROTORSAK-FIX (2026-11-27, GTW_MCP_ISSUE_LOG): här stod
-                // `src_w.get_source()`, som returnerar HELA FILENS källkod —
-                // inte nodens. Vid move inom samma fil raderades noden och hela
-                // filen infogades på målplatsen ⇒ filen duplicerades (994 rader
-                // = 2× innehåll) och blev okompilerbar.
-                //
-                // Nu: hämta nodens FAKTISKA källtext (samma API som read_node).
-                // show_node_raw: this block is REINSERTED, so the trailing blank
-                // line that separated it from its neighbour must travel with it —
-                // a trimmed block lands flush against the destination heading
-                // (measured 2026-11-27: `Moved body.## 3.16 Sixteen`).
+                if expect_name.is_some() || expect_kind.is_some() || expect_hash.is_some() {
+                    if let Err(e) = src_w.expect_node_with_hash(
+                        source_path,
+                        expect_name,
+                        expect_kind,
+                        expect_hash,
+                    ) {
+                        bump_duplex_metric(&state.project_root, "rejected");
+                        return expect_error_value(&e);
+                    }
+                }
                 let node_source = match src_w.show_node_raw(source_path) {
                     Ok(s) => s,
                     Err(e) => {
@@ -8270,8 +8440,6 @@ use get_skeleton or list_nodes to see the names that exist"
                         )
                     }
                 };
-                // SKYDDSVAKT: en nod som bär hela filens innehåll är ingen nod —
-                // då är paths fel och en move skulle duplicera filen.
                 if node_source.trim() == src_w.get_source().trim() {
                     return tool_error_code(
                         "move_node refused: the node's content equals the whole file — \
@@ -8281,15 +8449,7 @@ use get_skeleton or list_nodes to see the names that exist"
                         "E_MOVE_WOULD_DUPLICATE",
                     );
                 }
-                // ATOMARITETS-FIX (2026-11-27, GTW_MCP_ISSUE_LOG fynd 2):
-                // raderingen skedde FÖRE insert-validering. När insert nekades
-                // (t.ex. syntaxfel på målplatsen) var källnoden redan borta —
-                // filen lämnades trasig (`/// Doc` utan funktion). En move som
-                // halvlyckas är värre än en som nekas.
-                //
-                // Nu: behåll källans fulla innehåll och ÅTERSTÄLL det om
-                // insert misslyckas. Det gör operationen atomär ur användarens
-                // synvinkel: antingen flyttad, eller orörd.
+                let moved_ctx = src_w.delete_context(source_path);
                 let src_snapshot = src_w.get_source().to_string();
                 let delete_op = EditOperation::Delete {
                     node_path: source_path.to_string(),
@@ -8297,6 +8457,11 @@ use get_skeleton or list_nodes to see the names that exist"
                 if let Err(e) = src_w.edit(delete_op, false) {
                     return tool_error_code(format!("Source edit rejected: {} — source_path must be an existing node (search_nodes finds it); retry with a fresh path", e), "E_NODE_NOT_FOUND");
                 }
+                let source_txid = src_w.last_transaction_id();
+                let source_verified = src_w
+                    .last_edit_receipt()
+                    .map(|r| r.verified)
+                    .unwrap_or(false);
 
                 let insert_op = EditOperation::Insert {
                     parent_path: target_path.to_string(),
@@ -8309,11 +8474,6 @@ use get_skeleton or list_nodes to see the names that exist"
                         let same_file = source_file == target_file;
                         let target_len_before = old_target.len();
                         if let Err(e) = tgt_w.edit(insert_op, false) {
-                            // ROLLBACK: insert nekades ⇒ källnoden är redan
-                            // raderad. Lägg tillbaka källfilens exakta
-                            // innehåll så operationen blir atomär ("antingen
-                            // flyttad eller orörd"). Ett halvlyckat move som
-                            // lämnar en trasig källfil är värre än ett nekat.
                             let restored = std::fs::write(source_file, &src_snapshot).is_ok();
                             let extra = if restored {
                                 " Source file RESTORED (no half-move)."
@@ -8330,9 +8490,6 @@ use get_skeleton or list_nodes to see the names that exist"
                             );
                         }
                         let new_target = std::fs::read_to_string(target_file).unwrap_or_default();
-                        // SKYDDSVAKT EFTER SKRIVNING (inom samma fil): storleken
-                        // ska vara ungefär oförändrad (noden flyttad, inte
-                        // duplicerad). En dubblering är alltid ett fel.
                         if same_file {
                             let grew = new_target.len() as i64 - target_len_before as i64;
                             let allowed = (node_source.len() as i64 / 2).max(64);
@@ -8347,6 +8504,28 @@ use get_skeleton or list_nodes to see the names that exist"
                                 );
                             }
                         }
+                        let target_txid = tgt_w.last_transaction_id();
+                        let target_verified = tgt_w
+                            .last_edit_receipt()
+                            .map(|r| r.verified)
+                            .unwrap_or(false);
+                        let (changed_removed, changed_added) =
+                            crate::core::text_edit::TextReplacement::line_diff_counts(
+                                &old_target,
+                                &new_target,
+                            );
+                        let (new_node_path, node_hash) = tgt_w
+                            .inserted_node_after_edit(&old_target, &node_source)
+                            .unwrap_or_default();
+                        let moved_name = moved_ctx.as_ref().and_then(|c| c.name.clone());
+                        let moved_kind = moved_ctx
+                            .as_ref()
+                            .map(|c| c.node_type.clone())
+                            .unwrap_or_default();
+                        let moved_hash = moved_ctx
+                            .as_ref()
+                            .map(|c| c.node_hash.clone())
+                            .unwrap_or_default();
                         let diff = generate_diff_string(&old_target, &new_target);
                         let pulse = generate_pulse(state, target_file, target_path);
                         tool_success_with_pulse(
@@ -8359,11 +8538,27 @@ use get_skeleton or list_nodes to see the names that exist"
                                 diff_for_text(&diff, 1200)
                             ),
                             Some(json!({
+                                "ok": true,
+                                "written": true,
+                                "preview": false,
+                                "source_file": source_file,
+                                "source_path": source_path,
+                                "target_file": target_file,
+                                "target_path": target_path,
+                                "node_path": target_path,
+                                "new_node_path": new_node_path,
+                                "node_hash": node_hash,
+                                "node_content_hash": node_hash,
+                                "moved_name": moved_name,
+                                "moved_kind": moved_kind,
+                                "removed_hash": moved_hash,
+                                "changed_lines": { "added": changed_added, "removed": changed_removed },
+                                "validation": "ast+duplicate_definitions",
                                 "diff": diff,
-                                "transaction_ids": json!([
-                                    src_w.last_transaction_id(),
-                                    tgt_w.last_transaction_id()
-                                ])
+                                "diff_omitted": false,
+                                "transaction_id": target_txid,
+                                "transaction_ids": json!([source_txid, target_txid]),
+                                "verified": source_verified && target_verified
                             })),
                             pulse,
                         )
@@ -9871,6 +10066,7 @@ use get_skeleton or list_nodes to see the names that exist"
                 None,
                 false,
                 Some(crate::llm::SemanticDiffMode::Compact),
+                None,
             );
 
             assert!(res["isError"].is_null(), "preview must succeed: {res}");
@@ -9906,6 +10102,7 @@ use get_skeleton or list_nodes to see the names that exist"
                 Some("function_item"),
                 false,
                 Some(crate::llm::SemanticDiffMode::Compact),
+                None,
             );
 
             assert!(res["isError"].is_null(), "apply must succeed: {res}");
@@ -9948,6 +10145,7 @@ use get_skeleton or list_nodes to see the names that exist"
                 None,
                 false,
                 Some(crate::llm::SemanticDiffMode::Full),
+                None,
             );
 
             assert!(res["isError"].is_null(), "apply must succeed: {res}");
@@ -9975,6 +10173,7 @@ use get_skeleton or list_nodes to see the names that exist"
                 Some("beta"),
                 None,
                 true,
+                None,
                 None,
             );
 
@@ -10049,6 +10248,20 @@ use get_skeleton or list_nodes to see the names that exist"
                 "E_PATH_STALE",
                 json!({"node_path": node_path, "written": false}),
             ),
+            NodePatchError::HashStale {
+                node_path,
+                expected,
+                actual,
+            } => tool_error_with_data(
+                format!("{err}"),
+                "E_NODE_HASH_STALE",
+                json!({
+                    "node_path": node_path,
+                    "expected": expected,
+                    "actual": actual,
+                    "written": false,
+                }),
+            ),
             NodePatchError::OutsideNode {
                 node_path,
                 inside_occurrences,
@@ -10094,8 +10307,8 @@ use get_skeleton or list_nodes to see the names that exist"
             ),
             NodePatchError::EditRejected { message, verdict } => {
                 let recovery = format!(
-                        "Recovery, cheapest first: (a) `read_node` on {node_path:?} to confirm the node is the one you mean; (b) `locate` with the LINE or DECLARATION NAME; (c) `preview_edit` to see the diff before writing. Paths are POSITIONS and shift when earlier nodes change."
-                    );
+                    "Recovery, cheapest first: (a) `read_node` on {node_path:?} to confirm the node is the one you mean; (b) `locate` with the LINE or DECLARATION NAME; (c) `preview_edit` to see the diff before writing. Paths are POSITIONS and shift when earlier nodes change."
+                );
                 let mut data = json!({"written": false});
                 if let Some(v) = verdict {
                     data["edit_verdict"] = v.clone();
@@ -10126,6 +10339,7 @@ use get_skeleton or list_nodes to see the names that exist"
         expect_name: Option<&str>,
         expect_kind: Option<&str>,
         include_diff: bool,
+        expect_hash: Option<&str>,
     ) -> Value {
         let mut writer = match GnawTreeWriter::new(file_path) {
             Ok(w) => w,
@@ -10140,6 +10354,7 @@ use get_skeleton or list_nodes to see the names that exist"
             preview,
             expect_name,
             expect_kind,
+            expect_hash,
         ) {
             Ok(exec) => exec,
             Err(err) => {
@@ -10234,6 +10449,32 @@ use get_skeleton or list_nodes to see the names that exist"
             ),
             &writer,
         )
+    }
+    fn expect_error_value(e: &crate::core::ExpectNodeError) -> Value {
+        match e {
+                crate::core::ExpectNodeError::PathStale(msg) => tool_error_code(
+                    format!(
+                        "{msg} — the addressed node did not match the expectation; nothing was written."
+                    ),
+                    "E_PATH_STALE",
+                ),
+                crate::core::ExpectNodeError::HashStale {
+                    node_path,
+                    expected,
+                    actual,
+                } => tool_error_with_data(
+                    format!(
+                        "node hash mismatch at path {node_path}: actual content hash {actual}, expected {expected} — the node changed since its hash was read (or the path shifted); nothing was written. Re-read it (read_node/locate) and retry with the fresh hash."
+                    ),
+                    "E_NODE_HASH_STALE",
+                    json!({
+                        "node_path": node_path,
+                        "expected": expected,
+                        "actual": actual,
+                        "written": false,
+                    }),
+                ),
+            }
     }
 }
 
