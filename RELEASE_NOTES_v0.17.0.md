@@ -36,7 +36,7 @@ and a syntax gate our own docs already promised.
 
 ### BREAKING (lib) — policy established
 - Release checklist now requires a `### BREAKING (lib)` section for
-  lib-yta changes before release (retroactive 0.16.0 note included).
+  lib-surface changes before release (retroactive 0.16.0 note included).
 
 ### Fixed (carried from [Unreleased])
 - **`--no-default-features` builds** (Motor2 report): `sense_with` was
@@ -46,7 +46,7 @@ and a syntax gate our own docs already promised.
   regression threshold.
 - **`index_relations` empty `from`** (Motor2 dashboard): calls resolve
   to the enclosing function or a synthetic `callsite:{line}` — verified
-  0-empty on their exact report file; UI "(intern)" patch can go.
+  0-empty on their exact report file; UI "(internal)" patch can go.
 - **Doc-drift pass**: GTW_INSTRUCTIONS said 30 tools while 34 were
   registered — now 37 and pinned by
   `integration_mcp_instructions_listed` so it cannot recur; README/SKILL

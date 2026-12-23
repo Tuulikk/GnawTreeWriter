@@ -18,7 +18,7 @@ query through the local LLM for a second semantic channel.
   reranker's lexical side. One LLM call + one embedding; non-mamba
   builds get an explicit skip note. Live: 7.4 s end-to-end with terms
   like `transaction log / persistence / entry storage`.
-- **Search feedback loop** (AUTO-koppling): every satellite answer
+- **Search feedback loop** (AUTO-wiring): every satellite answer
   carries `search_quality {prior_failures, suspect_reason, expansion}`.
   Suspicious outcomes (`empty`, `low_cosine`, `no_lex_overlap`) are
   appended to `.gnawtreewriter_search_log.jsonl` (gitignored, rotated

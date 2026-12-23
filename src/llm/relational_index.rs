@@ -172,7 +172,7 @@ impl RelationalIndexer {
         // Phase 3: when the code-index store exists it IS the graph —
         // incremental refresh (parses only changed files), then read.
         // The legacy JSON pipeline below only runs for non-DB setups
-        // (capability ladder: the struktur level still works without DB).
+        // (capability ladder: the structure level still works without DB).
         let db_root = self
             .storage_dir
             .parent()

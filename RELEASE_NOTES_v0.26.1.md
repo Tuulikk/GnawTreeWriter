@@ -22,8 +22,8 @@ store (`--db`), and no hook was installed locally at all.
   commits it separately when it changed, and ends with
   `RESULT fail:code-index` instead of `ok` if it is still stale.
 
-Proven in its own run: `artefakten var inaktuell — committad separat (trädet
-förblir rent)` → `RESULT ok` → CI green.
+Proven in its own run: `the artifact was stale — committed separately (the tree
+stays clean)` → `RESULT ok` → CI green.
 
 ## Changed — the `answerable` threshold is now data
 

@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Changed — English core docs; capability level values renamed (2026-12-23)
+
+`AGENTS.md`, `README.md`, and the release-notes corpus are now in English.
+The capability ladder values returned by `doctor.capability` and
+`level` in sense/search_semantic responses are also English:
+`baseline` / `structure` / `semantic` (previously `bas` / `struktur` /
+`semantik`). `docs/AI_FRIENDLY.md` documents the new values. Consumers that
+match these literal wire values must update their comparisons.
+
 ### Added — quick_replace refuses additive replacements; English warning policy (2026-12-23)
 
 `quick_replace` (MCP, CLI, and batch `replace_text`) now refuses a replacement

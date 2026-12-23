@@ -1,45 +1,45 @@
 # GnawTreeWriter — Release Notes (v0.25.1)
 
-**Datum:** 2026-11-10
-**Typ:** Patch (CLI-beteende; en brytning för skript som pipe:ar `--db`)
+**Date:** 2026-11-10
+**Type:** Patch (CLI behavior; a break for scripts that pipe `--db`)
 
-## Sammanfattning
+## Summary
 
-En liten men efterlängtad upprensning: **`code-index --db` skriver
-`<root>/code-index.md` i stället för att dumpa hela dokumentet i terminalen.**
+A small but long-awaited cleanup: **`code-index --db` writes
+`<root>/code-index.md` instead of dumping the entire document to the terminal.**
 
-Bakgrunden är en inkonsekvens som syntes i help-texten: `--check` hade redan
-defaulten `<root>/code-index.md`, men *skrivaren* krävde `-o <path>`. Tre
-ställen kände filnamnet — grinden, hooken och operatören — och bara ett av dem
-gjorde det till en default. Resultatet var att varje refresh antingen dumpade
-~2 300 rader markdown till stdout eller krävde att man upprepade en sökväg som
-verktyget redan kände.
+The background is an inconsistency visible in the help text: `--check` already had
+the default `<root>/code-index.md`, but the *writer* required `-o <path>`. Three
+places knew the filename — the gate, the hook, and the operator — and only one of them
+made it the default. The result was that every refresh either dumped
+~2,300 lines of markdown to stdout or required repeating a path that
+the tool already knew.
 
 ## Changes
 
-- `code-index <root> --db` → skriver `<root>/code-index.md`, en rad bekräftelse.
-- `code-index <root> --db --stdout` → skriver inget, skriver ut (gamla läget).
-- `code-index <root>` utan `--db` → oförändrat (stdout, pipebart).
-- Hooken anropar `code-index "$top" --db` utan `-o`; genereras om vid
+- `code-index <root> --db` → writes `<root>/code-index.md`, one line of confirmation.
+- `code-index <root> --db --stdout` → writes nothing, prints (the old mode).
+- `code-index <root>` without `--db` → unchanged (stdout, pipeable).
+- The hook calls `code-index "$top" --db` without `-o`; regenerated on
   `--install-hook`.
 
-Nya tester: `db_refresh_writes_the_artifact_by_default`,
-`db_refresh_with_stdout_prints_and_writes_nothing` och
-`plain_code_index_still_prints_to_stdout` (den sista är en regressionsvakt mot
-att defaulten läcker in i den vanliga renderaren).
+New tests: `db_refresh_writes_the_artifact_by_default`,
+`db_refresh_with_stdout_prints_and_writes_nothing` and
+`plain_code_index_still_prints_to_stdout` (the last is a regression guard against
+the default leaking into the regular renderer).
 
 ## Upgrade
 
 ```bash
 cargo install --path . --features modernbert,mcp
-gnawtreewriter code-index . --install-hook   # hooken utan -o
-gnawtreewriter code-index . --db            # skriver code-index.md
+gnawtreewriter code-index . --install-hook   # the hook without -o
+gnawtreewriter code-index . --db            # writes code-index.md
 ```
 
-**Brytande:** `code-index . --db > fil.md` skriver inte längre till stdout.
-Använd `--stdout` eller `-o <path>`.
+**Breaking:** `code-index . --db > file.md` no longer writes to stdout.
+Use `--stdout` or `-o <path>`.
 
 ## Known
 
-Oförändrat från 0.25.0: JSON på interim-spåret, `.h` → C-parsern, 73
-self-loops i cykeldetektionen, och `cargo fmt --check`-drift i äldre filer.
+Unchanged from 0.25.0: JSON on the interim track, `.h` → the C parser, 73
+self-loops in cycle detection, and `cargo fmt --check` drift in older files.

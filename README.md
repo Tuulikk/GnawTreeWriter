@@ -2,34 +2,34 @@
 
 **AI-native tree-based code editor** - Edit code files based on AST structure levels with surgical precision, avoiding the common pitfalls of LLM-generated code.
 
-## 🚀 Version 0.25.1: parserkorrekthet, graf-frågor och CLI-hygien
+## 🚀 Version 0.25.1: parser correctness, graph queries, and CLI hygiene
 
-- **Fyra nya grammatiker** — PowerShell, CMake, Makefile, Ruby — och fyra
-  parsrar flyttade till tree-sitter (markdown, css, yaml, toml): en rubrik
-  tappar inte längre sitt `#`, css/yaml/toml går att redigera nodvis.
-- **Graf-frågor (P2)**: `code-index --cycles | --impact | --why` och MCP
-  `code_index kind=cycles|impact` — med `meta`-kuvert (`index_stale`) så ett
-  grafsvar går att lita på eller falsifiera.
-- **Sex CLI-hål stängda**: exit-koder (`--version`/`--help` 1 → 0), `analyze`
-  non-zero vid noll parsade filer, `insert`-paniken, dubblettflaggor,
-  `--expect-name` som avvisar en inaktuell path i stället för att skriva fel nod.
-- **`code-index --db` skriver `code-index.md`** i stället för ~2 300 rader
-  markdown i terminalen (`--stdout` behåller gamla beteendet).
+- **Four new grammars** — PowerShell, CMake, Makefile, Ruby — and four
+  parsers moved to tree-sitter (markdown, css, yaml, toml): a heading
+  no longer loses its `#`, and css/yaml/toml can be edited node by node.
+- **Graph queries (P2)**: `code-index --cycles | --impact | --why` and MCP
+  `code_index kind=cycles|impact` — with a `meta` envelope (`index_stale`) so a
+  graph answer can be trusted or falsified.
+- **Six CLI holes closed**: exit codes (`--version`/`--help` 1 → 0), `analyze`
+  non-zero with zero parsed files, the `insert` panic, duplicate flags,
+  `--expect-name` refusing a stale path instead of writing the wrong node.
+- **`code-index --db` writes `code-index.md`** instead of ~2,300 lines of
+  markdown to the terminal (`--stdout` keeps the old behavior).
 
 ### 0.24.0 — Code-Index Coverage & Extractor v2
 
-- **`code-index --coverage`** (CLI) och **`code_index mode=coverage`** (MCP):
-  grafkvalitet ur storen — upplösningsgrad per relationstyp, D7-källklasser
-  (matched / synthetic_callsite / function_scope_unmatched / file_scope /
-  other), target-klasser (resolved / unresolved_macro / qualified / plain)
-  och symbols-sammanfattning. Read-only, JSON, öppnar aldrig en store.
-- **Extraktor v2**: metodanrop (`obj.method()`), scoped-path-anrop
-  (`super::`/`crate::`) och makron (bang-suffix) landar nu som relationer;
-  implements matchar bara `kind=trait` (fel-mål-resolutions borttagna —
-  resolved kanter på GTW-repot 890 → 3 848).
-- **`E_DUPLICATE_ATTRIBUTE`-guard**: replacement-content som åter-inkluderar
-  attributet ovanför målnoden avvisas högljuddt (dubbel-`#[test]`-fällan).
-- **Hjälp-manifestet synkat**: `gnawtreewriter commands` listar nu alla 54.
+- **`code-index --coverage`** (CLI) and **`code_index mode=coverage`** (MCP):
+  graph quality from the store — resolution rate per relation type, D7 source
+  classes (matched / synthetic_callsite / function_scope_unmatched / file_scope /
+  other), target classes (resolved / unresolved_macro / qualified / plain)
+  and a symbols summary. Read-only, JSON, never opens a store.
+- **Extractor v2**: method calls (`obj.method()`), scoped-path calls
+  (`super::`/`crate::`) and macros (bang suffix) now land as relations;
+  `implements` only matches `kind=trait` (wrong-target resolutions removed —
+  resolved edges on the GTW repo 890 → 3,848).
+- **`E_DUPLICATE_ATTRIBUTE` guard**: replacement content that re-includes the
+  attribute above the target node is rejected loudly (the double-`#[test]` trap).
+- **Help manifest synced**: `gnawtreewriter commands` now lists all 54.
 
 ## 🚀 Version 0.23.x: Edit Reliability & Capability Ladder
 
@@ -39,7 +39,7 @@ This release hardens the edit/search reliability that agent sessions depend on (
 - **B2 partial-replacement guard**: an edit that would leave the OLD node's content below the new one (duplicate definitions downstream) is rejected loudly — nothing written.
 - **B4 search alternation**: `search_nodes` pattern `"alpha|beta"` is OR — results merge deduped with `matched_pattern` naming the hit; empty alternations error loudly instead of silent 0 hits.
 - **B3 skeleton outline**: `skeleton` / `get_skeleton` default to named structure only (comments/uses/attributes collapse into a count); `--raw` / `named_only: false` keeps the old dump.
-- **Capability ladder**: `doctor` reports it (`bas` → `struktur` → `semantik`); sense/search_semantic responses carry `level` — tools degrade and name what answered.
+- **Capability ladder**: `doctor` reports it (`baseline` → `structure` → `semantic`); sense/search_semantic responses carry `level` — tools degrade and name what answered.
 - **T4**: NO-OP edits are `Ok(changed: false)` — no longer an error.
 
 ```bash
@@ -57,7 +57,7 @@ gnawtreewriter skeleton src/mcp/mod.rs --depth 1
 
 ## 🚀 Version 0.21.x/0.22.x: Code-Index Store, Knowledge Graph & Self-Running Bits
 
-The project structure index grew into a full **structure layer** (capability ladder: bas → struktur → semantik — tools degrade and name the level that answered; `doctor` reports it).
+The project structure index grew into a full **structure layer** (capability ladder: baseline → structure → semantic — tools degrade and name the level that answered; `doctor` reports it).
 
 **The store**: `.gnawtreewriter_ai/code_index.db` (SQLite, gitignored) holds items, entities, relations and symbols — refreshed incrementally (only changed files re-parse), rendered to the committed `code-index.md`. Canonical entity IDs (`gtw:{path}:{type}:{name}`, qualified methods `Foo::new`), honest relation targets (`to_name` always, `to_id` when uniquely resolved), unresolved targets aggregated as symbols. The knowledge graph (impact analysis, blueprint, doctor resolution stats) reads the store — graph JSON is no longer written.
 
@@ -404,7 +404,7 @@ gnawtreewriter explain src/core/pack.rs --node "1.2"
 gnawtreewriter summarize src/core --max-files 20
 
 # Investigate a question across the codebase (query → search → answer)
-gnawtreewriter investigate "hur hanteras backup?"
+gnawtreewriter investigate "how is backup handled?"
 
 # Trade speed vs detail (fast / balanced / thorough)
 gnawtreewriter summarize src/core --resolution fast

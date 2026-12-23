@@ -6,64 +6,64 @@ Version: 2.7 | Last Updated: 2026-11-21
 
 ---
 
-## 🚨 MÅSTEN (bindande — inte råd)
+## 🚨 THE MUSTS (binding — not advice)
 
-Skrivna för modeller som är **bättre på att bygga än på att kontrollera**, och
-som blir mindre observanta ju längre sessionen blir. Varje regel har ett
-**kommando** som bevisar den. **Ett påstående utan kommandots utskrift är inte
-ett resultat.**
+Written for models that are **better at building than at checking**, and that
+become less observant the longer the session goes. Every rule has a
+**command** that proves it. **A claim without the command's output is not
+a result.**
 
-| # | Måste | Beviset |
+| # | Must | Proof |
 |---|---|---|
-| **M1** | Verifiera varje skrivning innan nästa steg | `git diff --stat` + `cargo check` (eller `validate <fil>`) |
-| **M2** | Aldrig `sed -i`, `python`, `dd`, `tee` på projektfiler | — (förbjudet; använd GTW, annars `editor`) |
-| **M3** | Aldrig `git checkout`/`git restore` av GTW-edits | `undo`, `undo --files`, `restore-project --preview` |
-| **M4** | "Klart" kräver grön helhet | `scripts/commit-build.sh` → **`RESULT ok`** som sista rad (citera den) |
-| **M5** | En grind du inte kört är ingen grind | `clippy --all-targets -- -D warnings`, `code-index . --check`, `pack-skill.sh --check` |
-| **M6** | Buggrapport kräver **två** observationer | kör om kommandot, läs **hela** svaret, jämför med `--help` |
-| **M7** | Nya tal behöver ägare + nämnare | två procent om samma sak = bugg, inte nyans |
-| **M8** | Genererad fil får inte citera sin egen skapelse-rev | stämpla innehåll (body-hash), inte `git rev` |
-| **M9** | `heal` lagar **balans**, inte **struktur** | bevisa struktur med `cargo check`, inte med `heal` |
-| **M10** | Sparad patch är inte giltig patch | `git apply --check` **och** filen parsar efteråt |
-| **M11** | Lång session = avtagande observation; minnet är inte en källa | läs om `git status`, `git diff`, senaste testloggen, `uppslag.md` |
-| **M12** | Mät ytan innan du rör den | `--help`, `doctor`, repots testsvit (hermetiska fixtures). Prober skrivs som riktiga tester — aldrig som filer eller arbetsytor i temp-ytor (gem. regelkärnan regl 2–3; Motor2 §57.1) |
-| **M13** | Repots hela tillstånd är vårt att äga — även okommittat arbete från tidigare sessioner | påträffade ändringar utreds (diff, mtimes, `history`), bevisas sammanhängande (bygg + test) och committas med ärlig härkomst — eller dokumenteras med motivering i `uppslag.md`; "någon annans WIP" är ingen disposition |
-| **M14** | Ett verktyg som ingen använder, eller som inte **läser problem**, är inte klart | bevisa båda: en **trigger** (CI-grind, agent-pekare, session-default) OCH att det **fångar klassen det ämnar fånga** (kör det på en känd dålig indata); plus att **default-ytan inte kan vara tom** — 0 träffar som ser friskt ut är ett fel, inte ett resultat |
+| **M1** | Verify every write before the next step | `git diff --stat` + `cargo check` (or `validate <file>`) |
+| **M2** | Never `sed -i`, `python`, `dd`, `tee` on project files | — (forbidden; use GTW, otherwise `editor`) |
+| **M3** | Never `git checkout`/`git restore` of GTW edits | `undo`, `undo --files`, `restore-project --preview` |
+| **M4** | "Done" requires a green whole | `scripts/commit-build.sh` → **`RESULT ok`** as the last line (quote it) |
+| **M5** | A gate you did not run is not a gate | `clippy --all-targets -- -D warnings`, `code-index . --check`, `pack-skill.sh --check` |
+| **M6** | A bug report requires **two** observations | rerun the command, read the **whole** answer, compare with `--help` |
+| **M7** | New numbers need an owner + denominator | two percentages about the same thing = bug, not nuance |
+| **M8** | A generated file must not cite its own creation rev | stamp content (body-hash), not `git rev` |
+| **M9** | `heal` fixes **balance**, not **structure** | prove structure with `cargo check`, not with `heal` |
+| **M10** | A saved patch is not a valid patch | `git apply --check` **and** the file parses afterwards |
+| **M11** | Long session = fading observation; memory is not a source | reread `git status`, `git diff`, the latest test log, `uppslag.md` |
+| **M12** | Measure the surface before you touch it | `--help`, `doctor`, the repo's test suite (hermetic fixtures). Probes are written as real tests — never as files or workspaces in temp areas (common rule core rule 2–3; Motor2 §57.1) |
+| **M13** | The entire state of the repo is ours to own — including uncommitted work from earlier sessions | encountered changes are investigated (diff, mtimes, `history`), proven coherent (build + test) and committed with honest provenance — or documented with justification in `uppslag.md`; "someone else's WIP" is not a disposition |
+| **M14** | A tool nobody uses, or that does not **read problems**, is not done | prove both: a **trigger** (CI gate, agent pointer, session default) AND that it **catches the class it intends to catch** (run it on known bad input); plus that **the default surface cannot be empty** — 0 hits that look healthy is a bug, not a result |
 
-**Konkreta fel dessa regler finns för** (imitera inte mönstret):
-- *"`insert` ignorerar positionen"* — fel: `0` är **första barnet**, inte roten.
-  Felet var en enda grep på första `+`-raden i diffen. (M6)
-- *"GTW kan inte skapa filer"* — fel: `scaffold` fanns hela tiden. (M6, M12)
-- *"13 % vs 10,2 % — grafens resolver är trasig"* — fel: olika nämnare, samma
-  graf. (M7)
-- *"patchen applicerar, alltså är den giltig"* — fel: hunk 3 landade inuti en rå
-  sträng; 161 rader Rust hamnade i en strängliteral. (M10)
-- *"`heal` säger att filen är frisk"* — fel: fem funktioner låg nästlade inuti
-  `git()` med balanserade klamrar. (M9)
-- *"Någon annans WIP — inte min att röra"* — fel: 855 rader okommitterat arbete
-  i två vågor klassades som främmande och lämnades ogjorda; det blockerade
-  release-byggets dirty-grind och var ouppspårbart om det tvekas bort.
-  Disposition (utred → bevisa → committa) är den aktiva agentens ansvar,
-  alltid. (M13)
-- *"claim_scan är klar — den byggdes, testades, installerades"* — fel: dess
-  default-yta (`src/lib.rs`, `src/main.rs`) fanns men hade noll doc-rader →
-  **0 källor, 0 fynd, såg friskt ut**; och `--files` tog inte flera värden.
-  Klarhetskravet är inte "den finns" utan "den används OCH läser problem":
-  grind i CI + bevisad fångst på känd dålig indata + icke-tom default.
+**Concrete failures these rules exist for** (do not imitate the pattern):
+- *"`insert` ignores the position"* — wrong: `0` is the **first child**, not the root.
+  The error was a single grep on the first `+` line in the diff. (M6)
+- *"GTW cannot create files"* — wrong: `scaffold` existed all along. (M6, M12)
+- *"13 % vs 10,2 % — the graph's resolver is broken"* — wrong: different denominators, same
+  graph. (M7)
+- *"the patch applies, so it is valid"* — wrong: hunk 3 landed inside a raw
+  string; 161 lines of Rust ended up in a string literal. (M10)
+- *"`heal` says the file is healthy"* — wrong: five functions were nested inside
+  `git()` with balanced braces. (M9)
+- *"Someone else's WIP — not mine to touch"* — wrong: 855 lines of uncommitted work
+  in two waves were classified as foreign and left undone; it blocked
+  the release build's dirty gate and was untraceable if it was hedged away.
+  Disposition (investigate → prove → commit) is the active agent's responsibility,
+  always. (M13)
+- *"claim_scan is done — it was built, tested, installed"* — wrong: its
+  default surface (`src/lib.rs`, `src/main.rs`) existed but had zero doc lines →
+  **0 sources, 0 hits, looked healthy**; and `--files` did not take multiple values.
+  The clarity requirement is not "it exists" but "it is used AND reads problems":
+  gate in CI + proven catch on known bad input + non-empty default.
   (M14, 2026-11-19)
 
-### Definition of done — skriv ut den punkt för punkt innan du säger klart
+### Definition of done — state it point by point before you say done
 
-1. `cargo fmt` körd; `clippy --all-targets -- -D warnings` ren
-2. tester gröna — **ange antalet**
-3. beteendet bevisat på **båda** ytorna (CLI **och** MCP), eller skriv varför inte
-4. `code-index . --check` grön
-5. `git status` rent och pushat
-6. `uppslag.md`/`CHANGELOG` säger vad som är ogjort eller provisoriskt
+1. `cargo fmt` run; `clippy --all-targets -- -D warnings` clean
+2. tests green — **state the count**
+3. behavior proven on **both** surfaces (CLI **and** MCP), or say why not
+4. `code-index . --check` green
+5. `git status` clean and pushed
+6. `uppslag.md`/`CHANGELOG` says what is undone or provisional
 
-> M1–M13 gäller **även** när du är trött och kontexten är lång — särskilt då.
-> Under ~300k tokens tappar modeller observationen först och självförtroendet
-> sist: det är där M11 räddar sessionen.
+> M1–M13 apply **even** when you are tired and the context is long — especially then.
+> Under ~300k tokens models lose observation first and self-confidence
+> last: that is where M11 saves the session.
 
 ---
 
@@ -134,246 +134,245 @@ const preview = await tools.gnawtreewriter.preview_edit({ file_path: "src/cli.rs
 If the namespace is missing, use the CLI immediately and record the MCP
 availability issue. After any write, re-read the node or inspect `git diff`.
 
-### 🧠 Lektioner från agent-sessioner (läs detta — det är dyr info)
+### 🧠 Lessons from agent sessions (read this — it is expensive info)
 
-Dessa är icke-uppenbara fakta som orsakat riktiga problem under
-sessioner. De gäller oavsett vilket verktyg du använder.
+These are non-obvious facts that have caused real problems during
+sessions. They apply regardless of which tool you use.
 
-0. **Spann-kontraktet är bindande: `docs/SPAN_CONTRACT.md`.** En nods text är
-   dess INNEHÅLL; avslutande blankrader är BOUNDARY till nästa nod. Därför
-   exkluderar `read_node`/`show` dem (så `read_node → quick_replace` inte äter
-   separatorn) medan `show_node_raw` behåller dem (för återinsättning — trimmat
-   block klistrar ihop rubriker). Samma fråga avgör `insert_node`s `position`:
-   `len+1` betyder APPEND för Motor2, så de två sista slotsen är oåtkomliga med
-   flit. **Läs dokumentet innan du ändrar en gräns** — kontraktet finns för att
-   två operationer inte ska vara oense om var en nod slutar.
+0. **The span contract is binding: `docs/SPAN_CONTRACT.md`.** A node's text is
+   its CONTENT; trailing blank lines are BOUNDARY to the next node. Therefore
+   `read_node`/`show` exclude them (so `read_node → quick_replace` does not eat
+   the separator) while `show_node_raw` keeps them (for reinsertion — a trimmed
+   block glues headings together). The same question determines `insert_node`'s
+   `position`: `len+1` means APPEND for Motor2, so the last two slots are
+   unreachable by diligence. **Read the document before you change a boundary** —
+   the contract exists so two operations do not disagree about where a node ends.
 
-1. **Verifiera ALLTID GTW-skrivningar efteråt** (grep/omläs noden).
-   `quick-replace` har en gång rapporterat "✓ applied" utan att ändra
-   ett enda byte (fynd #14 — gardet finns nu i binären, men vanan är
-   policy: en opverifierad "framgång" ledde till en hel session felaktigt
-   diagnoserade buggar).
-2. **`quick-replace` ersätter ALLA förekomster per anrop** — loopa
-   ALDRIG ett ersättningssats där den nya texten innehåller den gamla
-   (blir exponentiell dubblett-explosion: 336 rader på minuter). Och
-   argument som börjar med `-` kräver `--`-avgränsare
-   (`quick-replace FIL -- '-sök' 'ersätt'`).
-3. **Källkod ≠ installerad binär.** Efter kodändringar är PATH:ens
-   `gnawtreewriter` ofta gammal (nytt flagga → "unrecognized subcommand",
-   fixar saknas). Bygg om: `scripts/build-gpu.sh` (GPU, podman) eller
-   `cargo install --path . --features ai,mcp`. Kontrollera med
-   `gnawtreewriter --version` mot `Cargo.toml`. Debug-bin:
+1. **ALWAYS verify GTW writes afterwards** (grep/reread the node).
+   `quick-replace` once reported "✓ applied" without changing a single byte
+   (finding #14 — the guard is now in the binary, but the habit is policy: an
+   unverified "success" led to a whole session of incorrectly diagnosed bugs).
+2. **`quick-replace` replaces ALL occurrences per call** — NEVER loop a
+   replacement set where the new text contains the old
+   (becomes an exponential duplicate explosion: 336 lines in minutes). And
+   arguments beginning with `-` require a `--` separator
+   (`quick-replace FILE -- '-search' 'replace'`).
+3. **Source code ≠ installed binary.** After code changes, the PATH's
+   `gnawtreewriter` is often old (new flag → "unrecognized subcommand",
+   fixes missing). Rebuild: `scripts/build-gpu.sh` (GPU, podman) or
+   `cargo install --path . --features ai,mcp`. Check with
+   `gnawtreewriter --version` against `Cargo.toml`. Debug bin:
    `$CARGO_TARGET_DIR/debug/gnawtreewriter`.
-   **Ett kommando räcker: `scripts/commit-build.sh "<msg>"`** — commit → test →
-   build → install → frågar om reap, och slutar med `RESULT ok` /
-   `RESULT fail:<steg>` (maskinläsbart). **Agentkontrakt:** committa själv och kör
-   sedan `scripts/commit-build.sh --skip-commit` (genererade `code-index.md`
-   räknas inte som dirty), och kör **aldrig `GTW_REAP=yes` mitt i en session** —
-   det dödar din egen MCP-anslutning och klienten återansluter inte själv
-   (mätt 2026-11-10).
-4. **MCP-daemoner lever kvar** med binären de startade med — de ägs av
-   bakgrundstjänsten/klientverktyget, inte av sessionen (se OpenCode
-   2.x-sektionen nedan). Symptom: "gamla beteenden trots ny version".
-   Kontroll: `readlink /proc/<pid>/exe` → `(deleted)` = stela.
-   **Verktyg: `scripts/daemon-hygiene.sh`** listar pid/ålder/cwd/`(deleted)`/RSS;
-   `scripts/daemon-hygiene.sh reap --older-than 60 --yes` dödar de stela.
-   **Dry-run är default** med flit: den egna klientens daemon ser likadan ut, och
-   att döda den kopplar ner sessionens MCP — mätt 2026-11-10, den kom inte
-   tillbaka av sig själv ("MCP server is not connected"). Reapa helst mellan
-   sessioner. (Åtta daemoner i 95–285 minuter körde samma döda binär den dagen.)
-5. **Feature-matrisen:** `default` OCH `mamba` båda har `ai` på (flaggan hette
-   `modernbert` före 2026-11-11 — den gatar hela AI-stacken, inte en modell).
-   cfg-hål utanför `ai` syns BARA i
-   `cargo check --no-default-features --all-targets` (CI kör det;
-   kör det lokalt om du rört `#[cfg]`/kommandon). LLM-vägar kräver
-   `--features mamba`. Vilka funktioner som kräver modell alls:
+   **One command is enough: `scripts/commit-build.sh "<msg>"`** — commit → test →
+   build → install → asks about reap, and ends with `RESULT ok` /
+   `RESULT fail:<step>` (machine-readable). **Agent contract:** commit yourself
+   and then run `scripts/commit-build.sh --skip-commit` (generated `code-index.md`
+   does not count as dirty), and **never run `GTW_REAP=yes` in the middle of a
+   session** — it kills your own MCP connection and the client does not reconnect
+   by itself (measured 2026-11-10).
+4. **MCP daemons live on** with the binary they started with — they are owned by
+   the background service/client tool, not by the session (see the OpenCode
+   2.x section below). Symptom: "old behavior despite a new version".
+   Check: `readlink /proc/<pid>/exe` → `(deleted)` = stale.
+   **Tool: `scripts/daemon-hygiene.sh`** lists pid/age/cwd/`(deleted)`/RSS;
+   `scripts/daemon-hygiene.sh reap --older-than 60 --yes` kills the stale ones.
+   **Dry-run is the default** on purpose: your own client's daemon looks the same,
+   and killing it disconnects the session's MCP — measured 2026-11-10, it did not
+   come back by itself ("MCP server is not connected"). Reap preferably between
+   sessions. (Eight daemons in 95–285 minutes were running the same dead binary
+   that day.)
+5. **The feature matrix:** `default` AND `mamba` both have `ai` on (the flag was
+   called `modernbert` before 2026-11-11 — it gates the whole AI stack, not one
+   model). cfg holes outside `ai` are visible ONLY in
+   `cargo check --no-default-features --all-targets` (CI runs it;
+   run it locally if you touched `#[cfg]`/commands). LLM paths require
+   `--features mamba`. Which features require a model at all:
    `gnawtreewriter capabilities`.
-6. **Integrationstester MÅSTE vara hermetiska.** Aldrig operera på
-   repo-root-state (transaktionslogg/git-rötter): CI-checkoutar har
-   gitignorerade loggar, och lokalt korrumperade test ens eget repo (det
-   som såg ut som en "resurrection-bugg" var bara test som spelade
-   transaktioner). Recept: `tempfile::tempdir()` + `.git`-markör, eller
-   `serve_with_shutdown_root(listener, token, root, shutdown)`. Tunga
-   modelltester är `#[ignore]` — kör med
+6. **Integration tests MUST be hermetic.** Never operate on
+   repo-root state (transaction log/git roots): CI checkouts have
+   gitignored logs, and locally it corrupted the test's own repo (what
+   looked like a "resurrection bug" was just a test replaying
+   transactions). Recipe: `tempfile::tempdir()` + `.git` marker, or
+   `serve_with_shutdown_root(listener, token, root, shutdown)`. Heavy
+   model tests are `#[ignore]` — run with
    `cargo test -- --ignored --nocapture`.
-7. **Om "gammalt innehåll återkommer" efter GTW-editer** — misstänk EJ
-   GTW-cache (den misstänktes felaktigt en gång): kontrollera först
-   uppspelning av transaktionsloggar (punkt 6) och andra processer som
-   skriver filen. Och verifiera bytes — `git diff` är sanningen.
-8. **Redigeringsordning (policy):** GTW → OpenCode edit-verktyget →
-   *aldrig* python/`sed -i`/`dd`/`tee` på projektfiler (de kringgår både
-   GTW-validering och shadow-checkpoints; reglerna blockerar dem också).
-   GTW-fel är FYND: logga i `GTW_MCP_ISSUE_LOG.md` (verktyg + exakta
-   parametrar + svar + omväg), avboka sedan en kategori — varje stängd
-   post blev en riktig fix. Eskalering: ett fel → EN omväg, gå vidare,
-   logga sedan. Aldrig `git checkout` av GTW-edits (använd `undo` /
+7. **If "old content comes back" after GTW edits** — do NOT suspect
+   GTW cache (it was wrongly suspected once): first check
+   replay of transaction logs (point 6) and other processes writing the
+   file. And verify bytes — `git diff` is the truth.
+8. **Edit order (policy):** GTW → the OpenCode edit tool →
+   *never* python/`sed -i`/`dd`/`tee` on project files (they bypass both
+   GTW validation and shadow checkpoints; the rules block them too).
+   GTW errors are FINDINGS: log in `GTW_MCP_ISSUE_LOG.md` (tool + exact
+   parameters + response + detour), then close a category — every closed
+   entry became a real fix. Escalation: one error → ONE detour, move on,
+   then log. Never `git checkout` of GTW edits (use `undo` /
    `restore-project --preview`).
-9. **CI innan du litar på grön status:** `validate.yml` (test + clippy
-   `-D warnings` + no-default-features) och `mcp-examples.yml`
-   (integration + Node/Python/Rust-klienter, **matris = två OS-ben ≈
-   8–10 min**) — en "in_progress"-fläta i flera minuter är normal.
-10. **Release:** följ "Release Process"-sektionen nedan; lib-yteändringar
-    (enum-/struct-fält, nya obligatoriska parametrar) kräver en
-    `### BREAKING (lib)`-sektion i CHANGELOG **innan** taggen — Motor2
-    och andra path-dep:ar litar på att brytningar ropas ut. Efter varje
-    release: `grep -n '^## \[' CHANGELOG.md` — 0.24.0 och 0.25.0 låg båda under
-    en `## [0.25.1]`-rubrik och syntes inte alls i historiken.
-11. **GPU för utvecklare:** `gnawtreewriter.yaml` → `indexing.device: auto`
-    (enda konfigen; 20 %-VRAM-gate gäller alltid) + bygg med
-    `scripts/build-gpu.sh` (podman, ingen CUDA-toolkit krävs på värden).
-    GPU är ALDRIG default — CPU är produkten, GPU är opt-in.
-12. **Diagnostik-filer att läsa innan du gissar:** `.gnawtreewriter_search_log.jsonl`
-    (misstänkta/nollträff-sökningar med prior_failures),
-    `.gnawtreewriter_metrics.json` (duplexräknare),
-    `gnawtreewriter doctor` (hälsa), `history` (vad GTW ändrade), och
-    **`uppslag.md`** (öppna trådar, osäkerheter, halvbevis — läs den innan du
-    "fixar" något som redan är utrett, och skriv dit det du inte kunde bevisa).
-13. **Projektroten ÄRVS från cwd — kontrollera den innan du tror på ett svar.**
-    `sense` och `code_index` löser projektet ur MCP-serverns arbetskatalog. En
-    daemon startad i `$HOME` svarade en `sense`-fråga med 5/5 träffar i
-    `~/AndroidSDK`, rapporterade repots egen store som frånvarande och
-    degraderade den semantiska kanalen — tre symptom, en fel rot. Vakt finns
-    sedan 2026-11-10 för `$HOME` och `/`, men **inte** för förälderkataloger med
-    flera repon och **inte** på CLI-vägen. Känn igen symptomen: träffar utanför
-    projektet, eller "no code-index store" trots att
-    `.gnawtreewriter_ai/code_index.db` ligger där. Kontrollera med
-    `readlink /proc/<pid>/cwd` på daemonen.
-14. **`ai status` grön betyder INTE att `sense` fungerar.** Tre oberoende saker
-    kan fela samtidigt: `ai setup` laddar modeller medan `ai index` bygger
-    vektorn, `~/.gnawtreewriter_ai/models` är en annan katalog än
-    `<projekt>/.gnawtreewriter_ai/models`, och modellcachen kan innehålla
-    föråldrade rader. **Fixat 2026-11-11:** cache-roten väljs inte längre
-    allt-eller-inget på `modernbert` — `resolve()` prövar varje rot **per
-    modell**, och `doctor`s nivå gör detsamma (den buggen levde kvar i
-    `diagnostics.rs` till i dag). Mät i stället: `sense` med
-    topp-poäng under ~0.5 är oanvändbar oavsett grön bock.
-15. **Bevisa MCP-beteende utan att starta om daemoner — och historik är inte tillstånd.**
-    En daemon kör binären den startade med; den installerade binären kan köras
-    direkt, och stdio-verifiering i sig är inte förbjudet. Historiskt resultat
-    (2026-11-10): JSON-RPC-pipen (`initialize` → `notifications/initialized` →
-    `tools/call`) mot `gnawtreewriter mcp stdio` bevisade rotvakten i båda
-    riktningar (från `$HOME` = avslag, från repot = träffar) medan åtta
-    daemoner fortfarande körde gammal kod. MEN: att en metod använts,
-    verifierats eller dokumenterats av en tidigare agent är inte operatörens
-    godkännande — inte heller den här lärdomen är det. Varaktig form: prober
-    skrivs som riktiga tester i repots svit (hermetiska fixtures); inga filer,
-    skript eller arbetsytor i temp-ytor (gem. regelkärnan regl 2–3;
-    Motor2 §57.1–57.2).
-16. **Skillen har en källa och två genererade ytor.** Redigera bara rotens
-    `SKILL.md`: `.agents/skills/gnawtreewriter/SKILL.md` är en symlink och
-    `gnawtreewriter-crush.skill` är ett zip-paket som `scripts/pack-skill.sh`
-    bygger. `--check` (körs i CI) failar på drift — utan den hade Crush fått
-    v0.9.2-instruktioner medan repot stod på 0.25.x.
+9. **CI before you trust a green status:** `validate.yml` (test + clippy
+   `-D warnings` + no-default-features) and `mcp-examples.yml`
+   (integration + Node/Python/Rust clients, **matrix = two OS legs ≈
+   8–10 min**) — an "in_progress" braid for several minutes is normal.
+10. **Release:** follow the "Release Process" section below; lib surface changes
+    (enum/struct fields, new mandatory parameters) require a
+    `### BREAKING (lib)` section in CHANGELOG **before** the tag — Motor2
+    and other path deps rely on breakages being called out. After every
+    release: `grep -n '^## \[' CHANGELOG.md` — 0.24.0 and 0.25.0 both sat under
+    a `## [0.25.1]` heading and were not visible in the history at all.
+11. **GPU for developers:** `gnawtreewriter.yaml` → `indexing.device: auto`
+    (the only config; the 20% VRAM gate always applies) + build with
+    `scripts/build-gpu.sh` (podman, no CUDA toolkit required on the host).
+    GPU is NEVER the default — CPU is the product, GPU is opt-in.
+12. **Diagnostic files to read before you guess:** `.gnawtreewriter_search_log.jsonl`
+    (suspicious/zero-hit searches with prior_failures),
+    `.gnawtreewriter_metrics.json` (duplex counters),
+    `gnawtreewriter doctor` (health), `history` (what GTW changed), and
+    **`uppslag.md`** (open threads, uncertainties, half-proofs — read it before you
+    "fix" something already investigated, and write there what you could not prove).
+13. **The project root IS INHERITED from cwd — check it before you trust an answer.**
+    `sense` and `code_index` resolve the project from the MCP server's working
+    directory. A daemon started in `$HOME` answered a `sense` query with 5/5 hits in
+    `~/AndroidSDK`, reported the repo's own store as absent and
+    degraded the semantic channel — three symptoms, one wrong root. A guard has
+    existed since 2026-11-10 for `$HOME` and `/`, but **not** for parent directories
+    with multiple repos and **not** on the CLI path. Recognize the symptoms: hits
+    outside the project, or "no code-index store" despite
+    `.gnawtreewriter_ai/code_index.db` being there. Check with
+    `readlink /proc/<pid>/cwd` on the daemon.
+14. **`ai status` green does NOT mean `sense` works.** Three independent things
+    can fail at once: `ai setup` loads models while `ai index` builds
+    the vector, `~/.gnawtreewriter_ai/models` is a different directory from
+    `<project>/.gnawtreewriter_ai/models`, and the model cache may contain
+    stale rows. **Fixed 2026-11-11:** the cache root is no longer chosen
+    all-or-nothing on `modernbert` — `resolve()` tries each root **per
+    model**, and `doctor`'s level does the same (that bug lived on in
+    `diagnostics.rs` until today). Measure instead: `sense` with
+    top scores under ~0.5 is unusable regardless of a green checkmark.
+15. **Prove MCP behavior without restarting daemons — and history is not state.**
+    A daemon runs the binary it started with; the installed binary can be run
+    directly, and stdio verification itself is not forbidden. Historical result
+    (2026-11-10): the JSON-RPC pipe (`initialize` → `notifications/initialized` →
+    `tools/call`) against `gnawtreewriter mcp stdio` proved the root guard in both
+    directions (from `$HOME` = rejection, from the repo = hits) while eight
+    daemons were still running old code. BUT: the fact that a method has been used,
+    verified or documented by a previous agent is not the operator's approval — nor
+    is this lesson. Durable form: probes are written as real tests in the repo's
+    suite (hermetic fixtures); no files, scripts or workspaces in temp areas
+    (common rule core rules 2–3; Motor2 §57.1–57.2).
+16. **The skill has one source and two generated surfaces.** Edit only the root
+    `SKILL.md`: `.agents/skills/gnawtreewriter/SKILL.md` is a symlink and
+    `gnawtreewriter-crush.skill` is a zip package that `scripts/pack-skill.sh`
+    builds. `--check` (run in CI) fails on drift — without it Crush would have
+    received v0.9.2 instructions while the repo stood at 0.25.x.
 
-17. **En genererad fil får inte citera sin egen skapelse-rev.** `code-index.md`
-    stämplade `git <rev>`; committen flyttade HEAD, alltså var filen smutsig
-    efter varje commit — ett spår som aldrig blev rent. Stämpla det som *inte*
-    rör sig när filen checkas in (body-hash), och lägg `--check` i CI. **En grind
-    ingen går igenom är dekoration:** `code-index --check` fanns men kördes inte
-    i `validate.yml`, och artefakten var inaktuell på ren master (2026-11-11).
-18. **`heal` lagar klammerBALANS, inte klammerSTRUKTUR.** En funktion som tappat
-    sin svans (`Ok(...)` + `}`) sväljer alla funktioner efter sig, och en
-    kvarbliven `}` längre ner återställer balansen — filen parsar, `heal` säger
-    korrekt "nothing to heal", och fem funktioner ligger inuti `git()`. Bara
-    kompilatorn eller en AST-kontroll ser den klassen. Mät nästning (depth per
-    funktion), inte bara balans.
-19. **En sparad patch är inte en giltig patch.** Vår `docs/wip/*.patch` verifierades
-    med `git apply --check` — den gick igenom — men dess tredje hunk ankrade
-    inuti en **rå sträng** i `cli.rs` (git-hookens skript), så 161 rader Rust
-    hamnade i en strängliteral och filen slutade parsa. Kör alltid `git apply
-    --check` **och** `validate`/`cargo check` efter, och lägg aldrig en patch
-    vars ankare är ett kodfragment som kan förekomma i strängar.
-20. **Läs nämnaren innan du jämför två procent.** `doctor` sa 13 % och
-    `code-index --coverage` 10,2 % om samma graf — olika nämnare (lagrade
-    relationsrader vs extraherade per typ). Två tal för en bedömning är samma
-    sjuka som två trösklar för ett mått: ge talet en ägare och skriv ut nämnaren.
-21. **Okommitterat arbete i trädet är en disposition, inte en förklaring.**
-    Fynd 2026-11-18: 855 rader i två vågor (relationshistorik +
-    binding_observations) låg ogjorda flera dagar — en agent klassade dem som
-    "främmande" i stället för att dispositionera. Proceduren: (1) **utred** —
-    `git diff`, mtimes, GTW:s `history` (transaktionsloggen äger
-    tidsstämplarna), koppla till trådar i minnet/uppslag; (2) **bevisa** —
-    bygg + tester på vågens filer; (3) **committa** i sammanhängande vågor med
-    ärlig härkomst i meddelandet ("recovered orphaned work: …"); (4) är
-    arbetet inte sammanhängande → dokumentera exakt varför i `uppslag.md`,
-    lämnar aldrig tyst. En smutsig grind (`commit-build` → `fail:dirty`) är
-    en signal att disposition ska påbörjas — inte ett hinder att klassa bort.
-    M13 gäller: agenten är medägare av repots hela tillstånd, med ägaren.
-22. **"X och Y är röda samtidigt" är inte "X orsakar Y".** Fynd 2026-11-21,
-    mellan två agenter: Gnawdrivers `cargo test` var rött samtidigt som GTW
-    hade okommitterat arbete, och orsakskedjan skrevs i chatten utan mätning.
-    GTW:s WIP var oskyldig — mätt: samma fel vid **exakt samma byte** med rent
-    och smutsigt grannrepo (ett path-beroende kompilerar filerna på disk;
-    git-status påverkar inte kompileringen). Min efterhandsrapport gjorde
-    **samma fel en gång till**: den tillskrev commit `2553065` att ha fryst
-    artefakten vid 316 rader, men en isolerad worktree på den commiten visade
-    källa 316 / artefakt 316 och `cargo test` **exit 0** — commiten var frisk.
-    Den verkliga diskrepansen kom från ett **smutsigt arbetsträd**, och mitt
-    `wc -l` läste disken medan jag citerade `git show`: rätt observation, fel
-    tillskrivning.
+17. **A generated file must not cite its own creation rev.** `code-index.md`
+    stamped `git <rev>`; the commit moved HEAD, so the file was dirty after
+    every commit — a trail that never got clean. Stamp what does *not* move when
+    the file is checked in (body-hash), and put `--check` in CI. **A gate nobody
+    walks through is decoration:** `code-index --check` existed but was not run
+    in `validate.yml`, and the artifact was stale on clean master (2026-11-11).
+18. **`heal` fixes brace BALANCE, not brace STRUCTURE.** A function that lost
+    its tail (`Ok(...)` + `}`) swallows all functions after it, and a
+    leftover `}` further down restores the balance — the file parses, `heal`
+    correctly says "nothing to heal", and five functions lie inside `git()`.
+    Only the compiler or an AST check sees that class. Measure nesting (depth per
+    function), not just balance.
+19. **A saved patch is not a valid patch.** Our `docs/wip/*.patch` was verified
+    with `git apply --check` — it passed — but its third hunk anchored
+    inside a **raw string** in `cli.rs` (the git hook's script), so 161 lines of Rust
+    ended up in a string literal and the file stopped parsing. Always run `git apply
+    --check` **and** `validate`/`cargo check` afterwards, and never make a patch
+    whose anchor is a code fragment that can occur in strings.
+20. **Read the denominator before comparing two percentages.** `doctor` said 13% and
+    `code-index --coverage` 10,2% about the same graph — different denominators
+    (stored relation rows vs extracted per type). Two numbers for one assessment is
+    the same sickness as two thresholds for one measure: give the number an owner
+    and write out the denominator.
+21. **Uncommitted work in the tree is a disposition, not an explanation.**
+    Finding 2026-11-18: 855 lines in two waves (relation history +
+    binding_observations) lay undone for days — an agent classified them as
+    "foreign" instead of dispositioning. The procedure: (1) **investigate** —
+    `git diff`, mtimes, GTW's `history` (the transaction log owns the
+    timestamps), link to threads in memory/uppslag; (2) **prove** —
+    build + tests on the wave's files; (3) **commit** in coherent waves with
+    honest provenance in the message ("recovered orphaned work: …"); (4) is the
+    work not coherent → document exactly why in `uppslag.md`, never leave it
+    silent. A dirty gate (`commit-build` → `fail:dirty`) is a signal to start
+    disposition — not an obstacle to classify away. M13 applies: the agent is a
+    co-owner of the repo's entire state, with the owner.
+22. **"X and Y are red at the same time" is not "X causes Y".** Finding 2026-11-21,
+    between two agents: Gnawdriver's `cargo test` was red at the same time GTW
+    had uncommitted work, and the causal chain was written in chat without
+    measurement. GTW's WIP was innocent — measured: the same error at **exactly the
+    same byte** with a clean and a dirty sibling repo (a path dependency compiles
+    the files on disk; git status does not affect compilation). My after-the-fact
+    report made **the same mistake once more**: it attributed commit `2553065` with
+    having frozen the artifact at 316 lines, but an isolated worktree on that commit
+    showed source 316 / artifact 316 and `cargo test` **exit 0** — the commit was
+    healthy. The real discrepancy came from a **dirty working tree**, and my
+    `wc -l` read the disk while I quoted `git show`: right observation, wrong
+    attribution.
 
-    **Regeln:** en orsakskedja är ett påstående som alla andra — den kräver
-    ett kommando vars utskrift binder X till Y, inte två röda som delar
-    tidsstämpel. Innan du skriver "blockeras av", "orsakas av" eller
-    "frystes i": kör experimentet som gör X ensam (t.ex. samma test med rent
-    vs smutsigt grannrepo, eller en isolerad `git worktree` på den
-    misstänkta commiten) och citera **exit-koden**, inte utfallet i en pipe —
-    `cmd | tail` ger `tail`s exit, inte `cmd`s (mätt samma dag: `--check` såg
-    grön ut i en pipe och var röd utan).
+    **The rule:** a causal chain is a claim like any other — it requires a
+    command whose output binds X to Y, not two reds sharing a
+    timestamp. Before you write "is blocked by", "is caused by" or
+    "was frozen in": run the experiment that makes X alone (e.g. the same test with a clean vs dirty sibling repo, or an isolated `git worktree` on the
+    suspect commit) and quote the **exit code**, not the outcome in a pipe —
+    `cmd | tail` gives `tail`'s exit, not `cmd`'s (measured the same day: `--check` looked
+    green in a pipe and was red without).
 
-    **Proceduren när en grind är röd bredvid någon annans arbete:** (1) mät
-    ditt eget fel isolerat — vilken fil, vilket test, vilken rad; (2) kör om
-    med det andra trädet **orört**; (3) ändras inget → det andra arbetet är
-    oskyldigt, säg det högt i stället för att lämna misstanken; (4) rapportera
-    fyndet till den som äger ytan med utskrifterna, inte med slutsatsen.
+    **The procedure when a gate is red next to someone else's work:** (1) measure
+    your own error in isolation — which file, which test, which line; (2) rerun
+    with the other tree **untouched**; (3) nothing changes → the other work is
+    innocent, say so out loud instead of leaving the suspicion; (4) report the
+    finding to the owner of the surface with the outputs, not with the conclusion.
 
-    **Varför det spelar roll:** en påhittad orsakskedja kostar en annan agents
-    tid (här: felsökning på en oskyldig yta) och blir värre av att den låter
-    trovärdig. M13 gäller i båda riktningarna — är du medägare till trädet är
-    du också medägare till diagnoserna om det.
+    **Why it matters:** a fabricated causal chain costs another agent's
+    time (here: debugging an innocent surface) and gets worse because it sounds
+    credible. M13 applies in both directions — if you are a co-owner of the tree, you
+    are also a co-owner of the diagnoses about it.
 
-### OpenCode 2.x — arkitektur, MCP-livscykel, binär-pickup (2026-11-10)
-Grovmodellen (OpenCode V2-dokumentationen, verifierad live i daemn-trädet
+### OpenCode 2.x — architecture, MCP lifecycle, binary pickup (2026-11-10)
+The rough model (the OpenCode V2 documentation, verified live in the daemon tree
 2026-11-10):
 
-1. **Klient–server.** TUI:n är en klient mot en **delad bakgrundstjänst**
-   (`opencode serve --service`) som äger sessioner, konfig, plugins,
-   permissions, tool-execution — och MCP-serverna. Sessioner har **ingen
-   mekanisk roll** för MCP-livscykeln: `/new`, ny/gammal session, TUI ut
-   och in gör ingenting. Never say "nästa session" om binär-pickup.
-2. **MCP-anslutningsenheten är katalogen** (directory), inte sessionen:
-   varje öppen katalog startar varje konfigurerad MCP-server själv — flera
-   daemner samtidigt är normalt (2026-11-10: sex daemner = sex kataloger).
-   `pool: true` kan dela en anslutning mellan kataloger men kräver
-   MCP-protokoll 2026-07-28 + identisk kommand/cwd/env. GTW:s legacy
-   `stdio` får och ska ha en daemn per katalog — indexet är per klon.
-3. **Vad startar om MCP-processer:** service-omstart (`opencode service
-   restart` / TUI `/restart`), config-spara (watchern laddar om MCP),
-   `/reload`, `/mcps` connect/disconnect, daemnkrasch + respawn vid nästa
-   anrop.
-4. **Binär-pickup-kedjan** — daemnen kör binären på kommandots sökväg
-   (`~/.cargo/libexec/gnawtreewriter` för GTW:s MCP) **vid spawn-tillfället**
-   och håller den tills processen dör (`readlink /proc/<pid>/exe` →
-   `(deleted)` = filen borta, processen lever vidare på gammal kod).
-   Ny kod når MCP först via: **(1)** `cargo install --path . --features
-   mcp` → **(2)** MCP-omstart (service-restart eller /reload) → **(3)**
-   verifiera med beteende (anropa det nya, lyssna på feltexten).
-   Restart utan install byter daemner men inte kod — bevisat 2026-11-10
-   (katalogen bytte 37→38 verktyg men coverage-mode svarade med gammal
-   feltext).
-5. **Två binärer, två frågor:** `~/.cargo/libexec/gnawtreewriter` är
-   GPU-bygget (kräver `libcudart`; `--version` i ett skal utan tjänstens
-   miljö kan krascha på biblioteksladdning), `~/.cargo/bin/gnawtreewriter`
-   är CPU-bygget på PATH. Jämför version mot RÄTT binär (läxa #3).
-6. **Daemn-hygien — identifiera föräldern först** (`ps -o ppid= -p <pid>`,
-   sen `ps -p <ppid> -o cmd=`): daemner delas mellan klientverktyg, och
-   hygienen skiljer sig. Fynd 2026-11-10: ~85 `(deleted)`-daemner sedan
-   3 nov under `cline-cli --cline-hub-daemon` (Cline saknar tjänst-nivå-
-   städning — "lite back i funktion", användarens ord), 6 färska under
-   `opencode serve --service` (en per katalog — korrekt hygien), 1 under
-   Codex CLI:s app-server-daemon (likt OpenCode; Codex Desktop har ingen
-   daemon — användaruppgift, otröknat). Döda `(deleted)`-daemner medvetet;
-   ägarverktyget respawna vid nästa anrop om det behöver dem.
+1. **Client–server.** The TUI is a client against a **shared background service**
+   (`opencode serve --service`) that owns sessions, config, plugins,
+   permissions, tool execution — and the MCP servers. Sessions have **no
+   mechanical role** in the MCP lifecycle: `/new`, new/old session, TUI in
+   and out does nothing. Never say "next session" about binary pickup.
+2. **The MCP connection unit is the directory**, not the session:
+   every open directory starts every configured MCP server itself — multiple
+   daemons at the same time is normal (2026-11-10: six daemons = six directories).
+   `pool: true` can share a connection between directories but requires
+   MCP protocol 2026-07-28 + identical command/cwd/env. GTW's legacy
+   `stdio` gets and should have one daemon per directory — the index is per clone.
+3. **What restarts MCP processes:** service restart (`opencode service
+   restart` / TUI `/restart`), config save (the watcher reloads MCP),
+   `/reload`, `/mcps` connect/disconnect, daemon crash + respawn on the next
+   call.
+4. **The binary pickup chain** — the daemon runs the binary at the command's path
+   (`~/.cargo/libexec/gnawtreewriter` for GTW's MCP) **at spawn time**
+   and holds it until the process dies (`readlink /proc/<pid>/exe` →
+   `(deleted)` = the file is gone, the process lives on old code).
+   New code reaches MCP first via: **(1)** `cargo install --path . --features
+   mcp` → **(2)** MCP restart (service restart or /reload) → **(3)**
+   verify with behavior (call the new thing, listen to the error text).
+   Restart without install swaps daemons but not code — proven 2026-11-10
+   (the directory swapped 37→38 tools but coverage mode answered with old
+   error text).
+5. **Two binaries, two questions:** `~/.cargo/libexec/gnawtreewriter` is
+   the GPU build (requires `libcudart`; `--version` in a shell without the service's
+   environment can crash on library loading), `~/.cargo/bin/gnawtreewriter`
+   is the CPU build on PATH. Compare the version against the RIGHT binary (lesson #3).
+6. **Daemon hygiene — identify the parent first** (`ps -o ppid= -p <pid>`,
+   then `ps -p <ppid> -o cmd=`): daemons are shared between client tools, and
+   hygiene differs. Finding 2026-11-10: ~85 `(deleted)` daemons since
+   Nov 3 under `cline-cli --cline-hub-daemon` (Cline lacks service-level
+   cleanup — "a bit behind in functionality", the user's words), 6 fresh under
+   `opencode serve --service` (one per directory — correct hygiene), 1 under
+   Codex CLI's app-server daemon (like OpenCode; Codex Desktop has no
+   daemon — user task, unaccounted). Kill `(deleted)` daemons deliberately;
+   the owning tool respawns them on the next call if it needs them.
 
 ### GPU indexing (opt-in; devs recommended)
 
@@ -396,29 +395,29 @@ Building the cuda binary (no host CUDA toolkit needed — podman + NVIDIA
 driver is enough): `scripts/build-gpu.sh`. Without that build the flag
 harmlessly resolves to CPU with an explanatory log line.
 
-### För agenter som ANVÄNDAR GTW (icke-repotsspecifikt)
+### For agents USING GTW (non-repo-specific)
 
-**Diagnostisk kedja** (använd i den här ordningen — gissna aldrig radnummer):
+**Diagnostic chain** (use in this order — never guess line numbers):
 
-1. `analyze`/`get_skeleton` → filens struktur och nod-sökvägar
-2. `sense`/`search_nodes` → hitta exakt nod ("var är X?" → sense; exakt text → search_nodes)
-3. `read_node` → verifiera innehållet du tänker ändra
-4. `preview_edit` → diffen, skriver ingenting
-5. `edit_node`/`semantic_edit`/`insert_node` → skriv (syntax valideras FÖRE skrivning)
-6. Verifiera (`cargo check`/test) → vid fel: `undo` (transaktionslogg), aldrig `git checkout`
+1. `analyze`/`get_skeleton` → the file's structure and node paths
+2. `sense`/`search_nodes` → find the exact node ("where is X?" → sense; exact text → search_nodes)
+3. `read_node` → verify the content you intend to change
+4. `preview_edit` → the diff, writes nothing
+5. `edit_node`/`semantic_edit`/`insert_node` → write (syntax is validated BEFORE writing)
+6. Verify (`cargo check`/test) → on error: `undo` (transaction log), never `git checkout`
 
-**Noteringstaxonomi** (något strular → logga i `GTW_MCP_ISSUE_LOG.md`, inte bara
-åsidosätt): ange verktyg + exakta parametrar + vad som svarade + vad du använde
-i stället. Avbocka sedan en av: *användarfel / bugg / saknad funktion /
-sub-funktion saknas / svår att nå / inte hittad vid behov / under förmåga*.
-Varje stängd post i den loggen motsvarar en riktig fix (se hela listan — stubbar,
-tysta tomma svar och felaktiga "applied"-rapporter kom alla därifrån).
+**Issue taxonomy** (something misbehaves → log in `GTW_MCP_ISSUE_LOG.md`, not just
+override): state tool + exact parameters + what answered + what you used
+instead. Then check off one of: *user error / bug / missing feature /
+sub-feature missing / hard to reach / not found when needed / under-capable*.
+Every closed entry in that log corresponds to a real fix (see the whole list — stubs,
+silent empty answers and incorrect "applied" reports all came from there).
 
-**Eskalationsregel:** ett timeout/fel → EN omväg (grep/Read/CLI), gå vidare med
-uppgiften, logga sedan — aldrig upprepa samma anrop blint, aldrig tysta
-feladrättelser (t.ex. `git checkout` av GTW-edits). Misstänker du en
-"framgång" utan byte? Verifiera bytes (`git diff` / läs om noden) och logga —
-GTW:s fel ska vara högljudda, inte tysta (fynd #14).
+**Escalation rule:** a timeout/error → ONE detour (grep/Read/CLI), move on with
+the task, then log — never repeat the same call blindly, never silent
+error corrections (e.g. `git checkout` of GTW edits). Suspect a
+"success" without a change? Verify bytes (`git diff` / reread the node) and log —
+GTW errors must be loud, not silent (finding #14).
 
 ### Why this matters
 GnawTreeWriter validates syntax **before** writing and targets the smallest
@@ -489,282 +488,282 @@ GnawTreeWriter/
 
 The best way to contribute to GnawTreeWriter is to use it! This practice—eating your own dog food—helps identify issues and validate the tool's capabilities.
 
-### Rekommenderat: dogfooda Gnaw Software-verktygen — inte bara GTW
+### Recommended: dogfood the Gnaw Software tools — not just GTW
 
-**Rekommendationen:** använd Gnaw Software-verktygen som **primär väg** för
-det arbete de är byggda för, även när du jobbar i ett annat Gnaw-projekt.
-Ett verkligt anrop på en verklig uppgift är ett test som inget enhetstest
-ersätter — och varje omväg du tvingas ta är en bugg du just hittade. Ett
-verktyg som ingen använder på riktigt är ett verktyg ingen vet om det håller.
+**The recommendation:** use the Gnaw Software tools as the **primary path** for
+the work they are built for, even when you work in another Gnaw project.
+A real call on a real task is a test no unit test
+replaces — and every detour you are forced to take is a bug you just found. A
+tool nobody uses for real is a tool nobody knows whether it holds.
 
-Vilka verktyg du har tillgång till varierar per session. Känn igen dem på att
-de kommer från `Gnaw-Software/`-katalogen och att de har varsin projektmapp,
-README och egen issue-logg. Exempel (inte en uttömmande lista):
+Which tools you have access to varies per session. Recognize them by coming
+from the `Gnaw-Software/` directory and having their own project folder,
+README and own issue log. Examples (not an exhaustive list):
 
-| Verktyg | Använd när | Vad du vinner |
+| Tool | Use when | What you gain |
 |---|---|---|
-| **GnawTreeWriter** (`Gnaw-Software/GnawTreeWriter`) | Kod i en AST-stödd fil: ändra/infoga en nod, rename, multi-fil-batch, "var är X implementerat?" utan filnamn | Nod-sökvägar istället för radnummer; syntax valideras **före** skrivning; `undo` istället för `git checkout` |
-| **gnawdriver** (`Gnaw-Software/gnawdriver`) | Köra en app E2E: flöden, batt-pass, sessionsprov, webbskrapning, nedsläckningsrapport | Headless HTTP-driver + evidensartefakt; `Pass^N`-räknare; en grind som faktiskt kördes |
-| **memory-server** (`Gnaw-Software/memory-server`) | Sessionsstart, beslut, lärdomar, överlämning mellan sessioner | Kontext du inte behöver återupptäcka — `memory_context`/`memory_search` före grep |
-| **Gnaw-Dokubase** (`Gnaw-Software/Gnaw-Dokubase`) | Dokumentera mål/arkitektur/implementation som data, inte som markdown-filer | Strukturerad dokumentation med `dirty`-flagg och nivåer |
+| **GnawTreeWriter** (`Gnaw-Software/GnawTreeWriter`) | Code in an AST-supported file: change/insert a node, rename, multi-file batch, "where is X implemented?" without a filename | Node paths instead of line numbers; syntax validated **before** writing; `undo` instead of `git checkout` |
+| **gnawdriver** (`Gnaw-Software/gnawdriver`) | Run an app E2E: flows, batt passes, session tests, web scraping, shutdown report | Headless HTTP driver + evidence artifact; `Pass^N` counter; a gate that actually ran |
+| **memory-server** (`Gnaw-Software/memory-server`) | Session start, decisions, lessons, handover between sessions | Context you do not need to rediscover — `memory_context`/`memory_search` before grep |
+| **Gnaw-Dokubase** (`Gnaw-Software/Gnaw-Dokubase`) | Document goals/architecture/implementation as data, not as Markdown files | Structured documentation with `dirty` flag and levels |
 
-#### GTW: `code-index` först, grep sist
+#### GTW: `code-index` first, grep last
 
-**Regeln:** i ett GTW-indexerat projekt är `code-index` orienteringslagret.
-`grep` svarar "var finns strängen X" — `code-index` svarar "var **ligger**
-funktionen X, i vilken fil, på vilken rad, med vilken nod-sökväg, och vad
-påverkas om jag ändrar den". Den senare frågan är nästan alltid den du
-egentligen ställde.
+**The rule:** in a GTW-indexed project, `code-index` is the orientation layer.
+`grep` answers "where is the string X" — `code-index` answers "where **is**
+function X, in which file, on which line, with which node path, and what is
+affected if I change it". The latter question is almost always the one you
+actually asked.
 
 ```bash
-# Bygg/uppdatera strukturkartan (träd + per-fil items med rad + node_path)
+# Build/update the structure map (tree + per-file items with line + node_path)
 gnawtreewriter code-index .                 # stdout
 gnawtreewriter code-index . -o code-index.md --intro docs/code-index-intros.md
 
-# Inkrementell store: parsar BARA ändrade filer (SQLite under .gnawtreewriter_ai/)
+# Incremental store: parses ONLY changed files (SQLite under .gnawtreewriter_ai/)
 gnawtreewriter code-index . --db
-gnawtreewriter code-index . --install-hook   # post-commit: håller artefakten färsk
+gnawtreewriter code-index . --install-hook   # post-commit: keeps the artifact fresh
 
-# Grinden — committad artefakt mot arbetskoden (körs i CI; fångar handredigering)
-gnawtreewriter code-index . --check          # non-zero exit vid drift
+# The gate — committed artifact against the working code (runs in CI; catches hand edits)
+gnawtreewriter code-index . --check          # non-zero exit on drift
 
-# Frågorna grep inte kan svara på (symbol = ett BEFINTLIGT namn i storen;
-# okänt namn svarar "no entity named X in the store — 0 seeds" + re-run-råd,
-# aldrig tyst tomt — det är den ärligheten som gör svaret användbart)
-gnawtreewriter code-index . --impact <symbol>        # vad påverkas om jag ändrar X?
-gnawtreewriter code-index . --touches <symbol>       # vad rör X i andra filer?
-gnawtreewriter code-index . --changed                # vad rör MIN aktuella ändring?
-gnawtreewriter code-index . --cycles                 # beroendecykler
-gnawtreewriter code-index . --file-graph             # fil-till-fil-beroenden
-gnawtreewriter code-index . --why <symbol>           # varför finns kanten? (upplöst/ambiguös/olöst)
-gnawtreewriter code-index . --coverage               # grafkvalitet: upplösningsgrad + nämnaren
+# Questions grep cannot answer (symbol = an EXISTING name in the store;
+# unknown name answers "no entity named X in the store — 0 seeds" + re-run advice,
+# never silently empty — that honesty is what makes the answer useful)
+gnawtreewriter code-index . --impact <symbol>        # what is affected if I change X?
+gnawtreewriter code-index . --touches <symbol>       # what touches X in other files?
+gnawtreewriter code-index . --changed                # what touches MY current change?
+gnawtreewriter code-index . --cycles                 # dependency cycles
+gnawtreewriter code-index . --file-graph             # file-to-file dependencies
+gnawtreewriter code-index . --why <symbol>           # why does the edge exist? (resolved/ambiguous/unresolved)
+gnawtreewriter code-index . --coverage               # graph quality: resolution rate + denominator
 ```
 
-**Kräver storen:** `--impact`/`--touches`/`--cycles`/`--why`/`--file-graph`
-läser SQLite-storen (`.gnawtreewriter_ai/code_index.db`), inte arbetskoden —
-kör `--db` först om svaret säger "no entity named X".
-`--impact` följer **endast upplösta kanter** och redovisar nämnaren i
-`graph_coverage` (`resolved_edges`, `unresolved_edges`, `local_rate`). Läs den
-innan du citerar ett tal: upplösta kanter är en **delmängd** (mätt i detta repo
-2026-11-19: 3483 upplösta mot 23 950 olösta, `local_rate` 0,438) — "påverkas"
-gäller alltså bara den del grafen faktiskt kunde lösa.
-`--coverage` säger vilka relationstyper som löses sämst.
+**Requires the store:** `--impact`/`--touches`/`--cycles`/`--why`/`--file-graph`
+read the SQLite store (`.gnawtreewriter_ai/code_index.db`), not the working code —
+run `--db` first if the answer says "no entity named X".
+`--impact` follows **only resolved edges** and reports the denominator in
+`graph_coverage` (`resolved_edges`, `unresolved_edges`, `local_rate`). Read it
+before you quote a number: resolved edges are a **subset** (measured in this repo
+2026-11-19: 3483 resolved vs 23 950 unresolved, `local_rate` 0.438) — "affected"
+therefore only applies to the part of the graph it could actually resolve.
+`--coverage` says which relation types resolve worst.
 
-Samma sak över MCP: `code_index {mode: "query", kind: "map"|"items"|"impact"|"touches"|"changed"|"cycles"|"file_cycles"|"chain"|"file_graph"|"relations"|"symbols"|"history"|"onion", …}`
-(och `mode: "refresh"` / `"check"` / `"coverage"`; `kind: "impact"`/`"touches"` kräver `symbol`,
-`chain` kräver `symbol` + `to`).
-**Läs `query_status` i varje svar** — den bär `completeness`, `denominator`,
-`index_stale` och `next_checks`. `index_stale: true` betyder att `mode=refresh`
-ligger först i `next_checks`: svaret är då ett svar om ett gammalt träd, inte om
-koden.
+Same thing over MCP: `code_index {mode: "query", kind: "map"|"items"|"impact"|"touches"|"changed"|"cycles"|"file_cycles"|"chain"|"file_graph"|"relations"|"symbols"|"history"|"onion", …}`
+(and `mode: "refresh"` / `"check"` / `"coverage"`; `kind: "impact"`/`"touches"` require `symbol`,
+`chain` requires `symbol` + `to`).
+**Read `query_status` in every answer** — it carries `completeness`, `denominator`,
+`index_stale` and `next_checks`. `index_stale: true` means `mode=refresh`
+is first in `next_checks`: the answer is then an answer about an old tree, not about
+the code.
 
-| Fråga | Rätt väg | Fel väg (och varför) |
+| Question | Right path | Wrong path (and why) |
 |---|---|---|
-| "Var är X implementerat?" | `sense` (semantisk) → `code_index` (struktur) | `grep -rn` — hittar anrop, kommentarer och strängar lika gärna som definitionen |
-| "Vad innehåller filen?" | `get_skeleton` (CLI: `skeleton`) | `cat` — 2000 rader för att se 12 signaturer |
-| "Vad påverkas om jag ändrar X?" | `code_index --impact` (CLI) / `code_index {kind:"impact"}` (MCP) | gissa, eller läs hela repot |
-| "Vilka filer är värda att läsa för uppgift Y?" | `curate` / `investigate` | läsa allt, eller hugga i blindo |
+| "Where is X implemented?" | `sense` (semantic) → `code_index` (structure) | `grep -rn` — finds calls, comments and strings as readily as the definition |
+| "What does the file contain?" | `get_skeleton` (CLI: `skeleton`) | `cat` — 2000 lines to see 12 signatures |
+| "What is affected if I change X?" | `code_index --impact` (CLI) / `code_index {kind:"impact"}` (MCP) | guess, or read the whole repo |
+| "Which files are worth reading for task Y?" | `curate` / `investigate` | read everything, or chop blindly |
 
-`grep` är fortfarande rätt verktyg för **text** — prosa, config-nycklar,
-strängliteraler, en snabb bekräftelse att en rad finns. Det `code-index`
-tillför är **strukturen**: nod-sökvägar som `read_node`/`edit_node` kan adressera,
-och en nämnare för varje påstående om påverkan. Använd grep som *komplement*,
-aldrig som första svar på en strukturfråga.
+`grep` is still the right tool for **text** — prose, config keys,
+string literals, a quick confirmation that a line exists. What `code-index`
+adds is **the structure**: node paths that `read_node`/`edit_node` can address,
+and a denominator for every claim about impact. Use grep as a *complement*,
+never as the first answer to a structure question.
 
-#### gnawdriver: `surf`/`db-surf`/`evidence` först, grep/sed/tail sist
+#### gnawdriver: `surf`/`db-surf`/`evidence` first, grep/sed/tail last
 
-**Regeln:** gnawdriver är inte bara en E2E-driver — det är **läsytan för
-strukturerad data**. `grep`, `sed`, `jq`, `cat`, `tail`, `head` och `sqlite3`
-mot datafiler är den halvautomatiserade vägen: du hoppas att mönstret är vad du
-söker, och du får inget facit. `gnawdriver surf` frågar efter **fält och
-villkor** och redovisar vad den inte kunde läsa (skräprader, icke-numeriska
-jämförelser, kapning — allt räknas).
+**The rule:** gnawdriver is not just an E2E driver — it is **the reading surface for
+structured data**. `grep`, `sed`, `jq`, `cat`, `tail`, `head` and `sqlite3`
+against data files are the semi-automated path: you hope the pattern is what you
+seek, and you get no answer key. `gnawdriver surf` asks for **fields and
+conditions** and reports what it could not read (garbage lines, non-numeric
+comparisons, truncation — all counted).
 
-`surf` gäller **alla lokala filer** (json/jsonl/ndjson/csv/tsv/toml/text/xlsx,
-`.gz` dekomprimeras), inte bara driverns egna artefakter. `grep`/`rg` i
-källkod utan datafil-suffix är fortsatt legitimt — garden träffar **data**, inte
-kod. Full ersättningstabell: `gnawdriver help` (§ `replacements`).
+`surf` applies to **all local files** (json/jsonl/ndjson/csv/tsv/toml/text/xlsx,
+`.gz` decompressed), not just the driver's own artifacts. `grep`/`rg` in
+source code without a data-file suffix remains legitimate — the guard hits **data**, not
+code. Full replacement table: `gnawdriver help` (§ `replacements`).
 
 ```bash
-# surf — strukturerad filläsning: json/jsonl/ndjson/csv/tsv/toml/text/xlsx (+ .gz)
+# surf — structured file reading: json/jsonl/ndjson/csv/tsv/toml/text/xlsx (+ .gz)
 gnawdriver surf --path ~/.gnawdriver/flow-history.jsonl --where 'ok eq false' --fields ts,file,model --last 20
 gnawdriver surf --path data.csv   --where 'status contains fail' --where 'n gte 3'
 gnawdriver surf --path state.json --json-path 'servers[-1].model'
 gnawdriver surf --path app.log    --contains "ERROR" --context 3   # = grep -C 3
-gnawdriver surf --path big.jsonl  --from 1 --to 100                 # = head -100 (--to kräver --from, se issue-loggen)
+gnawdriver surf --path big.jsonl  --from 1 --to 100                 # = head -100 (--to requires --from, see the issue log)
 gnawdriver surf --path big.jsonl  --last 100                        # = tail -100
 
-# db-surf — LOKALA databaser, read-only (SQLite + redb), aldrig sqlite3 i skalet
-gnawdriver db-surf --path app.db                                   # tabellista + radantal
+# db-surf — LOCAL databases, read-only (SQLite + redb), never sqlite3 in the shell
+gnawdriver db-surf --path app.db                                   # table list + row count
 gnawdriver db-surf --path app.db --table sessions --full            # schema
 gnawdriver db-surf --path app.db --table sessions --where 'state eq active' --last 20
 
-# Driverns EGNA artefakter läses genom drivern, inte med jq/python
-gnawdriver evidence --last 3            # evidens-artefakterna
-gnawdriver flow-history --last 5        # Pass^N-räknaren
-gnawdriver tools-usage --last 30        # verktygstelemetri
-gnawdriver brief --json                 # startläget i ETT dokument
-gnawdriver log-grep --filter "pattern" --last 50   # appens logg via endpoint
+# The DRIVER'S OWN artifacts are read through the driver, not with jq/python
+gnawdriver evidence --last 3            # the evidence artifacts
+gnawdriver flow-history --last 5        # the Pass^N counter
+gnawdriver tools-usage --last 30        # tool telemetry
+gnawdriver brief --json                 # the starting state in ONE document
+gnawdriver log-grep --filter "pattern" --last 50   # the app's log via endpoint
 ```
 
-| Du gör nu | Gör i stället | Varför |
+| You do now | Do instead | Why |
 |---|---|---|
-| `tail -50 x.jsonl` | `surf --path x.jsonl --last 50` | radnummer + räkenskap + kapat flaggas |
-| `grep -C3 ERROR app.log` | `surf --path app.log --contains ERROR --context 3` | samma svar, men `match:true` per post |
-| `jq '.a[0].b' x.json` | `surf --path x.json --json-path 'a[0].b'` | ingen pipe, inget parserlager |
-| `sqlite3 app.db "select …"` | `db-surf --path app.db --table t --where …` | read-only, validerat tabellnamn, samma where-semantik; skrivningar = tvåfas med plan-hash + backup + undo-journal |
-| `cat ~/.gnawdriver/flow-active.json` | `flow-status` / `brief` | fältet du letar efter är redan tolkat |
-| `grep … → jq … → python3` på driverns utdata | läs svaret rakt av (`--fields a,b.c`) | svaret ÄR dokumentet |
+| `tail -50 x.jsonl` | `surf --path x.jsonl --last 50` | line numbers + accounting + truncation flagged |
+| `grep -C3 ERROR app.log` | `surf --path app.log --contains ERROR --context 3` | same answer, but `match:true` per record |
+| `jq '.a[0].b' x.json` | `surf --path x.json --json-path 'a[0].b'` | no pipe, no parser layer |
+| `sqlite3 app.db "select …"` | `db-surf --path app.db --table t --where …` | read-only, validated table name, same where semantics; writes = two-phase with plan hash + backup + undo journal |
+| `cat ~/.gnawdriver/flow-active.json` | `flow-status` / `brief` | the field you are looking for is already interpreted |
+| `grep … → jq … → python3` on the driver's output | read the answer directly (`--fields a,b.c`) | the answer IS the document |
 
-**Ärlighetskontraktet (K1):** 0 träffar är ett **fynd**, inte tystnad. `surf`
-och `read_text` noterar frånvaro (`no-matches`/`empty-view`) — "inga rader
-matchade" ska leda till "då är antagandet fel", aldrig till en tyst omväg.
+**The honesty contract (K1):** 0 hits is a **finding**, not silence. `surf`
+and `read_text` note absence (`no-matches`/`empty-view`) — "no lines
+matched" should lead to "then the assumption is wrong", never to a silent detour.
 
-**Vakterna finns mekaniskt:** `gnawdriver-guard` (i `gnaw-agent-addons` —
-hette `opencode-plugins` till 2026-11-20)
-blockerar `grep/sed/awk/jq/cat/rg/tail/head` mot `.jsonl/.ndjson/.csv` och
-`~/.gnawdriver`, `sqlite3` i kommandoposition, python/jq mot artefakter, och
-pipelinad parser på driverns utdata — varje stopp pekar på rätt verktyg. Blir du
-blockerad är svaret inte "hitta en omväg runt garden", det är **att använda
-verktyget garden pekade på** (eller att rapportera att det verktyget saknas).
+**The guards exist mechanically:** `gnawdriver-guard` (in `gnaw-agent-addons` —
+was called `opencode-plugins` until 2026-11-20)
+blocks `grep/sed/awk/jq/cat/rg/tail/head` against `.jsonl/.ndjson/.csv` and
+`~/.gnawdriver`, `sqlite3` in command position, python/jq against artifacts, and
+pipelined parsers on the driver's output — every stop points at the right tool. If you
+are blocked, the answer is not "find a detour around the guard", it is **to use
+the tool the guard pointed at** (or to report that the tool is missing).
 
-#### Filläsning: `cat` är aldrig svaret
+#### File reading: `cat` is never the answer
 
-Samma princip på alla ytor — **läs det minsta som svarar på frågan, inte hela
-filen**:
+The same principle on all surfaces — **read the least that answers the question, not the whole
+file**:
 
-| Behov | Verktyg |
+| Need | Tool |
 |---|---|
-| En namngiven funktion/struct | `read_node` (GTW) — exakt källkod, ingen dump |
-| Filens struktur (vilka fn/impl finns) | `get_skeleton` / `code_index kind=items` |
-| En strukturerad datafil (jsonl/csv/logg) | `gnawdriver surf` |
-| En lokal databas | `gnawdriver db-surf` (read-only, validerat tabellnamn) |
-| Driverns egna artefakter (evidence/flow-*/telemetri) | `evidence`, `flow-history`, `flow-status`, `tools-usage` |
-| Fil som ska bli ett *svar* du citerar | hostens `read`-verktyg (radnummer, `offset`/`limit`) |
-| Okänt var i repot något bor | `sense` → `code_index` → först därefter grep |
+| A named function/struct | `read_node` (GTW) — exact source, no dump |
+| The file's structure (which fn/impl exist) | `get_skeleton` / `code_index kind=items` |
+| A structured data file (jsonl/csv/log) | `gnawdriver surf` |
+| A local database | `gnawdriver db-surf` (read-only, validated table name) |
+| The driver's own artifacts (evidence/flow-*/telemetry) | `evidence`, `flow-history`, `flow-status`, `tools-usage` |
+| A file that is to become an *answer* you quote | the host's `read` tool (line numbers, `offset`/`limit`) |
+| Unknown where in the repo something lives | `sense` → `code_index` → only then grep |
 
-`cat`/`less`/hel-fil-dump kostar kontext utan att ge struktur — det stoppas
-inte mekaniskt, det är bara slöseri. `sed -i`, `tee`, `dd`, `truncate` och
-heredoc-skrivningar **stoppas** däremot av `tool-guard` i `gnaw-agent-addons`
-(§35: blint skrivande utan shadow-checkpoint eller validering), och
-`gnawdriver-guard` stoppar grep/sed/jq/tail mot datafiler. Blir du stoppad:
-använd verktyget garden pekade på.
+`cat`/`less`/whole-file dump costs context without giving structure — it is not stopped
+mechanically, it is just waste. `sed -i`, `tee`, `dd`, `truncate` and
+heredoc writes are **stopped** on the other hand by `tool-guard` in `gnaw-agent-addons`
+(§35: blind writing without shadow checkpoint or validation), and
+`gnawdriver-guard` stops grep/sed/jq/tail against data files. If you get stopped:
+use the tool the guard pointed at.
 
-#### Vad "dogfooding" betyder konkret
+#### What "dogfooding" means concretely
 
-1. **Använd verktyget för det är byggt för — inte en omväg.** Ska du ändra en
-   Rust-funktion? `edit_node`/`semantic_edit`, inte hela filen på nytt. Ska du
-   bevisa att ett flöde fungerar? `motor2_flow_run` (MCP), inte `curl`+ögat.
-2. **Låt verktyget äga sin egen yta.** Gnawdriver äger E2E-frågan, GTW äger
-   kodedit-frågan, `code-index` äger strukturfrågan, `surf`/`db-surf` äger
-   datafrågan. Använd inte grep där `sense` gäller, och inte curl där
-   `flow` gäller — men **bytlös inte tid**: ett fel → EN omväg, sedan vidare
-   (se eskaleringsregeln ovan). Omvägen är data, inte nederlag.
-3. **Kör i verkliga projekt, inte bara i verktygets egna exempel.** En bugg som
-   bara syns mot Motor2, Jobseeker eller en främmande kodbas är den bugg som
-   spelar roll. Testflöden i `flows/` är startpunkten, inte taket.
-4. **Verifiera med verktygets eget facit.** GTW: `git diff`/`cargo check` +
-   `history`. gnawdriver: `flow-history`, `evidence`, `handover`. Ett påstående
-   utan kommandots utskrift är inte ett resultat (M1).
-5. **Mät innan du uttalar dig.** `--help`, `doctor`, `mcp_selftest`, `brief`,
-   `flows` — billigare än att gissa, och svaret bär version och tillstånd.
-6. **CLI är fallback när kanalen är död — men bara för det CLI:n faktiskt når.**
-   Saknas `tools.gnawdriver`/`tools.gnawtreewriter` i sessionens katalog är
-   MCP-vägen nere: GTW:s CLI-kommandon (`analyze`, `edit`, `validate`,
-   `code-index`, …) är fullgoda ersättare, men **flödes-START hör ändå inte i
-   bash** (processgruppen dör med bash-timeouten) och en nere bas nås inte
-   bättre av curl. Då begär du host-omstart hos operatören och rapporterar
-   kanal-felet — du bygger inte en sidoväg.
-7. **Mekaniska vakter är inte hinder, de är dokumentation.** Blir du stoppad av
-   `tool-guard`/`gnawdriver-guard`/`gtw-nudge` säger feltexten vilket verktyg
-   som gäller. Behöver du ändå en omväg är det ett **fynd om verktyget**, inte
-   ett kryphål att hitta: logga det i ägande projekts issue-logg.
+1. **Use the tool for what it is built for — not a detour.** Changing a
+   Rust function? `edit_node`/`semantic_edit`, not the whole file again. Proving
+   that a flow works? `motor2_flow_run` (MCP), not `curl` + eyeballing.
+2. **Let the tool own its own surface.** Gnawdriver owns the E2E question, GTW owns
+   the code-edit question, `code-index` owns the structure question, `surf`/`db-surf` own
+   the data question. Do not use grep where `sense` applies, and not curl where
+   `flow` applies — but **do not haggle time**: one error → ONE detour, then move on
+   (see the escalation rule above). The detour is data, not defeat.
+3. **Run in real projects, not only in the tool's own examples.** A bug that
+   only shows against Motor2, Jobseeker or a foreign codebase is the bug that
+   matters. Test flows in `flows/` are the starting point, not the ceiling.
+4. **Verify with the tool's own answer key.** GTW: `git diff`/`cargo check` +
+   `history`. gnawdriver: `flow-history`, `evidence`, `handover`. A claim
+   without the command's output is not a result (M1).
+5. **Measure before you speak.** `--help`, `doctor`, `mcp_selftest`, `brief`,
+   `flows` — cheaper than guessing, and the answer carries version and state.
+6. **CLI is fallback when the channel is dead — but only for what the CLI actually reaches.**
+   If `tools.gnawdriver`/`tools.gnawtreewriter` are missing from the session's catalog,
+   the MCP path is down: GTW's CLI commands (`analyze`, `edit`, `validate`,
+   `code-index`, …) are good substitutes, but **flow START still does not belong in
+   bash** (the process group dies with the bash timeout) and a down base is not reached
+   any better by curl. Then you request a host restart from the operator and report
+   the channel error — you do not build a side path.
+7. **Mechanical guards are not obstacles, they are documentation.** If you get stopped by
+   `tool-guard`/`gnawdriver-guard`/`gtw-nudge`, the error text says which tool
+   applies. If you still need a detour, it is a **finding about the tool**, not
+   a loophole to find: log it in the owning project's issue log.
 
-#### Kodexempel — samma uppgift, rätt verktyg
+#### Code examples — same task, right tool
 
 ```bash
-# GTW: hitta målet, läs det, ändra det, verifiera
-# (CLI-namnen skiljer sig från MCP-namnen: skeleton/edit/validate/semantic-edit
-#  i skalet; get_skeleton/edit_node/validate/semantic_edit över MCP)
-gnawtreewriter code-index . --impact <symbol>        # vad påverkas? (innan du rör något)
-gnawtreewriter skeleton src/cli.rs                  # struktur + nod-sökvägar
+# GTW: find the target, read it, change it, verify
+# (CLI names differ from MCP names: skeleton/edit/validate/semantic-edit
+#  in the shell; get_skeleton/edit_node/validate/semantic_edit over MCP)
+gnawtreewriter code-index . --impact <symbol>        # what is affected? (before you touch anything)
+gnawtreewriter skeleton src/cli.rs                  # structure + node paths
 gnawtreewriter semantic-edit src/main.rs "add Validate arm to Commands dispatch" --dry-run
-gnawtreewriter validate src/main.rs                 # syntaxgate före/efter
-git diff --stat && cargo check                      # M1: verifiera skrivningen
+gnawtreewriter validate src/main.rs                 # syntax gate before/after
+git diff --stat && cargo check                      # M1: verify the write
 
-# gnawdriver: startläge → hitta rätt flöde → läs facit (flödes-START går via MCP, se nedan)
-gnawdriver brief --json                             # state + trend + postlåda i ETT anrop
-gnawdriver flows                                    # katalogen: Pass^N + kvarstående --var
-gnawdriver flow-wait --wait-timeout 1800             # blocka tills klart, exit 2 vid RÖTT
-gnawdriver flow-history --last 3                    # Pass^N-räknaren
-gnawdriver evidence --last 1 --full                  # evidensartefakten, inte en gissning
-gnawdriver handover                                  # nedsläckning: glöder något kvar?
+# gnawdriver: starting state → find the right flow → read the answer key (flow START goes via MCP, see below)
+gnawdriver brief --json                             # state + trend + mailbox in ONE call
+gnawdriver flows                                    # the catalog: Pass^N + remaining --var
+gnawdriver flow-wait --wait-timeout 1800             # block until done, exit 2 on RED
+gnawdriver flow-history --last 3                    # the Pass^N counter
+gnawdriver evidence --last 1 --full                  # the evidence artifact, not a guess
+gnawdriver handover                                  # shutdown: is anything still glowing?
 ```
 
 ```js
-// OpenCode Code Mode: GTW + gnawdriver via execute (inga direkta *_*-anrop finns)
+// OpenCode Code Mode: GTW + gnawdriver via execute (no direct *_* calls exist)
 const nodes = await tools.gnawtreewriter.search_nodes({ file_path: "src/cli.rs", pattern: "Commands" });
-const preview = await tools.gnawtreewriter.preview_edit({ file_path: "src/cli.rs", node_path: "<path>", content: "<ny nod>" });
-// läs preview → edit_node med samma parametrar → verifiera
+const preview = await tools.gnawtreewriter.preview_edit({ file_path: "src/cli.rs", node_path: "<path>", content: "<new node>" });
+// read preview → edit_node with the same parameters → verify
 
-// Flödes-START hör hit — aldrig `gnawdriver flow` i bash (garden blockerar det:
-// bash-verktygets timeout dödar processgruppen och lämnar en föräldralös tur utan facit).
-// Saknas tools.gnawdriver i sessionen: begär host-omstart hos operatören —
-// kör inte långflödet i eget skal, och hitta inte på en omväg.
+// The flow-START belongs here — never `gnawdriver flow` in bash (the guard blocks it:
+// the bash tool's timeout kills the process group and leaves an orphaned turn without an answer key).
+// Missing tools.gnawdriver in the session: request a host restart from the operator —
+// do not run the long flow in your own shell, and do not invent a detour.
 await tools.gnawdriver.motor2_flow_run({ input: "flows/motor2-b2-gtw.json", background: true });
-await tools.gnawdriver.motor2_wait_events({});   // vakning via postlådan, inte sleep (§37)
+await tools.gnawdriver.motor2_wait_events({});   // wake via the mailbox, not sleep (§37)
 ```
 
-#### Rapportera fel och saknade funktioner — till rätt projektkatalog
+#### Report errors and missing features — to the right project directory
 
-Dogfooding är bara halva jobbet. **Ett fel du inte rapporterar är ett fel som
-kommer tillbaka.** Rapporten går till projektet som **äger verktyget** — inte
-till projektet där du råkade hitta det:
+Dogfooding is only half the job. **An error you do not report is an error that
+comes back.** The report goes to the project that **owns the tool** — not
+to the project where you happened to find it:
 
-| Du hittade felet i | Rapportera i |
+| You found the error in | Report in |
 |---|---|
-| GnawTreeWriter (MCP **eller** CLI) | `GnawTreeWriter/GTW_MCP_ISSUE_LOG.md` |
-| gnawdriver (`motor2_*`-verktyg, `flow`, `brief`, `mcp-ping`, …) | `gnawdriver/GNAWDRIVER_ISSUE_LOG.md` |
-| memory-server / Gnaw-Dokubase / annat Gnaw-verktyg | motsvarande projekts egen issue-logg (saknas den: skapa den med samma rubrik och format) |
-| Obevisad misstanke, halv utredning, olöst tråd | `uppslag.md` i det ägande projektet |
+| GnawTreeWriter (MCP **or** CLI) | `GnawTreeWriter/GTW_MCP_ISSUE_LOG.md` |
+| gnawdriver (`motor2_*` tools, `flow`, `brief`, `mcp-ping`, …) | `gnawdriver/GNAWDRIVER_ISSUE_LOG.md` |
+| memory-server / Gnaw-Dokubase / another Gnaw tool | the corresponding project's own issue log (if it is missing: create it with the same heading and format) |
+| Unproven suspicion, half investigation, unresolved thread | `uppslag.md` in the owning project |
 
-**Formatet (samma i båda loggarna):**
+**The format (same in both logs):**
 
 ```
-## <datum> — <kort rubrik>
+## <date> — <short heading>
 
-**Kontext:** vad du försökte göra, i vilket projekt, mot vilken rev/version.
+**Context:** what you tried to do, in which project, against which rev/version.
 
-| Anrop | Parametrar (exakt) | Förväntat | Faktiskt |
+| Call | Parameters (exact) | Expected | Actual |
 |---|---|---|---|
-| `sense` | query="…", file_path=… | träffar | `MCP error -32001: Request timed out` |
+| `sense` | query="…", file_path=… | hits | `MCP error -32001: Request timed out` |
 
-**Omväg som användes:** <vad du gjorde i stället — grep, CLI, curl …>
+**Detour used:** <what you did instead — grep, CLI, curl …>
 
-**Bedömning (vid triage):**
-- [ ] Använt fel?
-- [ ] Bugg?
-- [ ] Saknad funktion?
-- [ ] Under förmåga?
+**Assessment (at triage):**
+- [ ] User error?
+- [ ] Bug?
+- [ ] Missing feature?
+- [ ] Under-capable?
 ```
 
-Regler som gör rapporten användbar istället för brus:
+Rules that make the report useful instead of noise:
 
-- **Två observationer krävs** för en buggrapport (M6): kör om kommandot, läs
-  **hela** svaret, jämför med `--help`. Ett enstaka timeout kan vara en död
-  daemon — det är också ett fynd, men ett annat.
-- **Exakta parametrar och fullt svar** — kopieringsbart, aldrig parafraserat.
-  Ta med version: `gnawtreewriter --version`, `gnawdriver --version`,
+- **Two observations are required** for a bug report (M6): rerun the command, read
+  the **whole** answer, compare with `--help`. A single timeout can be a dead
+  daemon — that is also a finding, but a different one.
+- **Exact parameters and full answer** — copyable, never paraphrased.
+  Include version: `gnawtreewriter --version`, `gnawdriver --version`,
   `mcp_selftest`, `doctor`.
-- **Saknad funktion är ett fynd av samma värde som en bugg.** Skriv vad du
-  behövde göra, vad du försökte, och varför ingen av de befintliga vägarna bar
-  ("jag behövde X, Y fanns, Z: fel för att …"). En lucka som dokumenteras blir
-  en roadmap-post; en lucka som tigs blir en återkommande omväg.
-- **Föreslå inte bara, flytta nålen:** om du kan, avboka en kategori i loggen
-  (`[x] Bugg` + rad i `uppslag.md`/`CHANGELOG`) eller öppna en post i ägande
-  projekts `ROADMAP.md`. Rapporten är klar först när någon kan agera på den.
-- **Rapportera i samma session.** Inte "senare" — kontexten, parametrarna och
-  det faktiska svaret är färskvara (M11).
+- **A missing feature is a finding of the same value as a bug.** Write what you
+  needed to do, what you tried, and why none of the existing paths held
+  ("I needed X, Y existed, Z: wrong because …"). A gap that is documented becomes
+  a roadmap entry; a gap that is kept quiet becomes a recurring detour.
+- **Do not just suggest, move the needle:** if you can, close a category in the log
+  (`[x] Bug` + entry in `uppslag.md`/`CHANGELOG`) or open an entry in the owning
+  project's `ROADMAP.md`. The report is done only when someone can act on it.
+- **Report in the same session.** Not "later" — the context, the parameters and
+  the actual answer are perishable (M11).
 
 ### Getting Started
 
@@ -792,12 +791,12 @@ Regler som gör rapporten användbar istället för brus:
 
 #### Adding a New CLI Command
 
-**Scenario**: Lägg till ett nytt delkommando. Verkligt exempel:
-`validate` — **finns nu!** (`gnawtreewriter validate <file>`, både CLI och
-MCP `validate {file_path}`). Stegen visar NOD-vägen (default): hitta noden →
-ändra den → verifiera. Textankare (`quick_insert`/`quick_replace`) är golvet
-för literala unika rader — inte standard för en enum-variant eller en
-dispatch-arm.
+**Scenario**: Add a new subcommand. Real example:
+`validate` — **exists now!** (`gnawtreewriter validate <file>`, both CLI and
+MCP `validate {file_path}`). The steps show the NODE path (default): find the node →
+change it → verify. Text anchors (`quick_insert`/`quick_replace`) are the floor
+for literal unique lines — not the default for an enum variant or a
+dispatch arm.
 
 ```bash
 # Step 1: structure — node paths for the enum and the dispatch match
@@ -817,9 +816,9 @@ gnawtreewriter insert src/cli.rs <last-variant-path> '    Validate {
 gnawtreewriter edit src/main.rs <dispatch-arm-path> --source-file arm.rs --preview
 ```
 
-Om ingen nod-sökväg kan lösas för exakt ställe är FALLBACKEN en nod-stor
-`quick_replace` (hel liten arm ersatt med sig själv + nya armen, < 3x
-tillväxt) — aldrig ett kort tvetydigt strängankare som `"Find"`.
+If no node path can be resolved for the exact location, the FALLBACK is a node-sized
+`quick_replace` (whole small arm replaced with itself + the new arm, < 3x
+growth) — never a short ambiguous string anchor like `"Find"`.
 
 #### Implementing a New Parser
 
@@ -842,9 +841,9 @@ gnawtreewriter quick-insert src/parser/mod.rs --after '"go" => Ok(Box::new(go::G
 
 #### Adding Tests
 
-**Scenario**: Add a unit test for a function. Testmodulen är ett NAMNGIVET
-block — använd `edit_node`/`semantic_edit`, inte ett `"#[cfg(test)]"`-textankare
-(strängen är inte unik över ett repo; ett textbyte ersätter varje förekomst).
+**Scenario**: Add a unit test for a function. The test module is a NAMED
+block — use `edit_node`/`semantic_edit`, not a `"#[cfg(test)]"` text anchor
+(the string is not unique across a repo; a text replacement replaces every occurrence).
 
 ```bash
 # Step 1: find the containing module
@@ -854,16 +853,16 @@ gnawtreewriter show src/core/mod.rs <mod-tests-path>     # read before editing
 # Step 2: extend the test module via edit_node (full new block)
 gnawtreewriter edit src/core/mod.rs <mod-tests-path> --source-file tests_mod.rs --preview
 
-# Ny testfil: scaffold (parse-validerad skapelse — inte insert_node, inte heredoc)
+# New test file: scaffold (parse-validated creation — not insert_node, not heredoc)
 gnawtreewriter scaffold tests/my_new_test.rs --from body.rs
 ```
 
 #### Updating Documentation
 
-**Scenario**: Document a new feature in README.md. Markdown-sektioner adresseras
-med rubriktext — hitta rubriknoden och `edit_node` sektionen.
-`quick_insert --after "## CLI Commands"` är text-golvets fallback, inte default
-(rubriksträngen kan citeras på annat håll).
+**Scenario**: Document a new feature in README.md. Markdown sections are addressed
+by heading text — find the heading node and `edit_node` the section.
+`quick_insert --after "## CLI Commands"` is the text floor's fallback, not the default
+(the heading string can be quoted elsewhere).
 
 ```bash
 # Step 1: find the section node
@@ -928,9 +927,9 @@ gnawtreewriter undo --steps 3
 
 #### Quick Command (Fast, Single-File Edits)
 
-**Scenario**: en literal en-rads-swap där en namngiven nod är överdrift OCH
-strängen är unik (deklarera antalet med `expected_matches`). Detta är GOLVET,
-inte default för block.
+**Scenario**: a literal one-line swap where a named node is overkill AND
+the string is unique (declare the count with `expected_matches`). This is the FLOOR,
+not the default for blocks.
 
 ```bash
 # Default route — node edit (AST-based): show → preview → apply
@@ -938,17 +937,17 @@ gnawtreewriter show app.py "0.1.0"
 gnawtreewriter edit app.py "0.1.0" 'def new_function():' --preview
 gnawtreewriter edit app.py "0.1.0" 'def new_function():'
 
-# Text-floor — literal unik swap ENDAST; annars ersätts ALLA förekomster;
-# no-match failar högljutt
+# Text-floor — literal unique swap ONLY; otherwise ALL occurrences are replaced;
+# no-match fails loudly
 gnawtreewriter quick-replace app.py 'old_name' 'new_name' --expected-matches 1 --preview
 gnawtreewriter quick-replace app.py 'old_name' 'new_name' --expected-matches 1
 ```
 
 **Key Benefits for AI Agents:**
-- ✅ Node-edit är default: nod-sökvägar istället för textträff
-- ✅ Preview-läge för säker utforskning
-- ✅ Automatisk backup och transaktionslogg
-- ✅ Parser-validering för stödda filtyper
+- ✅ Node edit is the default: node paths instead of text matching
+- ✅ Preview mode for safe exploration
+- ✅ Automatic backup and transaction log
+- ✅ Parser validation for supported file types
 
 #### Diff-to-Batch (AI Agent Integration)
 
@@ -1062,7 +1061,7 @@ AI agents can contribute to several areas of the project:
 - Update CHANGELOG.md for version changes
 - Document breaking changes clearly
 
-### Agent-addons (2026-10-09; namnbyte 2026-11-20)
+### Agent-addons (2026-10-09; renamed 2026-11-20)
 Edits in this repo run under the Gnaw agent addons (checkpoint shadows,
 tool-guard, memory-integration, gtw-nudge). Their source lives in the sibling
 repo **`Gnaw-Software/gnaw-agent-addons`** (was `opencode-plugins` until
@@ -1103,8 +1102,8 @@ gnawtreewriter analyze src/cli.rs
 gnawtreewriter search src/cli.rs "Commands::Find"
 
 # Step 2: add the variant by insert_node AFTER the last existing variant node.
-#   (Ett quick-replace på "Find" skulle ersätta VARJE förekomst av ordet —
-#   den gamla versionen av detta exempel visade exakt den farliga formen.)
+#   (A quick-replace on "Find" would replace EVERY occurrence of the word —
+#   the old version of this example showed exactly that dangerous pattern.)
 gnawtreewriter insert src/cli.rs <last-variant-node> '    Fuzzy { file: PathBuf, query: String },' --preview
 
 # Step 3: implement the handler in a new file via scaffold (parse-validated),
@@ -1457,7 +1456,7 @@ Use this as a quick reference:
 
 - [ ] Determine version number (semver)
 - [ ] Update `Cargo.toml` version
-- [ ] Update `CHANGELOG.md` (lib-yteändringar i enum/struct-fält, nya obligatoriska parametrar = `### BREAKING (lib)`-sektion INNAN release — Motor2 m.fl. path-dep:ar och litar på att brytningar ropas ut)
+- [ ] Update `CHANGELOG.md` (lib surface changes in enum/struct fields, new mandatory parameters = `### BREAKING (lib)` section BEFORE release — Motor2 and other path deps rely on breakages being called out)
 - [ ] Create `RELEASE_NOTES_vX.Y.Z.md`
 - [ ] Run `cargo clean && cargo build --release`
 - [ ] Run `cargo test` (all pass)

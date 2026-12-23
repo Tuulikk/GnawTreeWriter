@@ -95,7 +95,7 @@ fn index_directory_uses_store_when_present() {
 
 #[test]
 fn legacy_json_pipeline_still_works_without_db() {
-    // Capability ladder: no store → the struktur level degrades to the
+    // Capability ladder: no store → the structure level degrades to the
     // legacy parse+JSON path (pre-Phase-3 behavior preserved).
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("solo.rs"), "pub fn solo() -> u8 { 1 }\n").unwrap();

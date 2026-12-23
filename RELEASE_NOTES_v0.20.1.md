@@ -50,7 +50,7 @@ no-op transaction.
 
 ## Upgrade Instructions
 
-- Path-dependency consumers (Motor2 m.fl.): bump the path-dep — no
+- Path-dependency consumers (Motor2 et al.): bump the path-dep — no
   API-signature changes, but see the insert behavior note above.
 - Rebuild/reinstall and restart MCP hosts/sessions so daemons pick up
   the new binary (stale-daemon lesson 2026-10-28).

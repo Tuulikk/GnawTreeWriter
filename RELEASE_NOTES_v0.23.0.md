@@ -1,7 +1,7 @@
 # GnawTreeWriter — Release Notes (v0.23.0)
 
 **Date:** 2026-11-04
-**Type:** Minor Release (edit/search reliability — Motor2 rapport B1–B5 handled)
+**Type:** Minor Release (edit/search reliability — Motor2 report B1–B5 handled)
 
 ## Summary
 

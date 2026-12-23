@@ -45,14 +45,14 @@ All features available as MCP tools:
 Tools degrade, never die — and name the level that answered (`level`
 field in sense/search_semantic responses; `doctor` reports it):
 
-- **bas** — parse/AST/edit/quick-*: always available, no setup.
-- **struktur** — code-index store + knowledge graph (entities/relations/
+- **baseline** — parse/AST/edit/quick-*: always available, no setup.
+- **structure** — code-index store + knowledge graph (entities/relations/
   symbols): always available when tree-sitter parses; the store is built
   by `code-index --db` (refresh) and read by impact/blueprint/doctor.
-- **semantik** — sense/search_semantic with real ranking: needs the
+- **semantic** — sense/search_semantic with real ranking: needs the
   bge-base model (`gnawtreewriter ai setup`) and a built index
   (`index_project`). Missing either → those tools DEGRADE to lexical
-  matches and say so (`level: struktur`, `degraded: true`, reason named).
+  matches and say so (`level: structure`, `degraded: true`, reason named).
 
 ## Integration with AI Agents
 

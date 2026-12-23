@@ -75,8 +75,8 @@ pub struct StructuralChange {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DoctorReport {
     pub overall_healthy: bool,
-    /// Capability ladder (2026-10-31 proposal, spår 2): "semantik" when
-    /// the bge-base model is installed, "struktur" otherwise — bas
+    /// Capability ladder (2026-10-31 proposal, track 2): "semantic" when
+    /// the bge-base model is installed, "structure" otherwise — baseline
     /// (parse/AST) is always present and thus the floor, never reported
     /// as a lesser level. Tools degrade to this level and NAME it in
     /// their responses (`level` field); nothing dies.
@@ -94,7 +94,7 @@ pub struct DoctorReport {
 ///
 /// Resolved PER MODEL, in every root (2026-11-11): this used to choose the cache
 /// root by probing for `modernbert` and then look for `bge-base` inside it — so
-/// a project with a local `modernbert` but a global `bge-base` reported "struktur
+/// a project with a local `modernbert` but a global `bge-base` reported "structure
 /// (no semantics)" while the embedder was in fact installed and `sense` worked.
 /// That is the same all-or-nothing-on-modernbert bug that `resolve()` already
 /// fixed; the capability level must not disagree with the resolver.
@@ -115,9 +115,9 @@ fn semantic_model_present(project_root: &std::path::Path) -> bool {
 /// The answered level of the ladder (see DoctorReport.capability).
 pub fn capability_level(project_root: &std::path::Path) -> &'static str {
     if semantic_model_present(project_root) {
-        "semantik"
+        "semantic"
     } else {
-        "struktur"
+        "structure"
     }
 }
 
@@ -401,7 +401,7 @@ impl DoctorReport {
     pub fn new() -> Self {
         Self {
             overall_healthy: true,
-            capability: "struktur",
+            capability: "structure",
             checks: Vec::new(),
             total_checks: 0,
             passed: 0,

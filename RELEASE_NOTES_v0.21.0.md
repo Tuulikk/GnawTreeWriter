@@ -61,7 +61,7 @@ false-positive that blocked valid edits inside large body-blocks
 
 ## Upgrade Instructions
 
-- **Path-dependency consumers (Motor2 m.fl.)**: no API-signature
+- **Path-dependency consumers (Motor2 et al.)**: no API-signature
   changes; the guardian-pairing fix and the added optional `force`
   parameter are additive. No `### BREAKING (lib)` items in this
   release.

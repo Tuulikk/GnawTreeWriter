@@ -30,7 +30,7 @@ and a systematic UTF-8 audit uncovered seven more latent byte-slice bugs.
   checked (with and without `modernbert`).
 - Reproduction case (1116-line Rust file): timeout + panic before →
   23.6 s success after; follow-up skeleton call 0.1 s.
-- Full narrative in `GTW_MCP_ISSUE_LOG.md` (omgång 3-5).
+- Full narrative in `GTW_MCP_ISSUE_LOG.md` (rounds 3-5).
 
 ## Upgrade Instructions
 Rebuild/install as usual: `cargo install --path .` Restart any running

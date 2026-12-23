@@ -22,7 +22,7 @@ a test-infrastructure bug that silently reverted real edits on every test run.
   (`validate_fix` with scaffold fallback). MCP: `add_rule {fix}` and
   `lint {fix, preview}`. `py_bare_except` ships with a builtin fix.
 - **Adoption contract for all 30 MCP tools** — self-teaching descriptions
-  (VAD/NÄR/RETURNERAR/EXEMPEL) + complete, dispatch-honest inputSchemas,
+  (WHAT/WHEN/RETURNS/EXAMPLE) + complete, dispatch-honest inputSchemas,
   pinned mechanically by `integration_mcp_tools_adoption_contract`.
 - **`sources` provenance on LLM answers** — `get_semantic_report` cites
   `{file, node_path}` per finding; `investigate` cites the evidence files
