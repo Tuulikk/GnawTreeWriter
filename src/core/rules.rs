@@ -659,6 +659,7 @@ pub fn fix_batch(findings: &[Finding], rules: &[Rule]) -> Result<(crate::core::B
         transaction_ids: std::cell::RefCell::new(Vec::new()),
         last_verdict: std::cell::RefCell::new(None),
         impacts: std::cell::RefCell::new(Vec::new()),
+        op_receipts: std::cell::RefCell::new(Vec::new()),
     };
     Ok((batch, skipped))
 }

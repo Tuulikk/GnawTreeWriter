@@ -37,6 +37,10 @@ sync: every `tool_error_code(..., "CODE")` must appear here).
 | `E_MODEL_UNAVAILABLE` | Local model missing/disabled (feature gate or `ai setup` needed) | `gnawtreewriter ai setup`, rebuild with `modernbert` feature |
 | `E_RULE_REJECTED` | Rule/fix template failed validation (nothing written) | fix pattern/`$NAME` bindings; `rules list` for ids |
 | `E_BATCH_ROLLED_BACK` | Batch transaction failed and was fully reverted | fix operations in the spec; `preview: true` first |
+| `E_BATCH_AMBIGUOUS_INPUT` | `batch` was given BOTH `file` and `operations` — the selectors are mutually exclusive; nothing written | supply exactly one of `file` or `operations` and retry |
+| `E_BATCH_MISSING_INPUT` | `batch` was given neither selector, or a null/empty selector (no arguments, empty `file`, `file: null`, `operations: null`, `operations: []`, empty stdin/`--operations ""`); nothing written | supply a non-empty `file` path or a non-empty `operations` array |
+| `E_BATCH_LIMIT_EXCEEDED` | `batch` input exceeded the hard caps: 200 operations or 1 MiB serialized payload; nothing written; `limits` (`max_operations`, `max_payload_bytes`) rides in the result | split the batch into chunks under the caps |
+| `E_BATCH_INVALID_INPUT` | `batch` selector had the wrong JSON type, malformed JSON, an invalid operation object, or an unreadable file path; nothing written | fix the JSON/operation shape or path; `BATCH_USAGE.md` has examples |
 
 Lines in this file are the registry: `tests/mcp_integration.rs` parses
 `tool_error_code` call sites and asserts each code appears above.

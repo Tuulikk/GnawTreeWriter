@@ -1395,12 +1395,45 @@ pub mod mcp_server {
                         .await)
                     }
                     "batch" => {
-                        let file = validate_arg("file")?;
+                        let file_value = arguments.get("file").filter(|v| !v.is_null());
+                        let operations_value = arguments.get("operations").filter(|v| !v.is_null());
                         let preview = arguments
                             .get("preview")
                             .and_then(Value::as_bool)
                             .unwrap_or(false);
-                        Ok(handle_batch_mcp(file, preview))
+                        match (file_value, operations_value) {
+                            (Some(_), Some(_)) => Ok(batch_input_error_value(
+                                &crate::core::batch::BatchInputError::AmbiguousInput,
+                                "arguments",
+                            )),
+                            (None, None) => Ok(batch_input_error_value(
+                                &crate::core::batch::BatchInputError::MissingInput(
+                                    "neither `file` nor `operations` was supplied (or it was null)"
+                                        .to_string(),
+                                ),
+                                "arguments",
+                            )),
+                            (Some(f), None) => match f.as_str() {
+                                Some(file) if !file.trim().is_empty() => {
+                                    Ok(handle_batch_mcp(file, preview))
+                                }
+                                Some(_) => Ok(batch_input_error_value(
+                                    &crate::core::batch::BatchInputError::MissingInput(
+                                        "`file` must be a non-empty string path".to_string(),
+                                    ),
+                                    "arguments",
+                                )),
+                                None => Ok(batch_input_error_value(
+                                    &crate::core::batch::BatchInputError::InvalidInput(
+                                        "`file` must be a string path".to_string(),
+                                    ),
+                                    "arguments",
+                                )),
+                            },
+                            (None, Some(operations)) => {
+                                Ok(handle_batch_operations_mcp(operations, preview))
+                            }
+                        }
                     }
                     "delete_node" => {
                         let fp = validate_arg("file_path")?;
@@ -2198,18 +2231,23 @@ pub mod mcp_server {
                         }
             ),
             json!({
-                "name": "batch",
-                "title": "Apply batch operations atomically",
-                "description": "Apply a batch of AST edit operations from a batch JSON file atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. The `file` argument is the PATH to a JSON spec file on disk — there is no inline-operations form (2026-12-05 issue log: two detours before the file requirement was found). Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\"|\"replace_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op) — ideal for mechanical coverage-style line inserts across many tests; \"replace_text\" applies the quick_replace core (atomic multi-site text replacement, optional per-file expected_matches — a mismatch refuses the whole batch). See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "file": { "type": "string", "description": "Path to the batch JSON spec" },
-                        "preview": { "type": "boolean", "description": "Show the diff without writing (default false)" }
-                    },
-                    "required": ["file"]
-                }
-            }),
+                            "name": "batch",
+                            "title": "Apply batch operations atomically",
+                            "description": "Apply a batch of AST edit operations atomically: every operation validates in-memory before any write, and any failure rolls back the whole batch. Use this for coordinated multi-file changes INSTEAD of several edit_node calls — one transaction, one preview, one undo, one transaction-log entry. Supply EXACTLY ONE of `file` (path to a JSON spec on disk) or `operations` (inline non-empty JSON array of the same operation objects). Both supplied => E_BATCH_AMBIGUOUS_INPUT; neither supplied or empty/null => E_BATCH_MISSING_INPUT; wrong types or malformed JSON => E_BATCH_INVALID_INPUT. Caps: 200 operations and 1 MiB serialized payload (E_BATCH_LIMIT_EXCEEDED). Batch JSON format: {\"description\": str, \"operations\": [{\"type\": \"edit\"|\"insert\"|\"delete\"|\"insert_text\"|\"replace_text\", \"file\": str, ...}]} — \"edit\"/\"insert\"/\"delete\" target AST node paths; \"insert_text\" splices raw content before/after a UNIQUE text anchor (0 or 2+ matches are errors; result is syntax-validated like every op); \"replace_text\" applies the quick_replace core (atomic multi-site text replacement, optional per-file expected_matches; additive growth is refused with E_QUICK_REPLACE_ADDITIVE). Every successful preview/apply returns a compact `operations_receipt` array (index, type, file, target, lines_added, lines_removed) in spec order. See BATCH_USAGE.md. With preview=true returns the unified diff and writes nothing.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "file": { "type": "string", "description": "Path to the batch JSON spec (mutually exclusive with operations)" },
+                                    "operations": { "type": "array", "description": "Inline non-empty array of operation objects (mutually exclusive with file)", "items": { "type": "object" } },
+                                    "preview": { "type": "boolean", "description": "Show the diff without writing (default false)" }
+                                },
+                                "oneOf": [
+                                    { "required": ["file"] },
+                                    { "required": ["operations"] }
+                                ]
+                            }
+                        }
+            ),
             json!({
                 "name": "undo",
                 "title": "Undo recent edit operations",
@@ -5375,74 +5413,113 @@ structured \"node\" field for the whole tree",
         }
     }
 
-    fn handle_batch_mcp(file: &str, preview: bool) -> Value {
-        let batch = match crate::core::Batch::from_file(file) {
-                Ok(b) => b,
-                Err(e) => {
-                    return tool_error(format!(
-                        "Failed to load batch file '{}': {}. The batch spec is JSON with an `operations` array — see BATCH_USAGE.md for the full format, or convert a unified diff with `gnawtreewriter diff-to-batch`.",
-                        file, e
-                    ))
-                }
-            };
+    fn batch_input_error_value(err: &crate::core::batch::BatchInputError, source: &str) -> Value {
+        tool_error_with_data(
+            format!("batch refused: {err} ({source})"),
+            err.code(),
+            json!({
+                "input_error": err.to_string(),
+                "source": source,
+                "written": false,
+                "limits": {
+                    "max_operations": crate::core::batch::MAX_BATCH_OPERATIONS,
+                    "max_payload_bytes": crate::core::batch::MAX_BATCH_PAYLOAD_BYTES,
+                },
+            }),
+        )
+    }
+
+    fn handle_loaded_batch_mcp(batch: crate::core::Batch, source: &str, preview: bool) -> Value {
         if preview {
             match batch.preview_text() {
-                Ok(text) => tool_success(
-                    format!(
-                        "Batch preview ({} operations) — nothing written:\n{}",
-                        batch.operations.len(),
-                        text
-                    ),
-                    None,
-                ),
+                Ok(text) => {
+                    let receipts = batch.op_receipts.borrow().clone();
+                    tool_success(
+                        format!(
+                            "Batch preview ({} operations) — nothing written:\n{}",
+                            batch.operations.len(),
+                            text
+                        ),
+                        Some(json!({
+                            "written": false,
+                            "operations_receipt": receipts,
+                        })),
+                    )
+                }
                 Err(e) => match batch.last_verdict.borrow().clone() {
                     Some(v) => tool_error_with_data(
                         format!("Preview failed (nothing written): {}", e),
                         "E_EDIT_REJECTED",
                         json!({"edit_verdict": v}),
                     ),
-                    None => tool_error(format!("Preview failed (nothing written): {}", e)),
+                    None => tool_error_code(
+                        format!("Preview failed (nothing written): {}", e),
+                        "E_EDIT_REJECTED",
+                    ),
                 },
             }
         } else {
             match batch.apply() {
-                    Ok(()) => {
-                        let mut data =
-                            json!({"transaction_ids": batch.transaction_ids.borrow().clone()});
-                        let impacts = batch.impacts.borrow().clone();
-                        if !impacts.is_empty() {
-                            if let Some(obj) = data.as_object_mut() {
-                                obj.insert("impacts".to_string(), json!(impacts));
-                            }
+                Ok(()) => {
+                    let receipts = batch.op_receipts.borrow().clone();
+                    let mut data = json!({
+                        "transaction_ids": batch.transaction_ids.borrow().clone(),
+                        "operations_receipt": receipts,
+                    });
+                    let impacts = batch.impacts.borrow().clone();
+                    if !impacts.is_empty() {
+                        if let Some(obj) = data.as_object_mut() {
+                            obj.insert("impacts".to_string(), json!(impacts));
                         }
-                        tool_success(
-                            format!(
-                                "Batch applied atomically: {} operation(s) in transaction(s) {} — undo with the `undo` tool if the result is wrong.",
-                                batch.operations.len(),
-                                batch.transaction_ids.borrow().join(", ")
-                            ),
-                            Some(data),
-                        )
                     }
-                    Err(e) => match batch.last_verdict.borrow().clone() {
-                        Some(v) => tool_error_with_data(
-                            format!(
-                                "Batch failed and was rolled back: {}. Fix the operations in {} and re-run, or run with preview=true first.",
-                                e, file
-                            ),
-                            "E_BATCH_ROLLED_BACK",
-                            json!({"edit_verdict": v}),
+                    tool_success(
+                        format!(
+                            "Batch applied atomically: {} operation(s) in transaction(s) {} — undo with the `undo` tool if the result is wrong.",
+                            batch.operations.len(),
+                            batch.transaction_ids.borrow().join(", ")
                         ),
-                        None => tool_error_code(
-                            format!(
-                                "Batch failed and was rolled back: {}. Fix the operations in {} and re-run, or run with preview=true first.",
-                                e, file
-                            ),
-                            "E_BATCH_ROLLED_BACK",
-                        ),
-                    },
+                        Some(data),
+                    )
                 }
+                Err(e) => match batch.last_verdict.borrow().clone() {
+                    Some(v) => tool_error_with_data(
+                        format!(
+                            "Batch failed and was rolled back: {}. Fix the operations in {} and re-run, or run with preview=true first.",
+                            e, source
+                        ),
+                        "E_BATCH_ROLLED_BACK",
+                        json!({"edit_verdict": v}),
+                    ),
+                    None => tool_error_code(
+                        format!(
+                            "Batch failed and was rolled back: {}. Fix the operations in {} and re-run, or run with preview=true first.",
+                            e, source
+                        ),
+                        "E_BATCH_ROLLED_BACK",
+                    ),
+                },
+            }
         }
+    }
+
+    fn handle_batch_mcp(file: &str, preview: bool) -> Value {
+        let batch = match crate::core::Batch::from_file_checked(file) {
+            Ok(b) => b,
+            Err(e) => {
+                return batch_input_error_value(&e, &format!("file '{file}'"));
+            }
+        };
+        handle_loaded_batch_mcp(batch, &format!("file '{file}'"), preview)
+    }
+
+    fn handle_batch_operations_mcp(operations: &Value, preview: bool) -> Value {
+        let batch = match crate::core::Batch::from_operations_value(operations) {
+            Ok(b) => b,
+            Err(e) => {
+                return batch_input_error_value(&e, "inline `operations`");
+            }
+        };
+        handle_loaded_batch_mcp(batch, "inline `operations`", preview)
     }
 
     /// `undo`: revert the last N logged operations via the real

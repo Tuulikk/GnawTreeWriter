@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Changed — `batch` accepts inline operations, preview and compact per-op receipts (2026-12-23)
+
+`batch` now accepts inline operations without a temporary JSON file. Supply
+EXACTLY ONE of `file` (path to a spec on disk) or `operations` (non-empty JSON
+array of the same operation objects): on the CLI via `--operations '<json>'` or
+`--operations -` (stdin; an inline batch object with `operations` is also
+accepted), and over MCP via the `operations` array argument. Supplying both
+returns `E_BATCH_AMBIGUOUS_INPUT`; neither, null or empty returns
+`E_BATCH_MISSING_INPUT`; wrong types, malformed JSON or invalid ops return
+`E_BATCH_INVALID_INPUT`. Hard caps apply on both input paths: 200 operations
+and 1 MiB serialized payload (`E_BATCH_LIMIT_EXCEEDED`). All operations still
+validate in memory atomically before any write, `preview` writes nothing, and
+successful preview/apply responses carry a compact `operations_receipt` array
+(index, type, file, target, `lines_added`, `lines_removed`) in spec order —
+also printed by the CLI.
+
 ### Changed — `quick_replace` additive gate order and route receipt (2026-12-23)
 
 The additive check now runs first: a net line-growth replacement always returns

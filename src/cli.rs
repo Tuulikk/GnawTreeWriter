@@ -279,7 +279,11 @@ enum Commands {
     /// Execute a batch of operations (spec JSON — ops: edit | insert | delete |
     /// insert_text | replace_text; fields and examples: BATCH_USAGE.md)
     Batch {
-        file: String,
+        /// Path to a batch JSON spec (mutually exclusive with --operations)
+        file: Option<String>,
+        /// Inline JSON array of operations or full batch object; '-' reads stdin (mutually exclusive with FILE)
+        #[arg(long)]
+        operations: Option<String>,
         #[arg(short, long)]
         preview: bool,
     },
@@ -1700,8 +1704,12 @@ impl Cli {
                 let preview = preview || global_dry_run;
                 Self::handle_restore_session(&session_id, preview)?;
             }
-            Commands::Batch { file, preview } => {
-                Self::handle_batch(&file, preview)?;
+            Commands::Batch {
+                file,
+                operations,
+                preview,
+            } => {
+                Self::handle_batch(file.as_deref(), operations.as_deref(), preview)?;
             }
             Commands::DiffToBatch {
                 diff_file,
@@ -2530,15 +2538,69 @@ Use --no-preview to actually perform the restore"
         Ok(())
     }
 
-    fn handle_batch(file: &str, preview: bool) -> Result<()> {
-        // Load and execute batch file; preview shows diffs, apply writes atomically
-        let batch = crate::core::Batch::from_file(file)
-            .with_context(|| format!("Failed to load batch file: {}", file))?;
+    fn handle_batch(file: Option<&str>, operations: Option<&str>, preview: bool) -> Result<()> {
+        use crate::core::batch::BatchInputError;
+        if file.is_some() && operations.is_some() {
+            anyhow::bail!(
+                "{}: supply exactly one of a batch file or --operations, not both — nothing was written",
+                BatchInputError::AmbiguousInput.code()
+            );
+        }
+        if file.is_none() && operations.is_none() {
+            anyhow::bail!(
+                "{}: supply exactly one of a batch file or --operations — nothing was written",
+                BatchInputError::MissingInput("neither supplied".to_string()).code()
+            );
+        }
+
+        fn print_operation_receipts(batch: &crate::core::Batch) {
+            let receipts = batch.op_receipts.borrow();
+            if receipts.is_empty() {
+                return;
+            }
+            println!("operations_receipt:");
+            for r in receipts.iter() {
+                match &r.target {
+                    Some(target) => println!(
+                        "  #{} {} {} target={} (+{}/-{})",
+                        r.index, r.op_type, r.file, target, r.lines_added, r.lines_removed
+                    ),
+                    None => println!(
+                        "  #{} {} {} (+{}/-{})",
+                        r.index, r.op_type, r.file, r.lines_added, r.lines_removed
+                    ),
+                }
+            }
+        }
+
+        let (batch, source) = if let Some(file) = file {
+            let batch = crate::core::Batch::from_file_checked(file)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", e.code()))?;
+            (batch, format!("file '{file}'"))
+        } else {
+            let raw_arg = operations.unwrap();
+            let raw = if raw_arg == "-" {
+                use std::io::Read;
+                let mut buf = String::new();
+                std::io::stdin().read_to_string(&mut buf)?;
+                buf
+            } else {
+                raw_arg.to_string()
+            };
+            let batch = crate::core::Batch::from_inline_json_checked(&raw)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", e.code()))?;
+            (batch, "inline --operations".to_string())
+        };
+
         if preview {
-            println!("{}", batch.preview_text()?);
+            let text = batch.preview_text()?;
+            println!("Batch preview ({source}) — nothing written:");
+            println!("{text}");
+            print_operation_receipts(&batch);
         } else {
             batch.apply()?;
             println!("✓ Batch applied");
+            print_operation_receipts(&batch);
         }
         Ok(())
     }

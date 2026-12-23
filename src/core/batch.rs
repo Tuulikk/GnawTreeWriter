@@ -79,6 +79,39 @@ pub enum BatchOp {
     },
 }
 
+impl BatchOp {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Edit { .. } => "edit",
+            Self::Insert { .. } => "insert",
+            Self::Delete { .. } => "delete",
+            Self::InsertText { .. } => "insert_text",
+            Self::ReplaceText { .. } => "replace_text",
+        }
+    }
+
+    pub fn file(&self) -> &str {
+        match self {
+            Self::Edit { file, .. }
+            | Self::Insert { file, .. }
+            | Self::Delete { file, .. }
+            | Self::InsertText { file, .. }
+            | Self::ReplaceText { file, .. } => file,
+        }
+    }
+
+    /// Compact target label for a receipt: node path or text anchor, never
+    /// operation content.
+    pub fn target(&self) -> Option<String> {
+        match self {
+            Self::Edit { path, .. } | Self::Delete { path, .. } => Some(path.clone()),
+            Self::Insert { parent_path, .. } => Some(parent_path.clone()),
+            Self::InsertText { anchor, .. } => Some(format!("anchor:{anchor}")),
+            Self::ReplaceText { .. } => None,
+        }
+    }
+}
+
 /// Where an `insert_text` op places `content` relative to the anchor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -110,11 +143,85 @@ pub struct BatchFile {
     pub operations: Vec<BatchOp>,
 }
 
+/// P1-B limits: inline batch must stay a bounded write channel, and the same
+/// caps apply to file-based specs. These are deliberately explicit in the
+/// refusal (E_BATCH_LIMIT_EXCEEDED) rather than silent truncation.
+pub const MAX_BATCH_OPERATIONS: usize = 200;
+pub const MAX_BATCH_PAYLOAD_BYTES: usize = 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BatchInputError {
+    /// Both `file` and `operations` were supplied.
+    AmbiguousInput,
+    /// Neither selector was supplied, or the supplied selector is empty/null.
+    MissingInput(String),
+    /// More than MAX_BATCH_OPERATIONS operations.
+    TooManyOperations { count: usize, max: usize },
+    /// Serialized operations/spec exceeds MAX_BATCH_PAYLOAD_BYTES.
+    PayloadTooLarge { bytes: usize, max: usize },
+    /// Malformed JSON, wrong operation shape, or unreadable file.
+    InvalidInput(String),
+}
+
+impl BatchInputError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::AmbiguousInput => "E_BATCH_AMBIGUOUS_INPUT",
+            Self::MissingInput(_) => "E_BATCH_MISSING_INPUT",
+            Self::TooManyOperations { .. } | Self::PayloadTooLarge { .. } => {
+                "E_BATCH_LIMIT_EXCEEDED"
+            }
+            Self::InvalidInput(_) => "E_BATCH_INVALID_INPUT",
+        }
+    }
+}
+
+impl std::fmt::Display for BatchInputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AmbiguousInput => write!(
+                f,
+                "supply exactly one of `file` or `operations`, not both — nothing was written"
+            ),
+            Self::MissingInput(why) => write!(
+                f,
+                "supply exactly one of `file` or `operations` ({why}) — nothing was written"
+            ),
+            Self::TooManyOperations { count, max } => write!(
+                f,
+                "batch has {count} operation(s), exceeding the limit of {max} — nothing was written"
+            ),
+            Self::PayloadTooLarge { bytes, max } => write!(
+                f,
+                "batch payload is {bytes} byte(s), exceeding the limit of {max} — nothing was written"
+            ),
+            Self::InvalidInput(why) => write!(f, "invalid batch input: {why} — nothing was written"),
+        }
+    }
+}
+
+impl std::error::Error for BatchInputError {}
+
 /// Result of preview per file
 pub struct FileDiff {
     pub file: String,
     pub before: String,
     pub after: String,
+}
+
+/// Compact per-operation receipt. Intentionally excludes operation content
+/// and diffs: index + type + target + line delta is the agent-facing proof
+/// that the operation was actually simulated during validation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BatchOpReceipt {
+    pub index: usize,
+    #[serde(rename = "type")]
+    pub op_type: String,
+    pub file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    pub lines_added: usize,
+    pub lines_removed: usize,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -133,6 +240,10 @@ pub struct Batch {
     /// order), attached to successful applies.
     #[serde(skip)]
     pub impacts: std::cell::RefCell<Vec<serde_json::Value>>,
+    /// Compact per-operation receipt from the last successful preview/apply,
+    /// ordered by the operation's original index in the batch spec.
+    #[serde(skip)]
+    pub op_receipts: std::cell::RefCell<Vec<BatchOpReceipt>>,
     pub description: Option<String>,
     pub operations: Vec<BatchOp>,
 }
@@ -176,43 +287,179 @@ impl Batch {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
         }
     }
 
-    /// Load a batch from a JSON file
-    pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self> {
-        let s = fs::read_to_string(&path).context("Failed to read batch file")?;
-        Self::from_json(&s)
+    /// Load a batch from a JSON file with structured P1-B input refusals.
+    pub fn from_file_checked<P: AsRef<Path>>(
+        path: P,
+    ) -> std::result::Result<Self, BatchInputError> {
+        if path.as_ref().to_string_lossy().trim().is_empty() {
+            return Err(BatchInputError::MissingInput(
+                "`file` path is empty".to_string(),
+            ));
+        }
+        let s = fs::read_to_string(&path).map_err(|e| {
+            BatchInputError::InvalidInput(format!("failed to read batch file: {e}"))
+        })?;
+        Self::from_json_checked(&s)
     }
 
-    /// Load a batch from a JSON string (supports both file and STDIN)
-    pub fn from_json(s: &str) -> Result<Self> {
-        let bf: BatchFile = serde_json::from_str(s).context("Failed to parse batch JSON")?;
+    /// Load a batch from a JSON file (existing anyhow API, same checked rules).
+    pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self> {
+        Self::from_file_checked(path).map_err(anyhow::Error::new)
+    }
+
+    /// Shared object-shape validation for file, inline object, and checked JSON.
+    fn from_batch_file(bf: BatchFile) -> std::result::Result<Self, BatchInputError> {
+        let count = bf.operations.len();
+        if count == 0 {
+            return Err(BatchInputError::MissingInput(
+                "operations array is empty".to_string(),
+            ));
+        }
+        if count > MAX_BATCH_OPERATIONS {
+            return Err(BatchInputError::TooManyOperations {
+                count,
+                max: MAX_BATCH_OPERATIONS,
+            });
+        }
         Ok(Self {
             description: bf.description,
             operations: bf.operations,
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
         })
     }
 
-    /// Preview: validate and return diffs per file (no writes)
+    /// Load a batch from JSON with structured input validation and caps.
+    pub fn from_json_checked(s: &str) -> std::result::Result<Self, BatchInputError> {
+        let bytes = s.len();
+        if bytes > MAX_BATCH_PAYLOAD_BYTES {
+            return Err(BatchInputError::PayloadTooLarge {
+                bytes,
+                max: MAX_BATCH_PAYLOAD_BYTES,
+            });
+        }
+        let bf: BatchFile = serde_json::from_str(s).map_err(|e| {
+            BatchInputError::InvalidInput(format!("failed to parse batch JSON: {e}"))
+        })?;
+        Self::from_batch_file(bf)
+    }
+
+    /// Load a batch from a JSON string (existing anyhow API, same checked rules).
+    pub fn from_json(s: &str) -> Result<Self> {
+        Self::from_json_checked(s).map_err(anyhow::Error::new)
+    }
+
+    /// Load inline operations supplied as a JSON array (MCP `operations`).
+    pub fn from_operations_value(
+        value: &serde_json::Value,
+    ) -> std::result::Result<Self, BatchInputError> {
+        let arr = match value {
+            serde_json::Value::Null => {
+                return Err(BatchInputError::MissingInput(
+                    "`operations` is null".to_string(),
+                ));
+            }
+            serde_json::Value::Array(arr) => arr,
+            _ => {
+                return Err(BatchInputError::InvalidInput(
+                    "`operations` must be a JSON array of operation objects".to_string(),
+                ));
+            }
+        };
+        if arr.is_empty() {
+            return Err(BatchInputError::MissingInput(
+                "`operations` array is empty".to_string(),
+            ));
+        }
+        if arr.len() > MAX_BATCH_OPERATIONS {
+            return Err(BatchInputError::TooManyOperations {
+                count: arr.len(),
+                max: MAX_BATCH_OPERATIONS,
+            });
+        }
+        let bytes = serde_json::to_vec(value)
+            .map_err(|e| {
+                BatchInputError::InvalidInput(format!("cannot serialize operations: {e}"))
+            })?
+            .len();
+        if bytes > MAX_BATCH_PAYLOAD_BYTES {
+            return Err(BatchInputError::PayloadTooLarge {
+                bytes,
+                max: MAX_BATCH_PAYLOAD_BYTES,
+            });
+        }
+        let operations: Vec<BatchOp> = serde_json::from_value(value.clone())
+            .map_err(|e| BatchInputError::InvalidInput(format!("invalid operation object: {e}")))?;
+        Ok(Self {
+            description: None,
+            operations,
+            transaction_ids: std::cell::RefCell::new(Vec::new()),
+            last_verdict: std::cell::RefCell::new(None),
+            impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
+        })
+    }
+
+    /// CLI inline form: accepts either a JSON array of operations or a full
+    /// batch spec object (`{description?, operations}`), with the same caps.
+    pub fn from_inline_json_checked(s: &str) -> std::result::Result<Self, BatchInputError> {
+        if s.trim().is_empty() {
+            return Err(BatchInputError::MissingInput(
+                "inline batch JSON is empty".to_string(),
+            ));
+        }
+        let bytes = s.len();
+        if bytes > MAX_BATCH_PAYLOAD_BYTES {
+            return Err(BatchInputError::PayloadTooLarge {
+                bytes,
+                max: MAX_BATCH_PAYLOAD_BYTES,
+            });
+        }
+        let value: serde_json::Value = serde_json::from_str(s).map_err(|e| {
+            BatchInputError::InvalidInput(format!("failed to parse inline batch JSON: {e}"))
+        })?;
+        match &value {
+            serde_json::Value::Null => Err(BatchInputError::MissingInput(
+                "inline batch JSON is null".to_string(),
+            )),
+            serde_json::Value::Array(_) => Self::from_operations_value(&value),
+            serde_json::Value::Object(_) => {
+                let bf: BatchFile = serde_json::from_value(value).map_err(|e| {
+                    BatchInputError::InvalidInput(format!("invalid batch spec object: {e}"))
+                })?;
+                Self::from_batch_file(bf)
+            }
+            _ => Err(BatchInputError::InvalidInput(
+                "inline batch must be a JSON array of operations or an object with `operations`"
+                    .to_string(),
+            )),
+        }
+    }
+
+    /// Preview: validate and return diffs per file (no writes). Also fills
+    /// `op_receipts` with compact per-operation proof in original spec order.
     pub fn preview(&self) -> Result<Vec<FileDiff>> {
-        // Fresh verdict/impact state per validation run (Fas 4/5.1 parity).
+        // Fresh verdict/impact/receipt state per validation run (Fas 4/5.1 parity).
         *self.last_verdict.borrow_mut() = None;
         self.impacts.borrow_mut().clear();
+        self.op_receipts.borrow_mut().clear();
 
-        // Group ops by file in the given order
-        let mut per_file: HashMap<String, Vec<&BatchOp>> = HashMap::new();
-        for op in &self.operations {
+        // Group ops by file in the given order, keeping each op's original index.
+        let mut per_file: HashMap<String, Vec<(usize, &BatchOp)>> = HashMap::new();
+        for (index, op) in self.operations.iter().enumerate() {
             match op {
                 BatchOp::Edit { file, .. }
                 | BatchOp::Insert { file, .. }
                 | BatchOp::InsertText { file, .. }
                 | BatchOp::ReplaceText { file, .. }
                 | BatchOp::Delete { file, .. } => {
-                    per_file.entry(file.clone()).or_default().push(op);
+                    per_file.entry(file.clone()).or_default().push((index, op));
                 }
             }
         }
@@ -227,7 +474,8 @@ impl Batch {
             let original = writer.get_source().to_string();
 
             // Apply ops sequentially in memory
-            for op in ops {
+            for (op_index, op) in ops {
+                let before_op = writer.source_code.clone();
                 let edit_op = match op {
                     BatchOp::Edit { path, content, .. } => Some(EditOperation::Edit {
                         node_path: path.clone(),
@@ -463,11 +711,26 @@ impl Batch {
                     anyhow::bail!("Validation failed for {}: {}\nOperation: {:?}", file, e, op);
                 }
 
+                // Compact receipt records the line delta of this validated op.
+                let (lines_removed, lines_added) =
+                    crate::core::text_edit::TextReplacement::line_diff_counts(
+                        &before_op, &modified,
+                    );
+
                 // Accept the simulated change for subsequent operations
                 writer.source_code = modified;
                 writer.tree = parser
                     .parse(&writer.source_code)
                     .context("Failed re-parse")?;
+
+                self.op_receipts.borrow_mut().push(BatchOpReceipt {
+                    index: op_index,
+                    op_type: op.kind().to_string(),
+                    file: op.file().to_string(),
+                    target: op.target(),
+                    lines_added,
+                    lines_removed,
+                });
             }
 
             let after = writer.get_source().to_string();
@@ -478,6 +741,8 @@ impl Batch {
             });
         }
 
+        // Original spec order, independent of HashMap file grouping.
+        self.op_receipts.borrow_mut().sort_by_key(|r| r.index);
         Ok(diffs)
     }
 
@@ -728,6 +993,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 BatchOp::Edit {
                     file: p1.to_string_lossy().to_string(),
@@ -774,6 +1040,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::Edit {
                 file: p1.to_string_lossy().to_string(),
                 path: "0".to_string(),
@@ -803,6 +1070,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::Edit {
                 file: p.to_string_lossy().to_string(),
                 path: "@fn:get".to_string(),
@@ -846,6 +1114,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::Edit {
                 file: def.to_string_lossy().to_string(),
                 path: "@fn:target".to_string(),
@@ -881,6 +1150,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::InsertText {
                 file: file.to_string_lossy().to_string(),
                 anchor: anchor.to_string(),
@@ -1008,6 +1278,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 BatchOp::ReplaceText {
                     file: a.to_string_lossy().to_string(),
@@ -1046,6 +1317,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 BatchOp::ReplaceText {
                     file: a.to_string_lossy().to_string(),
@@ -1099,6 +1371,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 txns("a.txt", "CHANGED"),
                 txns("b.txt", "CHANGED"),
@@ -1154,6 +1427,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::ReplaceText {
                 file: f.to_string_lossy().to_string(),
                 old_string: "alpha".into(),
@@ -1180,6 +1454,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![BatchOp::ReplaceText {
                 file: a.to_string_lossy().to_string(),
                 old_string: "absent".into(),
@@ -1207,6 +1482,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 BatchOp::ReplaceText {
                     file: a.to_string_lossy().to_string(),
@@ -1266,6 +1542,7 @@ mod tests {
             transaction_ids: std::cell::RefCell::new(Vec::new()),
             last_verdict: std::cell::RefCell::new(None),
             impacts: std::cell::RefCell::new(Vec::new()),
+            op_receipts: std::cell::RefCell::new(Vec::new()),
             operations: vec![
                 BatchOp::InsertText {
                     file: p1.to_string_lossy().to_string(),

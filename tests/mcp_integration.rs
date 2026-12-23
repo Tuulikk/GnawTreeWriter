@@ -286,30 +286,34 @@ async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Er
     }
     assert!(ready, "server did not become ready in time");
 
-    // Missing required `file` argument must be an INVALID_PARAMS error,
-    // same contract as every other tool (never a silent fake success).
-    let resp = client
-        .post(&url)
-        .header("Authorization", "Bearer secret")
-        .json(&json!({
-            "jsonrpc":"2.0",
-            "method":"tools/call",
-            "id":4,
-            "params": {"name":"batch","arguments":{}}
-        }))
-        .send()
-        .await?;
-    assert_eq!(resp.status(), reqwest::StatusCode::BAD_REQUEST);
-    let v: serde_json::Value = resp.json().await?;
-    assert!(
-        v.get("result").is_none(),
-        "missing file must not produce a result"
-    );
-    assert_eq!(v["error"]["code"], -32602, "expected INVALID_PARAMS");
+    macro_rules! batch_call {
+        ($id:expr, $arguments:expr) => {{
+            let resp = client
+                .post(&url)
+                .header("Authorization", "Bearer secret")
+                .json(&json!({
+                    "jsonrpc": "2.0",
+                    "method": "tools/call",
+                    "id": $id,
+                    "params": {"name": "batch", "arguments": $arguments}
+                }))
+                .send()
+                .await?;
+            assert_eq!(resp.status(), reqwest::StatusCode::OK);
+            let v: serde_json::Value = resp.json().await?;
+            v.get("result").expect("tool-level result").clone()
+        }};
+    }
 
-    // Real path: preview a batch spec against a fixture file. Nothing is
-    // written and the response describes the pending operations.
+    // P1-B selector contract: neither selector is a structured refusal, not
+    // a JSON-RPC INVALID_PARAMS (the tool itself refuses with a stable code).
+    let r = batch_call!(4, json!({}));
+    assert_eq!(r.get("isError"), Some(&json!(true)), "{:?}", r["content"]);
+    assert_eq!(r["code"], json!("E_BATCH_MISSING_INPUT"));
+    assert_eq!(r["written"], json!(false));
+
     let dir = tempfile::tempdir()?;
+    std::fs::create_dir(dir.path().join(".git"))?;
     let target = dir.path().join("app.py");
     std::fs::write(&target, "def get_theme():\n    return 'old'\n")?;
     let spec_path = dir.path().join("batch.json");
@@ -335,30 +339,19 @@ async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Er
     )?;
     let before = std::fs::read_to_string(&target)?;
 
-    let resp = client
-        .post(&url)
-        .header("Authorization", "Bearer secret")
-        .json(&json!({
-            "jsonrpc":"2.0",
-            "method":"tools/call",
-            "id":5,
-            "params": {
-                "name":"batch",
-                "arguments": {
-                    "file": spec_path.to_string_lossy(),
-                    "preview": true
-                }
-            }
-        }))
-        .send()
-        .await?;
-    assert_eq!(resp.status(), reqwest::StatusCode::OK);
-    let v: serde_json::Value = resp.json().await?;
-    let result = v.get("result").expect("JSON-RPC result for preview");
-    assert!(
-        result.get("error").is_none(),
-        "preview must succeed: {:?}",
-        result.get("error")
+    // File selector preview: nothing written, compact per-op receipt returned.
+    let result = batch_call!(
+        5,
+        json!({
+            "file": spec_path.to_string_lossy(),
+            "preview": true
+        })
+    );
+    assert_ne!(
+        result.get("isError"),
+        Some(&json!(true)),
+        "file preview must succeed: {:?}",
+        result["content"]
     );
     let text = result["content"][0]
         .as_str()
@@ -368,10 +361,159 @@ async fn integration_mcp_tools_call_batch() -> Result<(), Box<dyn std::error::Er
         "preview response must say nothing was written, got: {}",
         text
     );
+    let receipts = result["operations_receipt"]
+        .as_array()
+        .expect("preview returns compact operations_receipt");
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0]["index"], json!(0));
+    assert_eq!(receipts[0]["type"], json!("edit"));
+    assert_eq!(receipts[0]["target"], json!("0"));
+    assert_eq!(result["written"], json!(false));
+    assert_eq!(
+        std::fs::read_to_string(&target)?,
+        before,
+        "preview writes nothing"
+    );
 
-    // Preview guarantee: the target file is byte-identical.
-    let after = std::fs::read_to_string(&target)?;
-    assert_eq!(before, after, "preview must never write to disk");
+    // Inline preview: same operation object shape without a temp spec file.
+    let inline_source = "def get_theme():\n    return 'inline'\n";
+    let result = batch_call!(
+        6,
+        json!({
+            "operations": [{
+                "type": "edit",
+                "file": target.to_string_lossy(),
+                "path": "0",
+                "content": inline_source
+            }],
+            "preview": true
+        })
+    );
+    assert_ne!(
+        result.get("isError"),
+        Some(&json!(true)),
+        "inline preview must succeed: {:?}",
+        result["content"]
+    );
+    let receipts = result["operations_receipt"].as_array().expect("receipts");
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0]["type"], json!("edit"));
+    assert_eq!(receipts[0]["target"], json!("0"));
+    assert_eq!(result["written"], json!(false));
+    assert_eq!(
+        std::fs::read_to_string(&target)?,
+        before,
+        "inline preview writes nothing"
+    );
+
+    // Inline apply: writes atomically and returns receipts + transactions.
+    let inline_target = dir.path().join("inline.py");
+    std::fs::write(&inline_target, "def get_theme():\n    return 'before'\n")?;
+    let result = batch_call!(
+        7,
+        json!({
+            "operations": [{
+                "type": "edit",
+                "file": inline_target.to_string_lossy(),
+                "path": "0",
+                "content": inline_source
+            }]
+        })
+    );
+    assert_ne!(
+        result.get("isError"),
+        Some(&json!(true)),
+        "inline apply must succeed: {:?}",
+        result["content"]
+    );
+    let receipts = result["operations_receipt"].as_array().expect("receipts");
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0]["index"], json!(0));
+    assert_eq!(receipts[0]["file"], json!(inline_target.to_string_lossy()));
+    assert_eq!(receipts[0]["target"], json!("0"));
+    assert!(
+        result["transaction_ids"]
+            .as_array()
+            .is_some_and(|ids| !ids.is_empty()),
+        "apply must log a transaction: {:?}",
+        result
+    );
+    assert!(std::fs::read_to_string(&inline_target)?.contains("inline"));
+
+    // Both selectors => ambiguous; null/empty => missing; wrong type =>
+    // invalid; caps => limit exceeded. None of them writes.
+    let r = batch_call!(
+        8,
+        json!({"file": spec_path.to_string_lossy(), "operations": []})
+    );
+    assert_eq!(r["isError"], json!(true));
+    assert_eq!(r["code"], json!("E_BATCH_AMBIGUOUS_INPUT"));
+    assert_eq!(r["written"], json!(false));
+
+    for args in [
+        json!({"file": ""}),
+        json!({"file": null}),
+        json!({"operations": null}),
+        json!({"operations": []}),
+    ] {
+        let r = batch_call!(9, args);
+        assert_eq!(r["isError"], json!(true), "{:?}", r["content"]);
+        assert_eq!(
+            r["code"],
+            json!("E_BATCH_MISSING_INPUT"),
+            "{args}: {:?}",
+            r["content"]
+        );
+        assert_eq!(r["written"], json!(false));
+    }
+
+    for args in [
+        json!({"file": 42}),
+        json!({"operations": {"not": "an array"}}),
+        json!({"operations": [{"type": "edit", "file": "x"}]}),
+        json!({"file": "/definitely/not/a/batch.json"}),
+    ] {
+        let r = batch_call!(10, args);
+        assert_eq!(r["isError"], json!(true), "{:?}", r["content"]);
+        assert_eq!(
+            r["code"],
+            json!("E_BATCH_INVALID_INPUT"),
+            "{args}: {:?}",
+            r["content"]
+        );
+        assert_eq!(r["written"], json!(false));
+    }
+
+    let too_many: Vec<serde_json::Value> = (0..201)
+        .map(|_| json!({"type": "delete", "file": "x", "path": "0"}))
+        .collect();
+    let r = batch_call!(11, json!({"operations": too_many}));
+    assert_eq!(r["isError"], json!(true), "{:?}", r["content"]);
+    assert_eq!(r["code"], json!("E_BATCH_LIMIT_EXCEEDED"));
+    assert_eq!(r["limits"]["max_operations"], json!(200));
+    assert_eq!(r["written"], json!(false));
+
+    // A null sibling selector is treated as absent, so the valid one works.
+    let result = batch_call!(
+        12,
+        json!({
+            "file": null,
+            "operations": [{
+                "type": "edit",
+                "file": target.to_string_lossy(),
+                "path": "0",
+                "content": inline_source
+            }],
+            "preview": true
+        })
+    );
+    assert_ne!(
+        result.get("isError"),
+        Some(&json!(true)),
+        "null file + inline operations must succeed: {:?}",
+        result["content"]
+    );
+    assert_eq!(std::fs::read_to_string(&target)?, before);
 
     // Shutdown server
     let _ = tx.send(());
@@ -1275,13 +1417,17 @@ fn integration_error_strings_carry_guidance() {
 fn integration_error_codes_documented() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let src = std::fs::read_to_string(manifest.join("src/mcp/mod.rs")).expect("mcp/mod.rs");
+    let batch_src =
+        std::fs::read_to_string(manifest.join("src/core/batch.rs")).expect("core/batch.rs");
+    let emitted_src = format!("{src}\n{batch_src}");
     let docs =
         std::fs::read_to_string(manifest.join("docs/ERROR_CODES.md")).expect("docs/ERROR_CODES.md");
 
-    // Codes emitted: every "E_..." string literal in the server source
-    // (call sites may span lines, so scan the whole text, not per line).
+    // Codes emitted: every "E_..." string literal in the server source and in
+    // the shared batch input contract (call sites may span lines, so scan the
+    // whole text, not per line).
     let mut codes_in_code: Vec<String> = Vec::new();
-    let mut rest = src.as_str();
+    let mut rest = emitted_src.as_str();
     while let Some(start) = rest.find("\"E_") {
         let tail = &rest[start + 1..];
         if let Some(end) = tail.find("\"") {
@@ -1301,7 +1447,7 @@ fn integration_error_codes_documented() {
     for code in &codes_in_code {
         assert!(
             docs.contains(&format!("`{}`", code)),
-            "code {} emitted in mcp/mod.rs but missing from docs/ERROR_CODES.md",
+            "code {} emitted in mcp/core batch source but missing from docs/ERROR_CODES.md",
             code
         );
     }
@@ -1314,7 +1460,7 @@ fn integration_error_codes_documented() {
             if let Some(end) = tail.find("`") {
                 let code = tail[..end].to_string();
                 assert!(
-                    src.contains(&format!("\"{}\"", code)),
+                    emitted_src.contains(&format!("\"{}\"", code)),
                     "docs list {} but no tool_error_code emits it",
                     code
                 );

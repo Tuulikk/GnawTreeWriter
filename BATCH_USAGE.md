@@ -14,7 +14,28 @@ All approaches share the same safety features: in-memory validation, automatic b
 ### Batch Operations (Multi-file, complex changes)
 ```bash
 gnawtreewriter batch <json_file> [--preview]
+gnawtreewriter batch --operations '<json>' [--preview]
+gnawtreewriter batch --operations - --preview < batch.json
 ```
+
+Supply EXACTLY ONE of `file` (path to a spec on disk) or `operations` (inline
+JSON). The same contract applies to the MCP `batch` tool (`file` OR
+`operations`).
+
+- Both selectors supplied -> `E_BATCH_AMBIGUOUS_INPUT`
+- Neither / null / empty (empty file path, `file: null`, `operations: null`,
+  `operations: []`, empty stdin) -> `E_BATCH_MISSING_INPUT`
+- Malformed JSON, wrong JSON type, invalid operation object or unreadable
+  file path -> `E_BATCH_INVALID_INPUT`
+- Hard caps: 200 operations and 1 MiB serialized payload ->
+  `E_BATCH_LIMIT_EXCEEDED`
+
+All operations still validate in memory atomically before any write; `--preview`
+/ `preview: true` writes nothing. Successful preview/apply responses include a
+compact per-operation `operations_receipt` (index, type, file, target,
+`lines_added`, `lines_removed`) in spec order. `--operations` accepts either a
+JSON array of operation objects (same shape as the spec's `operations` value)
+or a full batch object with `description` and `operations`.
 
 ### Quick Command (Single-file, fast edits)
 ```bash
@@ -60,10 +81,10 @@ gnawtreewriter diff-to-batch <diff_file> [--output <batch.json>] [--preview]
 }
 ```
 
-> **Naming note (2026-12-05 issue log):** the MCP `batch` tool's `file`
-> argument is the PATH to the spec file described here, while the `file`
-> key INSIDE each operation names the TARGET file to edit. Same word, two
-> roles — the tool description states the file requirement explicitly.
+> **Naming note (2026-12-05 issue log; selector update):** the `batch`
+> tool's `file` argument is the PATH to a spec file on disk (or pass inline
+> `operations`), while the `file` key INSIDE each operation names the TARGET
+> file to edit. Same word, two roles — the description states the contract.
 
 ### insert_text — anchored text splices
 
