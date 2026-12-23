@@ -247,6 +247,95 @@ pub struct NodeMatch {
     pub score: f32,
 }
 
+/// Explicit diff-transfer mode for `semantic_edit`.
+///
+/// Absent mode preserves the existing `include_diff` wire behavior. `Auto`
+/// suppresses oversized diffs; the budget is deliberately conservative because
+/// an edit receipt is useful even when the visual diff is not transferred.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SemanticDiffMode {
+    Full,
+    Compact,
+    Auto,
+}
+
+impl SemanticDiffMode {
+    pub fn parse(value: Option<&str>) -> Result<Option<Self>, String> {
+        match value {
+            None => Ok(None),
+            Some("full") => Ok(Some(Self::Full)),
+            Some("compact") => Ok(Some(Self::Compact)),
+            Some("auto") => Ok(Some(Self::Auto)),
+            Some(other) => Err(format!(
+                "invalid diff_mode {other:?} — expected \"full\", \"compact\", or \"auto\""
+            )),
+        }
+    }
+}
+
+/// Refusal classes for the optional `semantic_edit` ambiguity/confidence gate.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SemanticMatchGateError {
+    LowConfidence {
+        confidence: f32,
+        threshold: f32,
+    },
+    AmbiguousMatch {
+        confidence: f32,
+        runner_up: f32,
+        margin: f32,
+    },
+}
+
+/// The caller supplies scores, not model state, so CLI and MCP can share the
+/// exact same gate and tests do not need a model. Gates are opt-in: `None`
+/// preserves the existing behavior while defaults are calibrated from data.
+pub fn semantic_match_gate(
+    scores: &[f32],
+    min_confidence: Option<f32>,
+    ambiguity_margin: Option<f32>,
+) -> Result<(), SemanticMatchGateError> {
+    let confidence = scores.first().copied().unwrap_or(0.0);
+    if let Some(threshold) = min_confidence {
+        if confidence < threshold {
+            return Err(SemanticMatchGateError::LowConfidence {
+                confidence,
+                threshold,
+            });
+        }
+    }
+    if let Some(margin) = ambiguity_margin {
+        if let Some(&runner_up) = scores.get(1) {
+            if confidence - runner_up <= margin {
+                return Err(SemanticMatchGateError::AmbiguousMatch {
+                    confidence,
+                    runner_up,
+                    margin,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `diff_mode` overrides the older boolean; absent mode preserves it. `Auto`
+/// starts compact for large inputs. This intentionally favors a small receipt
+/// over a large unsolicited diff; the caller can still ask for `Full`.
+pub fn resolve_semantic_include_diff(
+    include_diff: bool,
+    mode: Option<SemanticDiffMode>,
+    old_len: usize,
+    new_len: usize,
+) -> bool {
+    const AUTO_COMPACT_OVER: usize = 16 * 1024;
+    match mode {
+        Some(SemanticDiffMode::Full) => true,
+        Some(SemanticDiffMode::Compact) => false,
+        Some(SemanticDiffMode::Auto) => include_diff && old_len.max(new_len) <= AUTO_COMPACT_OVER,
+        None => include_diff,
+    }
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct ImpactMatch {
     pub file_path: String,
@@ -982,6 +1071,80 @@ mod answerable_contract_tests {
             v["cosine_threshold"].as_f64().unwrap() as f32,
             SENSE_ANSWERABLE_COSINE,
             "a caller must be able to scale the same way without re-typing 0.68"
+        );
+    }
+}
+
+#[cfg(test)]
+mod semantic_edit_gate_tests {
+    use super::*;
+
+    #[test]
+    fn gates_are_opt_in() {
+        assert!(
+            semantic_match_gate(&[0.69, 0.61], None, None).is_ok(),
+            "absent thresholds preserve the existing semantic_edit behavior"
+        );
+    }
+
+    #[test]
+    fn low_confidence_refuses_without_ambiguity() {
+        let err = semantic_match_gate(&[0.69], Some(0.80), Some(0.10))
+            .expect_err("below the caller's floor must refuse");
+        assert_eq!(
+            err,
+            SemanticMatchGateError::LowConfidence {
+                confidence: 0.69,
+                threshold: 0.80
+            }
+        );
+    }
+
+    #[test]
+    fn close_candidates_refuse_at_the_configured_margin() {
+        // 0.08 apart: the incident example. A 0.05 margin passes; 0.10 refuses.
+        assert!(semantic_match_gate(&[0.69, 0.61], Some(0.50), Some(0.05)).is_ok());
+        let err = semantic_match_gate(&[0.69, 0.61], Some(0.50), Some(0.10))
+            .expect_err("close candidates must not select an implicit winner");
+        assert_eq!(
+            err,
+            SemanticMatchGateError::AmbiguousMatch {
+                confidence: 0.69,
+                runner_up: 0.61,
+                margin: 0.10
+            }
+        );
+    }
+
+    #[test]
+    fn diff_mode_overrides_the_boolean_and_auto_compacts_large_input() {
+        assert!(resolve_semantic_include_diff(
+            false,
+            Some(SemanticDiffMode::Full),
+            10,
+            10
+        ));
+        assert!(!resolve_semantic_include_diff(
+            true,
+            Some(SemanticDiffMode::Compact),
+            10,
+            10
+        ));
+        assert!(resolve_semantic_include_diff(
+            true,
+            Some(SemanticDiffMode::Auto),
+            100,
+            120
+        ));
+        assert!(!resolve_semantic_include_diff(
+            true,
+            Some(SemanticDiffMode::Auto),
+            17 * 1024,
+            18
+        ));
+        assert_eq!(
+            SemanticDiffMode::parse(Some("bogus")).expect_err("invalid mode must fail loudly"),
+            "invalid diff_mode \"bogus\" — expected \"full\", \"compact\", or \"auto\""
         );
     }
 }

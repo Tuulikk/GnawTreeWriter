@@ -884,6 +884,23 @@ enum Commands {
         narrative: Option<String>,
         #[arg(long)]
         force: bool,
+        #[arg(long)]
+        preview: bool,
+        #[arg(long)]
+        expect_name: Option<String>,
+        #[arg(long)]
+        expect_kind: Option<String>,
+        /// Optional confidence floor; omitted keeps the gate off
+        #[arg(long)]
+        min_confidence: Option<f32>,
+        /// Optional top1-top2 ambiguity margin; omitted keeps the gate off
+        #[arg(long)]
+        ambiguity_margin: Option<f32>,
+        #[arg(long, default_value_t = true)]
+        include_diff: bool,
+        /// full, compact, or auto; overrides include_diff
+        #[arg(long)]
+        diff_mode: Option<String>,
     },
     /// Find AST nodes across project files (gnaw-find)
     GnawFind {
@@ -2067,7 +2084,19 @@ impl Cli {
                 source_file,
                 narrative,
                 force,
+                preview,
+                expect_name,
+                expect_kind,
+                min_confidence,
+                ambiguity_margin,
+                include_diff,
+                diff_mode,
             } => {
+                let diff_mode = crate::llm::SemanticDiffMode::parse(diff_mode.as_deref()).map_err(
+                    |reason| {
+                        anyhow::anyhow!("{} — expected \"full\", \"compact\", or \"auto\"", reason)
+                    },
+                )?;
                 Self::handle_semantic_edit(
                     &file_path,
                     &query,
@@ -2075,6 +2104,13 @@ impl Cli {
                     source_file,
                     narrative,
                     force,
+                    preview,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    min_confidence,
+                    ambiguity_margin,
+                    include_diff,
+                    diff_mode,
                 )
                 .await?;
             }
@@ -4471,6 +4507,7 @@ fi
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn handle_semantic_edit(
         file_path: &str,
         query: &str,
@@ -4478,6 +4515,13 @@ fi
         source_file: Option<String>,
         narrative: Option<String>,
         force: bool,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        min_confidence: Option<f32>,
+        ambiguity_margin: Option<f32>,
+        include_diff: bool,
+        diff_mode: Option<crate::llm::SemanticDiffMode>,
     ) -> Result<()> {
         #[cfg(feature = "ai")]
         {
@@ -4492,43 +4536,178 @@ fi
             let response = broker.sense(query, Some(file_path)).await?;
 
             if let SenseResponse::Zoom { nodes, .. } = response {
-                if let Some(best_node) = nodes.first() {
+                if nodes.is_empty() {
+                    anyhow::bail!(
+                        "Could not find a semantic match for '{}' in {} (semantic_match: confidence 0, no candidates)",
+                        query,
+                        file_path
+                    );
+                }
+
+                // Shared with MCP so both surfaces refuse the same ambiguous /
+                // low-confidence shapes. Both gates are opt-in while defaults
+                // are calibrated from live semantic_edit data.
+                let scores: Vec<f32> = nodes.iter().take(2).map(|n| n.score).collect();
+                if let Err(gate) =
+                    crate::llm::semantic_match_gate(&scores, min_confidence, ambiguity_margin)
+                {
+                    let (code, detail) = match gate {
+                        crate::llm::SemanticMatchGateError::LowConfidence {
+                            confidence,
+                            threshold,
+                        } => (
+                            "E_SEMANTIC_LOW_CONFIDENCE",
+                            format!(
+                                "confidence {confidence:.2} is below the requested floor {threshold:.2}"
+                            ),
+                        ),
+                        crate::llm::SemanticMatchGateError::AmbiguousMatch {
+                            confidence,
+                            runner_up,
+                            margin,
+                        } => (
+                            "E_SEMANTIC_AMBIGUOUS_MATCH",
+                            format!(
+                                "top confidence {confidence:.2} is within {margin:.2} of runner-up {runner_up:.2}"
+                            ),
+                        ),
+                    };
+                    let candidates = nodes
+                        .iter()
+                        .take(5)
+                        .map(|n| format!("{} ({:.2})", n.path, n.score))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    anyhow::bail!(
+                        "semantic_edit refused before writing: {code}: {detail}. No file was written. \
+                         Candidates: {candidates}. Narrow the request with --scope (when available), use \
+                         `locate` by exact declaration name, or use `edit_node` if the path is already known."
+                    );
+                }
+
+                let best_node = &nodes[0];
+                println!(
+                    "📍 Found best match at node path: {} (score: {:.2})",
+                    best_node.path, best_node.score
+                );
+
+                let content = resolve_content(content, source_file, false)?;
+                let mut writer = GnawTreeWriter::new(file_path)?;
+                if expect_name.is_some() || expect_kind.is_some() {
+                    writer.expect_node(&best_node.path, expect_name, expect_kind)?;
+                }
+
+                let identity = writer
+                    .describe_node(&best_node.path)
+                    .map(|(_, kind, name)| (name, kind))
+                    .unwrap_or_else(|| (None, String::new()));
+                let old_node = writer.analyze().find_path(&best_node.path).cloned();
+                let old_content = writer.show_node(&best_node.path).unwrap_or_default();
+                let effective_include_diff = crate::llm::resolve_semantic_include_diff(
+                    include_diff,
+                    diff_mode,
+                    old_content.len(),
+                    content.len(),
+                );
+
+                let op = EditOperation::Edit {
+                    node_path: best_node.path.clone(),
+                    content,
+                };
+
+                if preview {
+                    let modified = writer.preview_edit(op)?;
+                    let diff = crate::core::text_edit::render_replacement_diff(
+                        &crate::core::text_edit::TextReplacement {
+                            before: writer.get_source().to_string(),
+                            after: modified.clone(),
+                            occurrences: 1,
+                            transaction_id: None,
+                            warnings: Vec::new(),
+                        },
+                    );
+                    if effective_include_diff {
+                        println!("semantic_edit preview (nothing written):\n{diff}");
+                    } else {
+                        println!(
+                            "semantic_edit preview (nothing written): {} line(s) in diff; full preview \
+                             diff omitted. Use --diff-mode full or --include-diff true to see it.",
+                            diff.lines().count()
+                        );
+                    }
                     println!(
-                        "📍 Found best match at node path: {} (score: {:.2})",
+                        "✓ semantic_match {} (confidence {:.2}); no file was written",
                         best_node.path, best_node.score
                     );
-
-                    let content = resolve_content(content, source_file, false)?;
-                    let mut writer = GnawTreeWriter::new(file_path)?;
-
-                    // Capture old state for visual diff
-                    let old_node = writer.analyze().find_path(&best_node.path).cloned();
-
-                    let op = EditOperation::Edit {
-                        node_path: best_node.path.clone(),
-                        content,
-                    };
-
-                    writer.edit(op, force)?;
-                    Self::show_visual_diff(
-                        &writer,
-                        &best_node.path,
-                        old_node.as_ref(),
-                        narrative.as_deref(),
-                    );
-                    println!("✓ Successfully edited node: {}", best_node.path);
                     return Ok(());
                 }
+
+                writer.edit(op, force)?;
+                let receipt = writer.last_edit_receipt().cloned();
+                let fresh_path = receipt
+                    .as_ref()
+                    .map(|r| r.new_node_path.clone())
+                    .unwrap_or_else(|| best_node.path.clone());
+                let fresh_writer = GnawTreeWriter::new(file_path)?;
+                let new_content = fresh_writer.show_node(&fresh_path).unwrap_or_default();
+                let (removed, added) = crate::core::text_edit::TextReplacement::line_diff_counts(
+                    &old_content,
+                    &new_content,
+                );
+
+                Self::show_visual_diff(
+                    &writer,
+                    &fresh_path,
+                    old_node.as_ref(),
+                    narrative.as_deref(),
+                );
+                println!(
+                    "✓ semantic_edit applied (txn {})\n  node_path: {}\n  name: {}\n  kind: {}\n  changed_lines: +{} / -{}\n  node_hash: {}\n  validation: semantic_gate+ast+composite",
+                    receipt
+                        .as_ref()
+                        .map(|r| r.transaction_id.clone())
+                        .unwrap_or_default(),
+                    fresh_path,
+                    identity.0.unwrap_or_default(),
+                    identity.1,
+                    added,
+                    removed,
+                    receipt
+                        .as_ref()
+                        .map(|r| r.node_content_hash.clone())
+                        .unwrap_or_default(),
+                );
+                if !effective_include_diff {
+                    println!(
+                        "Diff omitted (--diff-mode compact/auto or --include-diff false) — use \
+                         `gnawtreewriter diff` or read the file for the full diff."
+                    );
+                }
+                return Ok(());
             }
             anyhow::bail!(
-                "Could not find a semantic match for '{}' in {}",
+                "Could not find a semantic match for '{}' in {} (semantic_match: confidence 0, no candidates)",
                 query,
                 file_path
             );
         }
         #[cfg(not(feature = "ai"))]
         {
-            let _ = (file_path, query, content, source_file, narrative, force);
+            let _ = (
+                file_path,
+                query,
+                content,
+                source_file,
+                narrative,
+                force,
+                preview,
+                expect_name,
+                expect_kind,
+                min_confidence,
+                ambiguity_margin,
+                include_diff,
+                diff_mode,
+            );
             return Self::err_modernbert_disabled();
         }
     }

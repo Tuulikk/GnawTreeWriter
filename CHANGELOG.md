@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+### Added — `semantic_edit` safety gate and compact receipt (2026-12-23)
+
+`semantic_edit` now supports `preview`, `expect_name`, `expect_kind`,
+`min_confidence`, `ambiguity_margin`, `include_diff`, and `diff_mode`
+(`full` / `compact` / `auto`). The confidence and ambiguity gates are opt-in:
+omitting them preserves the previous behavior while defaults are calibrated
+from real semantic-edit data. Low-confidence and ambiguous matches refuse
+before writing and return candidates plus a route to `locate`, a narrower
+`scope`, or `edit_node`.
+
+Successful semantic edits expose a compact receipt with `ok`, matched
+node path/name/kind, changed line counts, validation, node hash, and
+transaction id. `diff_mode: "compact"` omits the diff; `"auto"` compacts
+oversized old/new payloads; `"full"` explicitly transfers the diff. MCP
+error codes `E_SEMANTIC_LOW_CONFIDENCE` and `E_SEMANTIC_AMBIGUOUS_MATCH`
+are documented in `docs/ERROR_CODES.md`.
+
 ### Changed — English core docs; capability level values renamed (2026-12-23)
 
 `AGENTS.md`, `README.md`, and the release-notes corpus are now in English.

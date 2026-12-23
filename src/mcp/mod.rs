@@ -1350,7 +1350,49 @@ pub mod mcp_server {
                         let query = validate_arg("query")?;
                         let content = validate_arg("content")?;
                         let scope = arguments.get("scope").and_then(Value::as_str);
-                        Ok(handle_semantic_edit_scoped(state, fp, query, content, scope).await)
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let min_confidence = arguments
+                            .get("min_confidence")
+                            .and_then(Value::as_f64)
+                            .map(|v| v as f32);
+                        let ambiguity_margin = arguments
+                            .get("ambiguity_margin")
+                            .and_then(Value::as_f64)
+                            .map(|v| v as f32);
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
+                        let diff_mode = crate::llm::SemanticDiffMode::parse(
+                            arguments.get("diff_mode").and_then(Value::as_str),
+                        )
+                        .map_err(|reason| {
+                            tool_error_with_data(
+                                format!("Invalid semantic_edit argument: {reason} — nothing was written."),
+                                "E_DECLARED_ARGUMENTS",
+                                json!({ "field": "diff_mode", "allowed": ["full", "compact", "auto"] }),
+                            )
+                        })?;
+                        Ok(handle_semantic_edit_scoped(
+                            state,
+                            fp,
+                            query,
+                            content,
+                            scope,
+                            preview,
+                            expect_name,
+                            expect_kind,
+                            min_confidence,
+                            ambiguity_margin,
+                            include_diff,
+                            diff_mode,
+                        )
+                        .await)
                     }
                     "batch" => {
                         let file = validate_arg("file")?;
@@ -2133,20 +2175,28 @@ pub mod mcp_server {
                 }
             }),
             json!({
-                "name": "semantic_edit",
-                "title": "Semantic Edit (GnawSense)",
-                "description": "Find a node semantically (e.g. 'the main loop') and replace its content. Perfect for surgical edits when you don't want to hunt for node paths.",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "file_path": { "type": "string" },
-                        "query": { "type": "string", "description": "Semantic description of what to edit (e.g. 'the backup initialization')" },
-                        "content": { "type": "string", "description": "The new code content" },
-                        "scope": { "type": "string", "description": "Optional node path (or declaration name) to SEARCH WITHIN — restricts matching to that subtree. USE THIS in any file with several similar functions: without it the best cosines across the whole file compete, and the top hit can be a different function that reads similarly. A scope that does not resolve is an ERROR, never a silent whole-file search." }
-                    },
-                    "required": ["file_path", "query", "content"]
-                }
-            }),
+                            "name": "semantic_edit",
+                            "title": "Semantic Edit (GnawSense)",
+                            "description": "Find a node semantically, then replace it behind explicit identity/confidence guards. The caller may require a confidence floor, refuse near-tie candidates, preview without writing, and choose a compact receipt instead of a large diff. Perfect for intent-based edits when you don't want to hunt for node paths — but `locate` + `edit_node` remains better when the exact declaration name/path is known.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "file_path": { "type": "string" },
+                                    "query": { "type": "string", "description": "Semantic description of what to edit (e.g. 'the backup initialization')" },
+                                    "content": { "type": "string", "description": "The new code content" },
+                                    "scope": { "type": "string", "description": "Optional node path (or declaration name) to SEARCH WITHIN — restricts matching to that subtree. USE THIS in any file with several similar functions: without it the best cosines across the whole file compete, and the top hit can be a different function that reads similarly. A scope that does not resolve is an ERROR, never a silent whole-file search." },
+                                    "preview": { "type": "boolean", "description": "true = validate the gated match and return the diff without writing (default false)" },
+                                    "expect_name": { "type": "string", "description": "Optional declaration-name guard for the matched node; mismatch refuses with E_PATH_STALE and writes nothing" },
+                                    "expect_kind": { "type": "string", "description": "Optional AST-kind guard for the matched node; mismatch refuses with E_PATH_STALE and writes nothing" },
+                                    "min_confidence": { "type": "number", "description": "Optional confidence floor. No hard-coded default; omitted means the gate is off. Refusal code: E_SEMANTIC_LOW_CONFIDENCE" },
+                                    "ambiguity_margin": { "type": "number", "description": "Optional top1-top2 margin. No hard-coded default; omitted means the gate is off. Refusal code: E_SEMANTIC_AMBIGUOUS_MATCH" },
+                                    "include_diff": { "type": "boolean", "description": "Include the full diff in the answer (default true; kept for wire compatibility)" },
+                                    "diff_mode": { "type": "string", "enum": ["full", "compact", "auto"], "description": "Override include_diff: full = always transfer diff, compact = receipt only, auto = compact when old/new node input is oversized. Invalid values are refused." }
+                                },
+                                "required": ["file_path", "query", "content"]
+                            }
+                        }
+            ),
             json!({
                 "name": "batch",
                 "title": "Apply batch operations atomically",
@@ -6698,7 +6748,8 @@ structured \"node\" field for the whole tree",
         }
     }
 
-    /// `semantic_edit` with an optional SCOPE (Motor2 Fynd 5).
+    /// `semantic_edit` with an optional SCOPE (Motor2 Fynd 5) and the P0-A
+    /// ambiguity/confidence gate.
     ///
     /// WHY (owner directive 2026-11-27 point 2): without a scope, every node in the
     /// file competes on cosine, so in a file with several similar functions the top
@@ -6709,12 +6760,26 @@ structured \"node\" field for the whole tree",
     ///
     /// A scope that does not resolve is an ERROR. Falling back to the whole file
     /// would be the same failure the scope exists to prevent, only quieter.
+    ///
+    /// P0-A adds the next safety layer: the caller may declare a confidence floor
+    /// and an ambiguity margin. Both are opt-in while defaults are calibrated; an
+    /// ambiguous candidate set never writes. On a confident match the caller can
+    /// preview, verify identity with `expect_name`/`expect_kind`, and choose a
+    /// compact receipt instead of a megabyte diff.
+    #[allow(clippy::too_many_arguments)]
     async fn handle_semantic_edit_scoped(
         state: Arc<AppState>,
         file_path: &str,
         query: &str,
         content: &str,
         scope: Option<&str>,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        min_confidence: Option<f32>,
+        ambiguity_margin: Option<f32>,
+        include_diff: bool,
+        diff_mode: Option<crate::llm::SemanticDiffMode>,
     ) -> Value {
         #[cfg(feature = "ai")]
         {
@@ -6762,8 +6827,6 @@ structured \"node\" field for the whole tree",
                 Ok(SenseResponse::Zoom { nodes, .. }) if !nodes.is_empty() => {
                     // Apply the scope BEFORE picking the best node: filtering the
                     // result afterwards would still have chosen the wrong winner.
-                    // Filter by REFERENCE — `NodeMatch` is not Clone, and copying it
-                    // just to pick one would be wasted work.
                     let scoped: Vec<&crate::llm::NodeMatch> = match &scope_prefix {
                         None => nodes.iter().collect(),
                         Some(prefix) => nodes
@@ -6786,6 +6849,69 @@ structured \"node\" field for the whole tree",
                             "E_SEMANTIC_NO_MATCH_IN_SCOPE",
                         );
                     }
+
+                    let scores: Vec<f32> = scoped.iter().take(2).map(|n| n.score).collect();
+                    if let Err(gate) = crate::llm::semantic_match_gate(
+                        &scores,
+                        min_confidence,
+                        ambiguity_margin,
+                    ) {
+                        let candidates: Vec<Value> = scoped
+                            .iter()
+                            .take(5)
+                            .map(|n| json!({"path": n.path, "score": n.score, "preview": n.preview}))
+                            .collect();
+                        let route_forward = json!([
+                            "narrow the request with `scope` (node path or declaration name)",
+                            "use `locate { file_path, name }` when the declaration name is exact",
+                            "use `edit_node` when you already have the node path"
+                        ]);
+                        let (code, confidence, threshold, runner_up, margin) = match gate {
+                            crate::llm::SemanticMatchGateError::LowConfidence {
+                                confidence,
+                                threshold,
+                            } => (
+                                "E_SEMANTIC_LOW_CONFIDENCE",
+                                json!(confidence),
+                                json!(threshold),
+                                json!(null),
+                                json!(null),
+                            ),
+                            crate::llm::SemanticMatchGateError::AmbiguousMatch {
+                                confidence,
+                                runner_up,
+                                margin,
+                            } => (
+                                "E_SEMANTIC_AMBIGUOUS_MATCH",
+                                json!(confidence),
+                                json!(null),
+                                json!(runner_up),
+                                json!(margin),
+                            ),
+                        };
+                        let message = format!(
+                            "semantic_edit refused before writing: {code}. No node was edited. \
+                             Pick one candidate, narrow `scope`, or switch to `locate` + \
+                             `edit_node` when the exact declaration is known."
+                        );
+                        return tool_error_with_data(
+                            message,
+                            code,
+                            json!({
+                                "semantic_match": {
+                                    "matched_path": null,
+                                    "confidence": confidence,
+                                    "threshold": threshold,
+                                    "runner_up": runner_up,
+                                    "ambiguity_margin": margin,
+                                    "candidates": candidates,
+                                },
+                                "route_forward": route_forward,
+                                "written": false,
+                            }),
+                        );
+                    }
+
                     let best_node = scoped[0];
                     let confidence = best_node.score;
                     let candidates: Vec<Value> = scoped
@@ -6793,54 +6919,21 @@ structured \"node\" field for the whole tree",
                         .take(5)
                         .map(|n| json!({"path": n.path, "score": n.score, "preview": n.preview}))
                         .collect();
-                    let summary = format!(
-                        "semantic_edit matched {} (confidence {:.2}); top candidates: {}",
-                        best_node.path,
+
+                    finish_semantic_edit(
+                        state,
+                        file_path,
+                        query,
+                        content,
+                        &best_node.path,
                         confidence,
-                        candidates
-                            .iter()
-                            .filter_map(|c| {
-                                Some(format!(
-                                    "{} ({:.2})",
-                                    c.get("path")?.as_str()?,
-                                    c.get("score")?.as_f64()?
-                                ))
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    );
-                    // Motor2 plan #19: transparency on HIT — the edit result
-                    // carries what was matched, with what confidence, and which
-                    // alternatives were considered.
-                    let mut result =
-                        handle_edit_node_internal(
-                            state,
-                            file_path,
-                            &best_node.path,
-                            content,
-                            false,
-                            None,
-                            None,
-                            true,
-                        );                    if let Some(obj) = result.as_object_mut() {
-                        obj.insert(
-                            "semantic_match".to_string(),
-                            json!({
-                                "matched_path": best_node.path,
-                                "confidence": confidence,
-                                "candidates": candidates,
-                            }),
-                        );
-                        if let Some(arr) = obj.get_mut("content").and_then(|c| c.as_array_mut()) {
-                            if let Some(Value::String(text)) =
-                                arr.first_mut().and_then(|c| c.get_mut("text"))
-                            {
-                                text.push('\n');
-                                text.push_str(&summary);
-                            }
-                        }
-                    }
-                    result
+                        candidates,
+                        preview,
+                        expect_name,
+                        expect_kind,
+                        include_diff,
+                        diff_mode,
+                    )
                 }
                 Ok(_) => {
                     // Motor2 plan #19: transparency on MISS — explicit zero
@@ -6855,7 +6948,7 @@ structured \"node\" field for the whole tree",
                     if let Some(obj) = err.as_object_mut() {
                         obj.insert(
                             "semantic_match".to_string(),
-                            json!({"confidence": 0.0, "candidates": [], "matched_path": null}),
+                            json!({"confidence": 0.0, "candidates": [], "matched_path": null, "written": false}),
                         );
                     }
                     err
@@ -6865,9 +6958,244 @@ structured \"node\" field for the whole tree",
         }
         #[cfg(not(feature = "ai"))]
         {
-            let _ = (state, file_path, query, content);
+            let _ = (
+                state,
+                file_path,
+                query,
+                content,
+                preview,
+                expect_name,
+                expect_kind,
+            );
             tool_error_code("AI features not enabled — rebuild with the AI features: cargo install --path . --features ai,mcp (README: Full power), then retry this call.".into(), "E_MODEL_UNAVAILABLE")
         }
+    }
+
+    /// Gate-checked tail of `semantic_edit`: identity checks, preview, apply,
+    /// and the compact receipt.
+    #[allow(clippy::too_many_arguments)]
+    fn finish_semantic_edit(
+        state: Arc<AppState>,
+        file_path: &str,
+        query: &str,
+        content: &str,
+        matched_path: &str,
+        confidence: f32,
+        candidates: Vec<Value>,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        include_diff: bool,
+        diff_mode: Option<crate::llm::SemanticDiffMode>,
+    ) -> Value {
+        let w = match GnawTreeWriter::new(file_path) {
+            Ok(w) => w,
+            Err(e) => {
+                return tool_error_code(
+                    format!("IO error reading {file_path}: {e}"),
+                    "E_FILE_NOT_FOUND",
+                )
+            }
+        };
+        if expect_name.is_some() || expect_kind.is_some() {
+            if let Err(e) = w.expect_node(matched_path, expect_name, expect_kind) {
+                return tool_error_with_data(
+                    format!("{e} — semantic_edit wrote nothing."),
+                    "E_PATH_STALE",
+                    json!({
+                        "semantic_match": {
+                            "matched_path": matched_path,
+                            "confidence": confidence,
+                            "candidates": candidates,
+                        },
+                        "written": false,
+                    }),
+                );
+            }
+        }
+
+        let identity = w
+            .describe_node(matched_path)
+            .map(|(_, kind, name)| (name, kind))
+            .unwrap_or_else(|| (None, String::new()));
+        let old_node = w.show_node(matched_path).unwrap_or_default();
+        let effective_include_diff = crate::llm::resolve_semantic_include_diff(
+            include_diff,
+            diff_mode,
+            old_node.len(),
+            content.len(),
+        );
+        let semantic_match = json!({
+            "matched_path": matched_path,
+            "confidence": confidence,
+            "candidates": candidates,
+        });
+
+        let op = EditOperation::Edit {
+            node_path: matched_path.to_string(),
+            content: content.to_string(),
+        };
+
+        if preview {
+            return match w.preview_edit(op) {
+                Ok(modified_source) => {
+                    let diff = generate_diff_string(w.get_source(), &modified_source);
+                    let (removed, added) =
+                        crate::core::text_edit::TextReplacement::line_diff_counts(
+                            w.get_source(),
+                            &modified_source,
+                        );
+                    tool_success(
+                        format!(
+                            "semantic_edit preview (nothing written): matched {} (confidence {:.2}); \
+                             {} line(s) removed, {} added.{}",
+                            matched_path,
+                            confidence,
+                            removed,
+                            added,
+                            if effective_include_diff {
+                                format!("\n{}", diff_for_text(&diff, 1200))
+                            } else {
+                                format!(
+                                    "\nDiff omitted ({}) — {} lines, {} bytes. Use diff_mode \"full\" \
+                                     or include_diff true for the full preview diff.",
+                                    if diff_mode == Some(crate::llm::SemanticDiffMode::Auto) {
+                                        "diff_mode auto"
+                                    } else {
+                                        "include_diff false"
+                                    },
+                                    diff.lines().count(),
+                                    diff.len()
+                                )
+                            }
+                        ),
+                        Some(json!({
+                            "ok": true,
+                            "preview": true,
+                            "written": false,
+                            "node_path": matched_path,
+                            "name": identity.0,
+                            "kind": identity.1,
+                            "changed_lines": { "added": added, "removed": removed },
+                            "validation": "semantic_gate+ast+composite",
+                            "semantic_match": semantic_match,
+                            "diff": if effective_include_diff { json!(diff) } else { json!(null) },
+                            "diff_omitted": !effective_include_diff,
+                        })),
+                    )
+                }
+                Err(e) => tool_error_with_data(
+                    format!("semantic_edit preview rejected: {e} — nothing was written."),
+                    "E_EDIT_REJECTED",
+                    json!({
+                        "semantic_match": semantic_match,
+                        "written": false,
+                    }),
+                ),
+            };
+        }
+
+        // `handle_edit_node_internal` performs the same expect guard, AST gates,
+        // duplicate checks, backup, journal, and post-write verification as the
+        // direct edit_node surface.
+        let result = handle_edit_node_internal(
+            state,
+            file_path,
+            matched_path,
+            content,
+            false,
+            expect_name,
+            expect_kind,
+            effective_include_diff,
+        );
+
+        let result_error = result
+            .get("isError")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if result_error {
+            let mut result = result;
+            if let Some(obj) = result.as_object_mut() {
+                obj.insert(
+                    "semantic_match".to_string(),
+                    json!({
+                        "matched_path": matched_path,
+                        "confidence": confidence,
+                        "candidates": candidates,
+                    }),
+                );
+                obj.insert("written".to_string(), json!(false));
+            }
+            return result;
+        }
+
+        let _new_source = std::fs::read_to_string(file_path).unwrap_or_default();
+        let new_writer = match GnawTreeWriter::new(file_path) {
+            Ok(w) => w,
+            Err(e) => {
+                return tool_error_with_data(
+                    format!("semantic_edit applied but post-write read failed: {e}"),
+                    "E_EDIT_REJECTED",
+                    json!({
+                        "semantic_match": semantic_match,
+                        "written": true,
+                    }),
+                )
+            }
+        };
+        let fresh_path = result
+            .get("new_node_path")
+            .and_then(Value::as_str)
+            .unwrap_or(matched_path)
+            .to_string();
+        let new_node = new_writer.show_node(&fresh_path).unwrap_or_default();
+        let (removed, added) =
+            crate::core::text_edit::TextReplacement::line_diff_counts(&old_node, &new_node);
+        let receipt = json!({
+            "ok": true,
+            "preview": false,
+            "written": true,
+            "node_path": fresh_path,
+            "name": identity.0,
+            "kind": identity.1,
+            "changed_lines": { "added": added, "removed": removed },
+            "validation": "semantic_gate+ast+composite",
+            "node_hash": result.get("node_content_hash").cloned().unwrap_or(json!(null)),
+            "transaction_id": result.get("transaction_id").cloned().unwrap_or(json!(null)),
+        });
+
+        let mut result = result;
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert("semantic_match".to_string(), semantic_match);
+            obj.insert("semantic_edit_receipt".to_string(), receipt.clone());
+            obj.insert("ok".to_string(), json!(true));
+            obj.insert("written".to_string(), json!(true));
+            if let Some(name) = receipt.get("name") {
+                obj.insert("name".to_string(), name.clone());
+            }
+            if let Some(kind) = receipt.get("kind") {
+                obj.insert("kind".to_string(), kind.clone());
+            }
+            obj.insert(
+                "changed_lines".to_string(),
+                receipt["changed_lines"].clone(),
+            );
+            if let Some(hash) = receipt.get("node_hash") {
+                if !hash.is_null() {
+                    obj.insert("node_hash".to_string(), hash.clone());
+                }
+            }
+        }
+        if let Some(arr) = result.get_mut("content").and_then(|c| c.as_array_mut()) {
+            if let Some(Value::String(text)) = arr.first_mut().and_then(|c| c.get_mut("text")) {
+                text.push_str(&format!(
+                    "\nsemantic_edit: query {query:?} matched {} (confidence {:.2}); \
+                     {} line(s) removed, {} added; node hash is in the receipt.",
+                    fresh_path, confidence, removed, added
+                ));
+            }
+        }
+        result
     }
 
     /// `diff`: independent verification after a write (same core as CLI
@@ -9267,6 +9595,241 @@ use get_skeleton or list_nodes to see the names that exist"
             // Empty anchor -> insert-specific Other -> catch-all preserved.
             let res = handle_quick_insert_mcp(&fp, "", "x", false, false, false, true);
             assert_eq!(code_of(&res), "E_TEXT_INSERT_REFUSED");
+        }
+    }
+
+    #[cfg(test)]
+    mod semantic_edit_p0_tests {
+        use super::*;
+
+        fn fixture(dir: &std::path::Path) -> String {
+            let fp = dir.join("semantic.rs");
+            std::fs::write(&fp, "fn alpha() -> u32 { 1 }\n").unwrap();
+            fp.to_str().unwrap().to_string()
+        }
+
+        fn alpha_path(w: &GnawTreeWriter) -> String {
+            fn find(node: &TreeNode, name: &str) -> Option<String> {
+                if node.node_type == "function_item" && node.get_name().as_deref() == Some(name) {
+                    return Some(node.path.clone());
+                }
+                node.children.iter().find_map(|c| find(c, name))
+            }
+            find(w.analyze(), "alpha").expect("alpha function must exist")
+        }
+
+        fn candidates(path: &str) -> Vec<Value> {
+            vec![json!({"path": path, "score": 0.9, "preview": "fn alpha() -> u32 { 1 }"})]
+        }
+
+        #[test]
+        fn low_confidence_gate_refuses_before_any_model_edit() {
+            // The gate is pure and shared by CLI/MCP; a refusal therefore cannot
+            // reach the writer, no matter what content was supplied.
+            let err = crate::llm::semantic_match_gate(&[0.69], Some(0.80), Some(0.10))
+                .expect_err("below the requested floor must refuse");
+            assert!(matches!(
+                err,
+                crate::llm::SemanticMatchGateError::LowConfidence {
+                    confidence: 0.69,
+                    threshold: 0.80
+                }
+            ));
+        }
+
+        #[test]
+        fn ambiguous_gate_requires_an_explicit_choice() {
+            // 0.69 vs 0.61 is the measured incident example. A 0.05 margin lets
+            // it pass; 0.10 refuses. No hard-coded default is pinned here.
+            assert!(crate::llm::semantic_match_gate(&[0.69, 0.61], Some(0.50), Some(0.05)).is_ok());
+            let err = crate::llm::semantic_match_gate(&[0.69, 0.61], Some(0.50), Some(0.10))
+                .expect_err("near-tie candidates must not select an implicit winner");
+            assert!(matches!(
+                err,
+                crate::llm::SemanticMatchGateError::AmbiguousMatch {
+                    confidence: 0.69,
+                    runner_up: 0.61,
+                    margin: 0.10
+                }
+            ));
+        }
+
+        #[test]
+        fn semantic_preview_writes_nothing_and_can_omit_the_diff() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = fixture(dir.path());
+            let before = std::fs::read_to_string(&fp).unwrap();
+            let state = Arc::new(AppState::new(None, dir.path().to_path_buf()));
+            let path = alpha_path(&GnawTreeWriter::new(&fp).unwrap());
+
+            let res = finish_semantic_edit(
+                state,
+                &fp,
+                "alpha",
+                "fn alpha() -> u32 { 2 }",
+                &path,
+                0.91,
+                candidates(&path),
+                true,
+                None,
+                None,
+                false,
+                Some(crate::llm::SemanticDiffMode::Compact),
+            );
+
+            assert!(res["isError"].is_null(), "preview must succeed: {res}");
+            assert_eq!(res["ok"], json!(true));
+            assert_eq!(res["preview"], json!(true));
+            assert_eq!(res["written"], json!(false));
+            assert_eq!(res["node_path"], json!(path));
+            assert_eq!(res["diff_omitted"], json!(true));
+            assert_eq!(
+                std::fs::read_to_string(&fp).unwrap(),
+                before,
+                "preview must leave the file byte-identical"
+            );
+        }
+
+        #[test]
+        fn semantic_apply_returns_compact_receipt_and_does_not_transfer_the_diff() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = fixture(dir.path());
+            let state = Arc::new(AppState::new(None, dir.path().to_path_buf()));
+            let path = alpha_path(&GnawTreeWriter::new(&fp).unwrap());
+
+            let res = finish_semantic_edit(
+                state,
+                &fp,
+                "alpha",
+                "fn alpha() -> u32 { 2 }",
+                &path,
+                0.91,
+                candidates(&path),
+                false,
+                Some("alpha"),
+                Some("function_item"),
+                false,
+                Some(crate::llm::SemanticDiffMode::Compact),
+            );
+
+            assert!(res["isError"].is_null(), "apply must succeed: {res}");
+            assert_eq!(res["ok"], json!(true));
+            assert_eq!(res["written"], json!(true));
+            assert_eq!(res["name"], json!("alpha"));
+            assert_eq!(res["kind"], json!("function_item"));
+            assert_eq!(res["diff_omitted"], json!(true));
+            assert!(res["diff"].is_null());
+            assert_eq!(
+                res["semantic_edit_receipt"]["validation"],
+                json!("semantic_gate+ast+composite")
+            );
+            assert!(res["semantic_edit_receipt"]["node_hash"].is_string());
+            assert!(res["semantic_edit_receipt"]["transaction_id"].is_string());
+            assert_eq!(
+                std::fs::read_to_string(&fp).unwrap(),
+                "fn alpha() -> u32 { 2 }\n",
+                "apply must write exactly the requested node content"
+            );
+        }
+
+        #[test]
+        fn full_diff_mode_still_transfers_the_diff_explicitly() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = fixture(dir.path());
+            let state = Arc::new(AppState::new(None, dir.path().to_path_buf()));
+            let path = alpha_path(&GnawTreeWriter::new(&fp).unwrap());
+
+            let res = finish_semantic_edit(
+                state,
+                &fp,
+                "alpha",
+                "fn alpha() -> u32 { 2 }",
+                &path,
+                0.91,
+                candidates(&path),
+                false,
+                None,
+                None,
+                false,
+                Some(crate::llm::SemanticDiffMode::Full),
+            );
+
+            assert!(res["isError"].is_null(), "apply must succeed: {res}");
+            assert_eq!(res["diff_omitted"], json!(false));
+            assert!(res["diff"].as_str().unwrap().contains("fn alpha"));
+        }
+
+        #[test]
+        fn expect_name_refuses_a_wrong_semantic_match() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = fixture(dir.path());
+            let before = std::fs::read_to_string(&fp).unwrap();
+            let state = Arc::new(AppState::new(None, dir.path().to_path_buf()));
+            let path = alpha_path(&GnawTreeWriter::new(&fp).unwrap());
+
+            let res = finish_semantic_edit(
+                state,
+                &fp,
+                "alpha",
+                "fn beta() -> u32 { 2 }",
+                &path,
+                0.91,
+                candidates(&path),
+                false,
+                Some("beta"),
+                None,
+                true,
+                None,
+            );
+
+            assert_eq!(res["isError"], json!(true));
+            assert_eq!(res["code"], json!("E_PATH_STALE"));
+            assert_eq!(res["written"], json!(false));
+            assert_eq!(
+                std::fs::read_to_string(&fp).unwrap(),
+                before,
+                "identity mismatch must leave the file byte-identical"
+            );
+        }
+
+        /// Live MCP-dispatch proof (where the model is installed): the wire call
+        /// goes through tools/call, schema parsing, sense, and the P0-A gate.
+        /// A huge caller floor makes the refusal deterministic; the fixture must
+        /// remain byte-identical.
+        #[tokio::test]
+        async fn mcp_dispatch_refuses_low_confidence_before_writing() {
+            let dir = tempfile::tempdir().unwrap();
+            let fp = fixture(dir.path());
+            let before = std::fs::read_to_string(&fp).unwrap();
+            let state = Arc::new(AppState::new(None, dir.path().to_path_buf()));
+            let req = JsonRpcRequest {
+                jsonrpc: Some("2.0".to_string()),
+                id: Some(json!(1)),
+                method: "tools/call".to_string(),
+                params: Some(json!({
+                    "name": "semantic_edit",
+                    "arguments": {
+                        "file_path": fp,
+                        "query": "alpha",
+                        "content": "fn alpha() -> u32 { 999 }",
+                        "min_confidence": 2.0,
+                        "ambiguity_margin": 0.10,
+                        "include_diff": false,
+                        "diff_mode": "compact"
+                    }
+                })),
+            };
+
+            let res = process_request(state, req).await.unwrap();
+            assert_eq!(res["isError"], json!(true), "must refuse: {res}");
+            assert_eq!(res["code"], json!("E_SEMANTIC_LOW_CONFIDENCE"));
+            assert_eq!(res["written"], json!(false));
+            assert!(res["semantic_match"]["candidates"].is_array());
+            assert_eq!(
+                std::fs::read_to_string(&fp).unwrap(),
+                before,
+                "MCP refusal must leave the file byte-identical"
+            );
         }
     }
 }
