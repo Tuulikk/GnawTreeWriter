@@ -802,17 +802,37 @@ pub mod mcp_server {
                             .get("max_depth")
                             .and_then(Value::as_u64)
                             .unwrap_or(2) as usize;
-                        // B3: outline (named structure) is the default;
-                        // named_only=false restores the raw dump.
+                        let depth = arguments
+                            .get("depth")
+                            .and_then(Value::as_u64)
+                            .map(|d| d as usize)
+                            .unwrap_or(max_depth);
                         let named_only = arguments
                             .get("named_only")
                             .and_then(Value::as_bool)
                             .unwrap_or(true);
-                        // Scoped skeleton (owner directive 2026-11-27): render a
-                        // subtree with depth relative to it, so a deep block is
-                        // reachable in a large file.
                         let node_path = arguments.get("node_path").and_then(Value::as_str);
-                        Ok(handle_get_skeleton(fp, max_depth, named_only, node_path))
+                        let focus = arguments.get("focus").and_then(Value::as_str);
+                        if node_path.is_some() && focus.is_some() {
+                            return Ok(tool_error_code(
+                                "get_skeleton: give EITHER `focus` OR `node_path`, not both — focus is the structured-mode name for the scoped start; nothing was read."
+                                    .to_string(),
+                                "E_DECLARED_ARGUMENTS",
+                            ));
+                        }
+                        let focus = focus.or(node_path);
+                        let json_mode = arguments
+                            .get("json")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let max_nodes = arguments
+                            .get("max_nodes")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize)
+                            .unwrap_or(crate::core::skeleton_json::DEFAULT_MAX_NODES);
+                        Ok(handle_get_skeleton(
+                            fp, depth, named_only, focus, json_mode, max_nodes,
+                        ))
                     }
                     "compress" => {
                         let fp = validate_arg("file_path")?;
@@ -1421,7 +1441,40 @@ pub mod mcp_server {
                             .get("intent")
                             .and_then(Value::as_str)
                             .unwrap_or("after");
-                        Ok(handle_semantic_insert(state, fp, anchor, content, intent).await)
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
+                        let min_confidence = arguments
+                            .get("min_confidence")
+                            .and_then(Value::as_f64)
+                            .map(|v| v as f32);
+                        let ambiguity_margin = arguments
+                            .get("ambiguity_margin")
+                            .and_then(Value::as_f64)
+                            .map(|v| v as f32);
+                        Ok(handle_semantic_insert(
+                            state,
+                            fp,
+                            anchor,
+                            content,
+                            intent,
+                            preview,
+                            expect_name,
+                            expect_kind,
+                            expect_hash,
+                            min_confidence,
+                            ambiguity_margin,
+                            include_diff,
+                        )
+                        .await)
                     }
                     "semantic_edit" => {
                         let fp = validate_arg("file_path")?;
@@ -1532,6 +1585,38 @@ pub mod mcp_server {
                         let steps =
                             arguments.get("steps").and_then(Value::as_u64).unwrap_or(1) as usize;
                         Ok(handle_redo_mcp(state, steps))
+                    }
+                    "rename_symbol" => {
+                        let fp = validate_arg("file_path")?;
+                        let np = validate_arg("node_path")?;
+                        let new_name = validate_arg("new_name")?;
+                        let recursive = arguments
+                            .get("recursive")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let preview = arguments
+                            .get("preview")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let include_diff = arguments
+                            .get("include_diff")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(true);
+                        let expect_name = arguments.get("expect_name").and_then(Value::as_str);
+                        let expect_kind = arguments.get("expect_kind").and_then(Value::as_str);
+                        let expect_hash = arguments.get("expect_hash").and_then(Value::as_str);
+                        Ok(handle_rename_symbol_mcp(
+                            state,
+                            fp,
+                            np,
+                            new_name,
+                            recursive,
+                            preview,
+                            include_diff,
+                            expect_name,
+                            expect_kind,
+                            expect_hash,
+                        ))
                     }
                     "quick_insert" => {
                         let fp = validate_arg("file_path")?;
@@ -1702,6 +1787,7 @@ pub mod mcp_server {
             "locate",
             "edit_node",
             "edit_node_patch",
+            "rename_symbol",
             "move_node",
             "insert_node",
             "preview_edit",
@@ -1825,14 +1911,18 @@ pub mod mcp_server {
             json!({
                 "name": "get_skeleton",
                 "title": "Get skeletal view (optionally scoped to one node)",
-                "description": "Hierarchical outline of a file's definitions (functions, structs, impls - Markdown: sections named by their heading text) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: node_hash (content-derived; scope node or file root), an indented tree of signatures, plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
+                "description": "Hierarchical outline of a file's definitions (functions, structs, impls - Markdown: sections named by their heading text) up to max_depth — a far smaller alternative to reading the whole file. WHEN: you need the shape of a large file without its bodies. SCOPE: pass `node_path` to render ONLY that subtree, with max_depth counted from it — this is the way to reach a deeply nested block in a large file, where an unscoped skeleton spends its 500-node budget on the file's head and never shows the node you asked about. An unknown node_path is a loud error, never a silent fallback to the whole file. RETURNS: text mode gives node_hash (content-derived; scope node or file root) plus an indented tree of signatures; json:true returns structured nodes with per-node node_hash. Plus `truncated` when the node cap was hit. Example: {\"file_path\": \"src/core/rules.rs\", \"max_depth\": 2} or {\"file_path\": \"a.rs\", \"node_path\": \"101\", \"max_depth\": 3}.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string" },
                         "max_depth": { "type": "integer" },
                         "named_only": { "type": "boolean", "description": "B3 outline (default true): named structure only — unnamed/comment/attribute siblings collapse into a count. false = raw dump" },
-                        "node_path": { "type": "string", "description": "Optional: render only the subtree rooted at this node (dot-path from list_nodes/search_nodes). Depth is relative to it, so deeply nested code is reachable. An unknown path is an error (E_NODE_NOT_FOUND), never a whole-file fallback." }
+                        "node_path": { "type": "string", "description": "Optional: render only the subtree rooted at this node (dot-path from list_nodes/search_nodes). Depth is relative to it, so deeply nested code is reachable. An unknown path is an error (E_NODE_NOT_FOUND), never a whole-file fallback." },
+                        "focus": { "type": "string", "description": "P2 focus: concrete node path or declaration name to start from (default the file root). Unknown focus is an error, never a silent whole-file fallback. Supply either focus or node_path, not both" },
+                        "depth": { "type": "integer", "description": "Depth relative to the focus/root (P2 alias; overrides max_depth when supplied)" },
+                        "json": { "type": "boolean", "description": "true = structured JSON mode: nodes [{path, node_type, name, start_line, end_line, depth, node_hash}] with stable content-derived node_hash per node, plus focus_path/node_hash/count/truncated/collapsed. Default false (text skeleton)" },
+                        "max_nodes": { "type": "integer", "description": "Cap on returned nodes in JSON mode (default 500); truncated is true when more printable nodes exist" },
                     },
                     "required": ["file_path"]
                 }
@@ -2280,14 +2370,21 @@ pub mod mcp_server {
             json!({
                 "name": "semantic_insert",
                 "title": "Semantic Insert (GnawSense)",
-                "description": "Insert code near a semantic anchor point. Use this when you know WHAT the surrounding code does, but don't know the exact path.",
+                "description": "Insert code relative to a semantic anchor resolved to a concrete AST node: anchors inside_start, inside_end, before_statement, after_statement (plus legacy after/before/inside/replace). The semantic match passes the same opt-in confidence/ambiguity gate and expect_name/expect_kind/expect_hash guards as semantic_edit; preview writes nothing; the receipt carries the unified edit fields.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "file_path": { "type": "string" },
                         "anchor_query": { "type": "string", "description": "Description of the code where you want to insert near (e.g., 'the backup initialization')" },
                         "content": { "type": "string", "description": "The new code to insert" },
-                        "intent": { "type": "string", "description": "Where to insert: 'after' (default), 'before', or 'inside'" }
+                        "intent": { "type": "string", "description": "Where to insert relative to the semantically matched anchor: inside_start | inside_end | before_statement | after_statement (legacy aliases: after (default), before, inside, replace)" },
+                        "preview": { "type": "boolean", "description": "true = resolve/validate the anchor and return the diff without writing (default false)" },
+                        "include_diff": { "type": "boolean", "description": "Default true: return the full diff in the diff field; false omits it (diff_omitted:true)" },
+                        "expect_name": { "type": "string", "description": "Guard for the concrete anchor node: expected identifier; mismatch refuses with E_PATH_STALE and writes nothing" },
+                        "expect_kind": { "type": "string", "description": "Guard for the concrete anchor node: expected tree-sitter kind; mismatch refuses with E_PATH_STALE" },
+                        "expect_hash": { "type": "string", "description": "Guard for the concrete anchor node: expected content hash (node_hash from locate/read_node); mismatch refuses with E_NODE_HASH_STALE and writes nothing" },
+                        "min_confidence": { "type": "number", "description": "Optional confidence floor (opt-in, none hard-coded); below it refuses with E_SEMANTIC_LOW_CONFIDENCE" },
+                        "ambiguity_margin": { "type": "number", "description": "Optional top1-top2 ambiguity margin (opt-in); within it refuses with E_SEMANTIC_AMBIGUOUS_MATCH" },
                     },
                     "required": ["file_path", "anchor_query", "content"]
                 }
@@ -2464,6 +2561,26 @@ pub mod mcp_server {
 
         // modernbert-only: builds the vector index satellite sense searches
         // (index_entities extracts the knowledge graph instead).
+        tools.push(json!({
+            "name": "rename_symbol",
+            "title": "Rename a symbol via the AST refactor core",
+            "description": "Rename one declared symbol (and, with recursive:true, the project's identifier nodes matching it) by editing the resolved identifier AST nodes through the normal edit gates — never text search. `preview:true` returns the diff and impact without writing; `impact` lists each changed definition/reference with file/line, plus files_changed/total_changes. Guards: expect_name/expect_kind/expect_hash protect the addressed node (E_PATH_STALE / E_NODE_HASH_STALE). Returns the unified receipt: ok, written, preview, node_path, new_node_path, node_hash, changed_lines, validation, transaction_id(s), verified, diff. Refusals carry stable codes (E_NODE_NOT_FOUND, E_DECLARED_ARGUMENTS, E_EDIT_REJECTED) and write nothing.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "file_path": { "type": "string", "description": "Path to the file containing the symbol" },
+                    "node_path": { "type": "string", "description": "Dot-path (or @anchor) of the declaration/identifier node to rename" },
+                    "new_name": { "type": "string", "description": "New identifier; must differ from the current name and contain no whitespace" },
+                    "recursive": { "type": "boolean", "description": "Also rename matching identifier nodes across the project (default false: target file only)" },
+                    "preview": { "type": "boolean", "description": "true = compute/validate the rename, return diff + impact, write nothing (default false)" },
+                    "include_diff": { "type": "boolean", "description": "Default true: return the full diff; false omits it (diff_omitted:true)" },
+                    "expect_name": { "type": "string", "description": "Stale-path guard: expected current identifier of the addressed node; mismatch refuses with E_PATH_STALE" },
+                    "expect_kind": { "type": "string", "description": "Stale-path guard: expected tree-sitter kind of the addressed node" },
+                    "expect_hash": { "type": "string", "description": "Stale-path guard: expected content hash (node_hash); mismatch refuses with E_NODE_HASH_STALE" }
+                },
+                "required": ["file_path", "node_path", "new_name"]
+            }
+        }));
         tools.push(json!({
             "name": "edit_node_patch",
             "title": "Patch a literal substring inside one node",
@@ -3485,19 +3602,86 @@ pub mod mcp_server {
         file_path: &str,
         max_depth: usize,
         named_only: bool,
-        node_path: Option<&str>,
+        focus: Option<&str>,
+        json_mode: bool,
+        max_nodes: usize,
     ) -> Value {
         match GnawTreeWriter::new_lenient(file_path) {
             Ok((w, warning)) => {
+                if json_mode {
+                    let focus_path =
+                        match crate::core::skeleton_json::resolve_focus_path(w.analyze(), focus) {
+                            Ok(p) => p,
+                            Err(msg) => {
+                                return tool_error_code(
+                                    format!("get_skeleton focus failed: {msg}"),
+                                    "E_NOT_FOUND",
+                                )
+                            }
+                        };
+                    let result = match crate::core::skeleton_json::build_skeleton_json(
+                        w.analyze(),
+                        &focus_path,
+                        max_depth,
+                        named_only,
+                        max_nodes,
+                    ) {
+                        Ok(r) => r,
+                        Err(msg) => {
+                            return tool_error_code(
+                                format!("get_skeleton JSON failed: {msg}"),
+                                "E_NODE_NOT_FOUND",
+                            )
+                        }
+                    };
+                    let mut header = format!(
+                        "Skeleton JSON of {} (focus: {}, {} node(s), depth {}{})",
+                        file_path,
+                        result.focus_path,
+                        result.count,
+                        result.depth,
+                        if result.truncated {
+                            ", truncated at max_nodes"
+                        } else {
+                            ""
+                        }
+                    );
+                    let mut payload = serde_json::to_value(&result).unwrap_or_else(|_| json!({}));
+                    if let Some(wn) = &warning {
+                        header = format!(
+                            "⚠ PARTIAL PARSE: syntax error at line {} col {} — skeleton JSON may be incomplete\n{}",
+                            wn.line, wn.column, header
+                        );
+                        if let Some(obj) = payload.as_object_mut() {
+                            obj.insert(
+                                "syntax_warning".to_string(),
+                                json!({"line": wn.line, "column": wn.column, "message": wn.message}),
+                            );
+                        }
+                    }
+                    return tool_success(header, Some(payload));
+                }
                 // SCOPED MODE (owner directive 2026-11-27; Motor2 Fynd 1+2):
-                // when a node_path is given, render THAT subtree with depth
+                // when a focus/node_path is given, render THAT subtree with depth
                 // relative to it. Without this, the 500-node cap is consumed by
                 // the file's head and a deeply nested block is unreachable at
                 // any max_depth — the agent guessed seven paths instead of one.
-                if let Some(np) = node_path {
+                if let Some(fp) = focus {
+                    let resolved = match crate::core::skeleton_json::resolve_focus_path(
+                        w.analyze(),
+                        Some(fp),
+                    ) {
+                        Ok(p) => p,
+                        Err(msg) => {
+                            return tool_error_code(
+                                format!("get_skeleton focus failed: {msg}"),
+                                "E_NOT_FOUND",
+                            )
+                        }
+                    };
                     return match crate::core::skeleton_subtree(
                         w.analyze(),
-                        np,
+                        &resolved,
                         max_depth,
                         named_only,
                     ) {
@@ -3509,7 +3693,7 @@ pub mod mcp_server {
                                 label,
                                 count,
                                 if truncated {
-                                    ", truncated at 500 — narrow with a deeper node_path or raise max_depth"
+                                    ", truncated at 500 — narrow with a deeper focus or raise max_depth"
                                 } else {
                                     ""
                                 },
@@ -3527,8 +3711,8 @@ pub mod mcp_server {
                                 "truncated": truncated,
                                 "named_only": named_only,
                                 "collapsed": collapsed,
-                                "scope_node_path": np,
-                                "node_hash": w.node_hash(np),
+                                "scope_node_path": resolved,
+                                "node_hash": w.node_hash(&resolved),
                             });
                             if let Some(wn) = &warning {
                                 if let Some(obj) = payload.as_object_mut() {
@@ -3543,9 +3727,9 @@ pub mod mcp_server {
                         Err(e) => tool_error_code(
                             format!(
                                 "get_skeleton scope failed: {e} — this is a LOUD error on \
-                                 purpose: an unknown node_path must never silently fall back \
-                                 to the whole file (that is how a scoped request becomes an \
-                                 unscoped dump the caller cannot detect)."
+                                 purpose: an unknown focal node_path must never silently fall \
+                                 back to the whole file (that is how a scoped request becomes \
+                                 an unscoped dump the caller cannot detect)."
                             ),
                             "E_NODE_NOT_FOUND",
                         ),
@@ -3577,17 +3761,6 @@ or list_nodes for a flat index of this file.",
                     count,
                     if truncated { ", truncated at 500 — raise max_depth only after list_nodes" } else { "" },
                     if named_only && collapsed > 0 {
-                        // NAME THE RECOVERY PATH, NOT ONLY THE COUNT.
-                        //
-                        // Measured 2026-11-29, reported independently by GnawRelay
-                        // and Motor2: the header said "N node(s) collapsed
-                        // (named_only=true)" and stopped. A reader — especially a
-                        // small model — concluded the hidden nodes were
-                        // UNAVAILABLE and fell back to plain text editing. They
-                        // were never unavailable: search_nodes finds them by
-                        // content, locate by name or line, and read_node reads
-                        // any of them by path. The header now says so, because the
-                        // reader who needs it is reading THIS line.
                         format!(
                             " — {} unnamed/comment/attribute node(s) collapsed. \
                              NOT hidden: reach them with search_nodes {{pattern}}, \
@@ -3604,7 +3777,8 @@ or list_nodes for a flat index of this file.",
                     "nodes": count,
                     "truncated": truncated,
                     "named_only": named_only,
-                    "collapsed": collapsed, "node_hash": crate::core::transaction_log::calculate_content_hash(&w.analyze().content)
+                    "collapsed": collapsed,
+                    "node_hash": crate::core::transaction_log::calculate_content_hash(&w.analyze().content)
                 });
                 if let Some(wn) = &warning {
                     header = format!(
@@ -5484,7 +5658,7 @@ structured \"node\" field for the whole tree",
                         "inserted": rep.occurrences,
                         "changed": rep.changed(),
                         "transaction_id": rep.transaction_id,
-                        "preview": preview,
+                        "preview": preview, "ok": true, "written": !preview, "validation": "text+syntax+duplicate_definitions", "node_path": null, "node_hash": null, "changed_lines": { "added": rep.lines_added(), "removed": rep.lines_removed() }, "verified": !preview,
                         "diff": diff,
                     })),
                 )
@@ -5586,7 +5760,7 @@ structured \"node\" field for the whole tree",
                         "lines_added": added,
                         "bytes_changed": delta,
                         "transaction_id": rep.transaction_id,
-                        "preview": preview,
+                        "preview": preview, "ok": true, "written": !preview, "validation": "text+syntax+duplicate_definitions", "node_path": null, "node_hash": null, "changed_lines": { "added": added, "removed": removed }, "verified": !preview,
                         "diff": diff,
                         "navigation": navigation,
                         "usage_hint": usage_hint,
@@ -5629,7 +5803,7 @@ structured \"node\" field for the whole tree",
                             text
                         ),
                         Some(json!({
-                            "written": false,
+                            "written": false, "preview": true, "ok": true, "validation": "preview", "node_path": null, "node_hash": null, "transaction_id": null, "changed_lines": { "added": receipts.iter().map(|r| r.lines_added).sum::<usize>(), "removed": receipts.iter().map(|r| r.lines_removed).sum::<usize>() },
                             "operations_receipt": receipts,
                         })),
                     )
@@ -5651,7 +5825,7 @@ structured \"node\" field for the whole tree",
                 Ok(()) => {
                     let receipts = batch.op_receipts.borrow().clone();
                     let mut data = json!({
-                        "transaction_ids": batch.transaction_ids.borrow().clone(),
+                        "transaction_ids": batch.transaction_ids.borrow().clone(), "ok": true, "preview": false, "written": true, "validation": "ast+duplicate_definitions+atomic", "node_path": null, "node_hash": null, "transaction_id": batch.transaction_ids.borrow().first().cloned(), "changed_lines": { "added": receipts.iter().map(|r| r.lines_added).sum::<usize>(), "removed": receipts.iter().map(|r| r.lines_removed).sum::<usize>() },
                         "operations_receipt": receipts,
                     });
                     let impacts = batch.impacts.borrow().clone();
@@ -6959,16 +7133,35 @@ structured \"node\" field for the whole tree",
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn handle_semantic_insert(
         state: Arc<AppState>,
         file_path: &str,
         anchor_query: &str,
         content: &str,
         intent: &str,
+        preview: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+        min_confidence: Option<f32>,
+        ambiguity_margin: Option<f32>,
+        include_diff: bool,
     ) -> Value {
         #[cfg(feature = "ai")]
         {
+            use crate::core::insert_anchor::{
+                execute_insert_anchor, AnchorResolveError, InsertAnchorKind,
+            };
             use crate::llm::GnawSenseBroker;
+            if InsertAnchorKind::parse(intent).is_none() {
+                return tool_error_code(
+                    format!(
+                        "semantic_insert refused before writing: E_DECLARED_ARGUMENTS: unsupported intent {intent:?} — supported: inside_start, inside_end, before_statement, after_statement (legacy aliases: after, before, inside, replace); nothing was written."
+                    ),
+                    "E_DECLARED_ARGUMENTS",
+                );
+            }
             let broker = match GnawSenseBroker::new(&state.project_root) {
                 Ok(b) => b,
                 Err(e) => return tool_error_code(format!("Semantic model init failed: {} — run `gnawtreewriter ai setup` to fetch models (ai status shows what is installed), then retry", e), "E_MODEL_UNAVAILABLE"),
@@ -6977,56 +7170,193 @@ structured \"node\" field for the whole tree",
             match broker.propose_edit(anchor_query, file_path, intent).await {
                 Ok(proposal) => {
                     bump_duplex_metric(&state.project_root, "proposed");
+                    let semantic_match = json!({
+                        "matched_path": proposal.anchor_path,
+                        "confidence": proposal.confidence,
+                        "candidates": proposal.candidates,
+                    });
+                    let scores: Vec<f32> = proposal
+                        .candidates
+                        .iter()
+                        .take(2)
+                        .map(|c| c.score)
+                        .collect();
+                    if let Err(gate) =
+                        crate::llm::semantic_match_gate(&scores, min_confidence, ambiguity_margin)
+                    {
+                        bump_duplex_metric(&state.project_root, "rejected");
+                        let (code, confidence, threshold, runner_up, margin) = match gate {
+                            crate::llm::SemanticMatchGateError::LowConfidence {
+                                confidence,
+                                threshold,
+                            } => (
+                                "E_SEMANTIC_LOW_CONFIDENCE",
+                                json!(confidence),
+                                json!(threshold),
+                                json!(null),
+                                json!(null),
+                            ),
+                            crate::llm::SemanticMatchGateError::AmbiguousMatch {
+                                confidence,
+                                runner_up,
+                                margin,
+                            } => (
+                                "E_SEMANTIC_AMBIGUOUS_MATCH",
+                                json!(confidence),
+                                json!(null),
+                                json!(runner_up),
+                                json!(margin),
+                            ),
+                        };
+                        return tool_error_with_data(
+                            format!(
+                                "semantic_insert refused before writing: {code}. No anchor was inserted. \
+                                 Pick a candidate, make the anchor query more specific, or pin the anchor \
+                                 with expect_name/expect_kind/expect_hash."
+                            ),
+                            code,
+                            json!({
+                                "semantic_match": {
+                                    "matched_path": null,
+                                    "confidence": confidence,
+                                    "threshold": threshold,
+                                    "runner_up": runner_up,
+                                    "ambiguity_margin": margin,
+                                    "candidates": semantic_match["candidates"],
+                                },
+                                "anchor_query": anchor_query,
+                                "route_forward": [
+                                    "use `locate` + `insert_node` when the exact anchor node is known",
+                                    "make the anchor query more specific, or set min_confidence/ambiguity_margin explicitly",
+                                    "use `insert_node` with an explicit parent_path/after_node instead"
+                                ],
+                                "written": false,
+                            }),
+                        );
+                    }
+
                     let mut writer = match GnawTreeWriter::new(file_path) {
                         Ok(w) => w,
                         Err(e) => return open_error(file_path, &e),
                     };
-                    let transparency = json!({
-                        "anchor_path": proposal.anchor_path,
-                        "confidence": proposal.confidence,
-                        "parent_path": proposal.parent_path,
-                        "position": proposal.position,
-                    });
-                    let op = EditOperation::Insert {
-                        parent_path: proposal.parent_path,
-                        position: proposal.position,
-                        content: content.to_string(),
-                    };
-                    match writer.edit(op, false) {
-                        Ok(_) => {
-                            bump_duplex_metric(&state.project_root, "validated");
-                            bump_duplex_metric(&state.project_root, "applied");
-                            let pulse = generate_pulse(state, file_path, &proposal.anchor_path);
-                            tool_success_with_pulse(
-                                format!(
-                                    "Successfully inserted code near anchor '{}' (confidence: {:.2})",
-                                    proposal.anchor_path, proposal.confidence
-                                ),
-                                // Motor2 plan #19: structured transparency
-                                // alongside the human line (fields captured
-                                // before parent_path moved into the op) +
-                                // Phase 10 write receipt.
-                                Some({
-                                    let mut payload = transparency;
-                                    payload["transaction_id"] =
-                                        serde_json::json!(writer.last_transaction_id());
-                                    payload
-                                }),
-                                pulse,
-                            )
-                        }
-                        Err(e) => {
+                    let exec = match execute_insert_anchor(
+                        &mut writer,
+                        &proposal.anchor_path,
+                        intent,
+                        content,
+                        preview,
+                        expect_name,
+                        expect_kind,
+                        expect_hash,
+                    ) {
+                        Ok(exec) => exec,
+                        Err(err) => {
                             bump_duplex_metric(&state.project_root, "rejected");
-                            tool_error_code(format!("sense failed: {} — `gnawtreewriter ai status` checks the model; on repeat fall back to search_nodes/grep and log it in GTW_MCP_ISSUE_LOG.md", e), "E_SEMANTIC_SEARCH_FAILED")
+                            let code = err.code();
+                            let mut value = match &err {
+                                AnchorResolveError::Expectation(e) => expect_error_value(e),
+                                AnchorResolveError::EditRejected { message, verdict } => {
+                                    let mut data = json!({
+                                        "anchor_query": anchor_query,
+                                        "written": false,
+                                    });
+                                    if let Some(v) = verdict {
+                                        data["edit_verdict"] = v.clone();
+                                    }
+                                    tool_error_with_data(
+                                        format!("semantic_insert rejected: {message} — nothing was written."),
+                                        "E_EDIT_REJECTED",
+                                        data,
+                                    )
+                                }
+                                _ => tool_error_with_data(
+                                    format!("semantic_insert refused before writing: {err}"),
+                                    code,
+                                    json!({"anchor_query": anchor_query, "written": false}),
+                                ),
+                            };
+                            if let Some(obj) = value.as_object_mut() {
+                                obj.insert("semantic_match".to_string(), semantic_match.clone());
+                                obj.insert("written".to_string(), json!(false));
+                            }
+                            return value;
                         }
+                    };
+                    let diff = generate_diff_string(&exec.before_source, &exec.after_source);
+                    let payload = json!({
+                        "ok": true,
+                        "preview": exec.preview,
+                        "written": exec.written,
+                        "node_path": exec.node_path,
+                        "anchor_path": exec.anchor_path,
+                        "anchor_kind": exec.anchor_kind,
+                        "operation": exec.operation,
+                        "parent_path": exec.parent_path,
+                        "position": exec.position,
+                        "new_node_path": if exec.new_node_path.is_empty() { json!(null) } else { json!(exec.new_node_path) },
+                        "node_hash": if exec.node_hash.is_empty() { json!(null) } else { json!(exec.node_hash) },
+                        "node_content_hash": if exec.node_hash.is_empty() { json!(null) } else { json!(exec.node_hash) },
+                        "changed_lines": { "added": exec.changed_added, "removed": exec.changed_removed },
+                        "validation": exec.validation,
+                        "transaction_id": exec.transaction_id,
+                        "verified": exec.verified,
+                        "bytes_changed": exec.bytes_changed,
+                        "preexisting_duplicates": exec.preexisting_duplicates,
+                        "diff": if include_diff { json!(diff) } else { json!(null) },
+                        "diff_omitted": !include_diff,
+                        "semantic_match": semantic_match,
+                    });
+                    let diff_text = if include_diff {
+                        diff_for_text(&diff, 1200)
+                    } else {
+                        format!(
+                            "Diff omitted (include_diff:false) — {} line(s) changed.",
+                            exec.changed_added + exec.changed_removed
+                        )
+                    };
+                    if exec.preview {
+                        return tool_success(
+                            format!(
+                                "semantic_insert preview (nothing written): {} via {} anchor {} (confidence {:.2}).\n{}",
+                                exec.anchor_kind, exec.operation, exec.anchor_path, proposal.confidence, diff_text
+                            ),
+                            Some(payload),
+                        );
                     }
+                    bump_duplex_metric(&state.project_root, "validated");
+                    bump_duplex_metric(&state.project_root, "applied");
+                    let pulse = generate_pulse(state, file_path, &exec.new_node_path);
+                    attach_impact(
+                        tool_success_with_pulse(
+                            format!(
+                                "semantic_insert applied: {} via {} anchor {} (confidence {:.2}); {} line(s) removed, {} added.\n{}",
+                                exec.anchor_kind, exec.operation, exec.anchor_path, proposal.confidence, exec.changed_removed, exec.changed_added, diff_text
+                            ),
+                            Some(payload),
+                            pulse,
+                        ),
+                        &writer,
+                    )
                 }
-                Err(e) => tool_error_code(format!("sense failed: {} — `gnawtreewriter ai status` checks the model; on repeat fall back to search_nodes/grep and log it in GTW_MCP_ISSUE_LOG.md", e), "E_MODEL_UNAVAILABLE"),
+                Err(e) => tool_error_code(format!("sense failed: {} — `gnawtreewriter ai status` checks the model; on repeat fall back to search_nodes/grep and log it in GTW_MCP_ISSUE_LOG.md", e), "E_SEMANTIC_SEARCH_FAILED"),
             }
         }
         #[cfg(not(feature = "ai"))]
         {
-            let _ = (state, file_path, anchor_query, content, intent);
+            let _ = (
+                state,
+                file_path,
+                anchor_query,
+                content,
+                intent,
+                preview,
+                expect_name,
+                expect_kind,
+                expect_hash,
+                min_confidence,
+                ambiguity_margin,
+                include_diff,
+            );
             tool_error_code("AI features not enabled — rebuild with the AI features: cargo install --path . --features ai,mcp (README: Full power), then retry this call.".into(), "E_MODEL_UNAVAILABLE")
         }
     }
@@ -7360,7 +7690,7 @@ structured \"node\" field for the whole tree",
                             "kind": identity.1,
                             "changed_lines": { "added": added, "removed": removed },
                             "validation": "semantic_gate+ast+composite",
-                            "semantic_match": semantic_match,
+                            "semantic_match": semantic_match, "node_hash": null, "transaction_id": null, "verified": false,
                             "diff": if effective_include_diff { json!(diff) } else { json!(null) },
                             "diff_omitted": !effective_include_diff,
                         })),
@@ -7453,6 +7783,13 @@ structured \"node\" field for the whole tree",
             obj.insert("semantic_edit_receipt".to_string(), receipt.clone());
             obj.insert("ok".to_string(), json!(true));
             obj.insert("written".to_string(), json!(true));
+            obj.insert("node_path".to_string(), json!(fresh_path.clone()));
+            obj.insert("validation".to_string(), receipt["validation"].clone());
+            obj.insert(
+                "transaction_id".to_string(),
+                receipt["transaction_id"].clone(),
+            );
+            obj.insert("verified".to_string(), json!(true));
             if let Some(name) = receipt.get("name") {
                 obj.insert("name".to_string(), name.clone());
             }
@@ -8178,7 +8515,7 @@ use get_skeleton or list_nodes to see the names that exist"
                             "transaction_id": w.last_transaction_id(),
                             "verified": receipt.as_ref().map(|r| r.verified).unwrap_or(false),
                             "bytes_changed": receipt.as_ref().map(|r| r.bytes_changed).unwrap_or(0),
-                            "new_node_path": receipt.as_ref().map(|r| r.new_node_path.clone()).unwrap_or_default(),
+                            "new_node_path": receipt.as_ref().map(|r| r.new_node_path.clone()).unwrap_or_default(), "node_path": node_path,
                             "node_content_hash": receipt.as_ref().map(|r| r.node_content_hash.clone()).unwrap_or_default(), "node_hash": receipt.as_ref().map(|r| r.node_content_hash.clone()).unwrap_or_default(), "ok": true, "written": true, "preview": false, "changed_lines": { "added": crate::core::text_edit::TextReplacement::line_diff_counts(&old_source, &new_source_loaded).1, "removed": crate::core::text_edit::TextReplacement::line_diff_counts(&old_source, &new_source_loaded).0 }, "validation": "ast+duplicate_definitions"
                         })),
                         pulse,
@@ -10475,6 +10812,123 @@ use get_skeleton or list_nodes to see the names that exist"
                     }),
                 ),
             }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn handle_rename_symbol_mcp(
+        state: Arc<AppState>,
+        file_path: &str,
+        node_path: &str,
+        new_name: &str,
+        recursive: bool,
+        preview: bool,
+        include_diff: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+    ) -> Value {
+        use crate::core::gnaw_refactor::{rename_symbol, RenameSymbolError};
+        match rename_symbol(
+            file_path,
+            node_path,
+            new_name,
+            recursive,
+            preview,
+            expect_name,
+            expect_kind,
+            expect_hash,
+        ) {
+            Ok(res) => {
+                let diff = res.diff.clone();
+                let changed_total = res.changed_lines.added + res.changed_lines.removed;
+                let diff_text = if include_diff {
+                    diff_for_text(&diff, 1200)
+                } else {
+                    format!("Diff omitted (include_diff:false) — {changed_total} changed line(s).")
+                };
+                let preview_text = format!(
+                        "rename_symbol preview (nothing written): {} → {} ({} change(s) in {} file(s)).\n{}",
+                        res.old_name, res.new_name, res.total_changes, res.files_changed, diff_text
+                    );
+                let apply_text = format!(
+                    "Renamed symbol {} → {} ({} change(s) in {} file(s); transactions {}).\n{}",
+                    res.old_name,
+                    res.new_name,
+                    res.total_changes,
+                    res.files_changed,
+                    res.transaction_ids.join(", "),
+                    diff_text
+                );
+                let payload = json!({
+                    "ok": res.ok,
+                    "kind": res.kind,
+                    "preview": res.preview,
+                    "written": res.written,
+                    "node_path": res.node_path,
+                    "new_node_path": res.new_node_path,
+                    "node_hash": res.node_hash,
+                    "node_content_hash": res.node_hash,
+                    "old_name": res.old_name,
+                    "new_name": res.new_name,
+                    "changed_lines": res.changed_lines,
+                    "validation": res.validation,
+                    "transaction_id": res.transaction_id,
+                    "transaction_ids": res.transaction_ids,
+                    "verified": res.verified,
+                    "files_changed": res.files_changed,
+                    "total_changes": res.total_changes,
+                    "changes": res.changes,
+                    "impact": res.impact,
+                    "diff": if include_diff { json!(diff) } else { json!(null) },
+                    "diff_omitted": !include_diff,
+                    "preexisting_duplicates": res.preexisting_duplicates,
+                });
+                if res.preview {
+                    return tool_success(preview_text, Some(payload));
+                }
+                bump_duplex_metric(&state.project_root, "validated");
+                bump_duplex_metric(&state.project_root, "applied");
+                let pulse = generate_pulse(state, file_path, &res.new_node_path);
+                let value = tool_success_with_pulse(apply_text, Some(payload), pulse);
+                match GnawTreeWriter::new(file_path) {
+                    Ok(w) => attach_impact(value, &w),
+                    Err(_) => value,
+                }
+            }
+            Err(err) => {
+                bump_duplex_metric(&state.project_root, "rejected");
+                match err {
+                        RenameSymbolError::Expectation(e) => expect_error_value(&e),
+                        RenameSymbolError::EditRejected { message, verdict } => {
+                            let mut data = json!({"node_path": node_path, "written": false});
+                            if let Some(v) = verdict {
+                                data["edit_verdict"] = v;
+                            }
+                            tool_error_with_data(
+                                format!("rename_symbol rejected: {message} — nothing was written."),
+                                "E_EDIT_REJECTED",
+                                data,
+                            )
+                        }
+                        RenameSymbolError::NodeNotFound(path) => tool_error_with_data(
+                            format!(
+                                "node path {path:?} did not resolve — re-run locate/list_nodes for a fresh path; nothing was renamed."
+                            ),
+                            "E_NODE_NOT_FOUND",
+                            json!({"node_path": path, "written": false}),
+                        ),
+                        RenameSymbolError::InvalidRequest(msg) => tool_error_with_data(
+                            msg.to_string(),
+                            "E_DECLARED_ARGUMENTS",
+                            json!({"node_path": node_path, "written": false}),
+                        ),
+                        RenameSymbolError::Io(msg) => tool_error_with_data(
+                            format!("{msg} — check file_path exists and is a supported source file"),
+                            "E_FILE_NOT_FOUND",
+                            json!({"node_path": node_path, "written": false}),
+                        ),
+                    }
+            }
+        }
     }
 }
 

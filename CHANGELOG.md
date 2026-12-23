@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+### Added — P2: semantic anchors, rename_symbol, structured skeleton JSON and unified receipts (2026-12-24)
+
+`semantic_insert` now accepts four concrete anchor kinds — `inside_start`,
+`inside_end`, `before_statement`, `after_statement` (plus legacy aliases) — and
+resolves each to a concrete AST node path/operation through
+`core::insert_anchor`. The resolved placement goes through the normal edit
+gates; the semantic match passes the same opt-in `min_confidence` /
+`ambiguity_margin` gate and `expect_name`/`expect_kind`/`expect_hash` guards as
+`semantic_edit`, and preview writes nothing. `rename_symbol` (MCP tool + CLI
+`rename-symbol`) exposes the existing AST refactor core with `preview` and an
+`impact` list of definition/reference changes; it edits identifier AST nodes
+through the validation path and accepts the same expect guards. `get_skeleton`
+gains a structured JSON mode (`json:true`, CLI `--json`): `focus`, `depth`,
+`max_nodes` and a stable content-derived `node_hash` per returned node. All
+edit tools now return the unified receipt fields (`ok`, `validation`,
+`node_path`, `node_hash`, `changed_lines`, `transaction_id`, plus `written`,
+`preview`, `verified`, `diff` where applicable); refusals carry stable
+machine codes and next-step guidance. MCP schemas, `GTW_INSTRUCTIONS.md`
+(52 tools) and tests were updated.
+
 ### Added — stable node handles and receipt parity for delete/move (2026-12-23)
 
 `locate`, `read_node` and `get_skeleton` now return a content-derived

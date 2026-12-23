@@ -364,6 +364,7 @@ pub mod index_relations;
 pub mod index_relations_minimal_test {
     pub use super::index_relations::expand_import_targets_for_test;
 }
+pub mod insert_anchor;
 pub mod inspect;
 pub mod label_manager;
 pub mod macro_dispatcher;
@@ -376,6 +377,7 @@ pub mod restoration_engine;
 pub mod rules;
 pub mod scaffold;
 pub mod secrets;
+pub mod skeleton_json;
 pub mod state;
 pub mod state_head;
 pub mod stats;

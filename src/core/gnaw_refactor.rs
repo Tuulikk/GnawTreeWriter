@@ -1,10 +1,10 @@
 //! gnaw-refactor: Automated code refactoring
 
 use crate::core::file_walker::walk_source_files_filtered;
+use crate::core::EditOperation;
 use crate::{GnawTreeWriter, TreeNode};
 use anyhow::Result;
 use serde::Serialize;
-use std::collections::HashSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum RefactorKind {
@@ -42,7 +42,7 @@ pub struct RefactorResult {
     pub summary: RefactorSummary,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Change {
     pub file: String,
     pub line: usize,
@@ -72,7 +72,23 @@ pub fn refactor(
     match kind {
         RefactorKind::Rename => {
             let target = new_name.ok_or_else(|| anyhow::anyhow!("new_name required for rename"))?;
-            rename_symbol(file_path, node_path, target, recursive, preview)
+            let result = rename_symbol(
+                file_path, node_path, target, recursive, preview, None, None, None,
+            )
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            Ok(RefactorResult {
+                kind: "rename".to_string(),
+                success: result.ok,
+                target_file: file_path.to_string(),
+                target_path: result.node_path,
+                changes: result.changes,
+                summary: RefactorSummary {
+                    files_changed: result.files_changed,
+                    total_changes: result.total_changes,
+                    new_function_name: Some(result.new_name),
+                    new_location: None,
+                },
+            })
         }
         RefactorKind::Extract => {
             let new_func_name =
@@ -92,95 +108,386 @@ pub fn refactor(
     }
 }
 
-fn rename_symbol(
+#[allow(clippy::too_many_arguments)]
+pub fn rename_symbol(
     file_path: &str,
     node_path: &str,
     new_name: &str,
     recursive: bool,
-    _preview: bool,
-) -> Result<RefactorResult> {
-    let writer = GnawTreeWriter::new(file_path)?;
-    let tree = writer.analyze();
-
-    let target = tree
-        .find_path(node_path)
-        .ok_or_else(|| anyhow::anyhow!("Node not found at path: {}", node_path))?;
-
-    let old_name = target.get_name().unwrap_or_else(|| "unnamed".to_string());
-    let mut changes = Vec::new();
-
-    // Rename in current file
-    changes.push(Change {
-        file: file_path.to_string(),
-        line: target.start_line,
-        old_name: old_name.clone(),
-        new_name: new_name.to_string(),
-        change_type: "definition".to_string(),
-    });
-
-    // If recursive, find all references in project
-    if recursive {
-        let project_changes = find_and_rename_references(&old_name, new_name)?;
-        changes.extend(project_changes);
+    preview: bool,
+    expect_name: Option<&str>,
+    expect_kind: Option<&str>,
+    expect_hash: Option<&str>,
+) -> Result<RenameSymbolResult, RenameSymbolError> {
+    let writer = GnawTreeWriter::new(file_path).map_err(|e| {
+        let msg = e.to_string();
+        if msg.contains("Syntax error") || msg.contains("Failed to parse") {
+            RenameSymbolError::InvalidRequest(format!("file {file_path:?} does not parse: {msg}"))
+        } else {
+            RenameSymbolError::Io(msg)
+        }
+    })?;
+    let (resolved_path, kind, name_opt) = writer
+        .describe_node(node_path)
+        .ok_or_else(|| RenameSymbolError::NodeNotFound(node_path.to_string()))?;
+    writer.expect_node_with_hash(&resolved_path, expect_name, expect_kind, expect_hash)?;
+    let old_name = name_opt.ok_or_else(|| {
+        RenameSymbolError::InvalidRequest(format!(
+            "node {resolved_path} ({kind}) has no name to rename — address a named declaration or identifier node"
+        ))
+    })?;
+    if new_name.is_empty() || new_name.chars().any(|c| c.is_whitespace()) {
+        return Err(RenameSymbolError::InvalidRequest(
+            "new_name must be a non-empty single identifier/token without whitespace".to_string(),
+        ));
     }
+    if new_name == old_name {
+        return Err(RenameSymbolError::InvalidRequest(
+            "new_name equals the current node name — nothing to rename".to_string(),
+        ));
+    }
+    let (target_start, target_end) = {
+        let tree = writer.analyze();
+        let target = tree
+            .find_path(&resolved_path)
+            .ok_or_else(|| RenameSymbolError::NodeNotFound(resolved_path.clone()))?;
+        (target.start_line, target.end_line)
+    };
 
-    let total_changes = changes.len();
-    let files_changed = changes
-        .iter()
-        .map(|c| c.file.clone())
-        .collect::<HashSet<_>>()
-        .len();
+    let files: Vec<String> = if recursive {
+        let root = crate::core::find_project_root(std::path::Path::new(file_path));
+        let mut list = vec![file_path.to_string()];
+        for p in walk_source_files_filtered(
+            &root,
+            &[
+                "rs", "py", "js", "ts", "tsx", "jsx", "java", "go", "c", "cpp", "php",
+            ],
+        ) {
+            let s = p.to_string_lossy().to_string();
+            if !list.contains(&s) {
+                list.push(s);
+            }
+        }
+        list
+    } else {
+        vec![file_path.to_string()]
+    };
 
-    Ok(RefactorResult {
-        kind: "rename".to_string(),
-        success: true,
-        target_file: file_path.to_string(),
-        target_path: node_path.to_string(),
-        changes,
-        summary: RefactorSummary {
+    let mut plans: Vec<RenameFilePlan> = Vec::new();
+    let mut definition_change: Option<Change> = None;
+    let mut reference_changes: Vec<Change> = Vec::new();
+    let mut all_changes: Vec<Change> = Vec::new();
+
+    for file in &files {
+        let wf = match GnawTreeWriter::new(file) {
+            Ok(w) => w,
+            Err(_) if file != file_path => continue,
+            Err(e) => return Err(RenameSymbolError::Io(e.to_string())),
+        };
+        let tree = wf.analyze();
+        let mut nodes = Vec::new();
+        collect_identifier_nodes(tree, &old_name, &mut nodes);
+        if nodes.is_empty() {
+            continue;
+        }
+        let before = wf.get_source().to_string();
+        let def_index = if file == file_path {
+            nodes.iter().position(|n| {
+                n.path == resolved_path
+                    || n.path.starts_with(&format!("{resolved_path}."))
+                    || (n.start_line >= target_start && n.start_line <= target_end)
+            })
+        } else {
+            None
+        };
+        let Some(after) = replace_identifier_spans(&before, &nodes, new_name) else {
+            return Err(RenameSymbolError::InvalidRequest(format!(
+                "could not locate a safe source span for one identifier in {file} — refusing partial rename"
+            )));
+        };
+        if let Err(msg) = validate_renamed_source(file, &after) {
+            return Err(RenameSymbolError::EditRejected {
+                message: format!("renamed result in {file} would not parse: {msg}"),
+                verdict: None,
+            });
+        }
+        let mut edits = Vec::new();
+        for (idx, n) in nodes.iter().enumerate() {
+            let is_def = def_index == Some(idx);
+            let change_type = if is_def { "definition" } else { "reference" };
+            let change = Change {
+                file: file.clone(),
+                line: n.start_line,
+                old_name: old_name.clone(),
+                new_name: new_name.to_string(),
+                change_type: change_type.to_string(),
+            };
+            if is_def {
+                if definition_change.is_none() {
+                    definition_change = Some(change.clone());
+                }
+            } else {
+                reference_changes.push(change.clone());
+            }
+            all_changes.push(change);
+            edits.push(IdentifierEdit {
+                path: n.path.clone(),
+                start_line: n.start_line,
+            });
+        }
+        let (removed, added) =
+            crate::core::text_edit::TextReplacement::line_diff_counts(&before, &after);
+        let diff = build_rename_diff(&before, &after);
+        plans.push(RenameFilePlan {
+            file: file.clone(),
+            before,
+            edits,
+            added,
+            removed,
+            diff,
+        });
+    }
+    if plans.iter().all(|p| p.edits.is_empty()) {
+        return Err(RenameSymbolError::InvalidRequest(format!(
+            "no identifier nodes named {old_name:?} were found — is {node_path:?} an identifier-bearing declaration?"
+        )));
+    }
+    let files_changed = plans.len();
+    let total_changes = all_changes.len();
+    let changed_added: usize = plans.iter().map(|p| p.added).sum();
+    let changed_removed: usize = plans.iter().map(|p| p.removed).sum();
+    let mut combined_diff = String::new();
+    for p in &plans {
+        combined_diff.push_str(&format!("--- {}\n+++ {}\n{}", p.file, p.file, p.diff));
+    }
+    let preexisting = crate::core::preexisting_duplicate_definitions(writer.analyze());
+    let impact = RenameImpact {
+        symbol: old_name.clone(),
+        definition: definition_change.clone(),
+        references: reference_changes.clone(),
+        files_changed,
+        total_changes,
+    };
+    if preview {
+        return Ok(RenameSymbolResult {
+            ok: true,
+            kind: "rename",
+            preview: true,
+            written: false,
+            old_name: old_name.clone(),
+            new_name: new_name.to_string(),
+            node_path: resolved_path.clone(),
+            new_node_path: resolved_path.clone(),
+            node_hash: writer.node_hash(&resolved_path).unwrap_or_default(),
+            changed_lines: RenameChangedLines {
+                added: changed_added,
+                removed: changed_removed,
+            },
+            validation: "preview",
+            transaction_id: None,
+            transaction_ids: Vec::new(),
+            verified: false,
             files_changed,
             total_changes,
-            new_function_name: Some(new_name.to_string()),
-            new_location: None,
+            changes: all_changes,
+            impact,
+            diff: combined_diff,
+            preexisting_duplicates: preexisting,
+        });
+    }
+    let mut transaction_ids: Vec<String> = Vec::new();
+    let mut verified = true;
+    let mut preexisting_after = Vec::new();
+    for plan in &plans {
+        if plan.edits.is_empty() {
+            continue;
+        }
+        let mut wfile = match GnawTreeWriter::new(&plan.file) {
+            Ok(w) => w,
+            Err(e) => return Err(RenameSymbolError::Io(e.to_string())),
+        };
+        for edit in &plan.edits {
+            if let Err(e) = wfile.edit(
+                EditOperation::Edit {
+                    node_path: edit.path.clone(),
+                    content: new_name.to_string(),
+                },
+                false,
+            ) {
+                let verdict = wfile.last_edit_verdict().cloned();
+                for restore_plan in &plans {
+                    let _ = std::fs::write(&restore_plan.file, &restore_plan.before);
+                }
+                return Err(RenameSymbolError::EditRejected {
+                    message: format!(
+                        "renaming identifier at {}:{} failed: {e}",
+                        plan.file, edit.start_line
+                    ),
+                    verdict,
+                });
+            }
+            if let Some(id) = wfile.last_transaction_id() {
+                transaction_ids.push(id);
+            }
+            if let Some(r) = wfile.last_edit_receipt() {
+                verified &= r.verified;
+            }
+        }
+        if plan.file == file_path {
+            preexisting_after = crate::core::preexisting_duplicate_definitions(wfile.analyze());
+        }
+    }
+    let fresh = GnawTreeWriter::new(file_path).map_err(|e| RenameSymbolError::Io(e.to_string()))?;
+    let node_hash = fresh.node_hash(&resolved_path).unwrap_or_default();
+    Ok(RenameSymbolResult {
+        ok: true,
+        kind: "rename",
+        preview: false,
+        written: true,
+        old_name,
+        new_name: new_name.to_string(),
+        node_path: resolved_path.clone(),
+        new_node_path: resolved_path,
+        node_hash,
+        changed_lines: RenameChangedLines {
+            added: changed_added,
+            removed: changed_removed,
         },
+        validation: "ast+duplicate_definitions",
+        transaction_id: transaction_ids.first().cloned(),
+        transaction_ids,
+        verified,
+        files_changed,
+        total_changes,
+        changes: all_changes,
+        impact,
+        diff: combined_diff,
+        preexisting_duplicates: preexisting_after,
     })
 }
 
-fn find_and_rename_references(old_name: &str, new_name: &str) -> Result<Vec<Change>> {
-    let mut changes = Vec::new();
-    let current_dir = std::env::current_dir()?;
-    let old_lower = old_name.to_lowercase();
-
-    let files = walk_source_files_filtered(&current_dir, &["rs", "py", "js", "ts"]);
-
-    for path in &files {
-        let file_str = path.to_string_lossy().to_string();
-        if let Ok(writer) = GnawTreeWriter::new(&file_str) {
-            let tree = writer.analyze();
-            for node in collect_nodes_matching(tree, &old_lower) {
-                changes.push(Change {
-                    file: file_str.clone(),
-                    line: node.start_line,
-                    old_name: node.content.clone(),
-                    new_name: new_name.to_string(),
-                    change_type: "reference".to_string(),
-                });
-            }
-        }
-    }
-
-    Ok(changes)
+#[derive(Debug, Clone)]
+struct IdentifierEdit {
+    path: String,
+    start_line: usize,
 }
 
-fn collect_nodes_matching<'a>(tree: &'a TreeNode, pattern: &str) -> Vec<&'a TreeNode> {
-    let mut matches = Vec::new();
-    if tree.content.to_lowercase() == pattern {
-        matches.push(tree);
+struct RenameFilePlan {
+    file: String,
+    before: String,
+    edits: Vec<IdentifierEdit>,
+    added: usize,
+    removed: usize,
+    diff: String,
+}
+
+fn line_starts(source: &str) -> Vec<usize> {
+    let mut starts = vec![0usize];
+    for (i, b) in source.bytes().enumerate() {
+        if b == b'\n' {
+            starts.push(i + 1);
+        }
     }
-    for child in &tree.children {
-        matches.extend(collect_nodes_matching(child, pattern));
+    starts
+}
+
+fn byte_at_line_col(source: &str, starts: &[usize], line_idx: usize, col: usize) -> Option<usize> {
+    let line_start = *starts.get(line_idx)?;
+    let line_end = starts.get(line_idx + 1).copied().unwrap_or(source.len());
+    let slice = &source[line_start..line_end];
+    let without_nl = slice.strip_suffix('\n').unwrap_or(slice);
+    let without_cr = without_nl.strip_suffix('\r').unwrap_or(without_nl);
+    let mut byte = line_start;
+    for ch in without_cr.chars().take(col.saturating_sub(1)) {
+        byte += ch.len_utf8();
     }
-    matches
+    Some(byte)
+}
+
+fn identifier_span(source: &str, starts: &[usize], node: &TreeNode) -> Option<(usize, usize)> {
+    let start = byte_at_line_col(
+        source,
+        starts,
+        node.start_line.saturating_sub(1),
+        node.start_col,
+    )?;
+    let end = byte_at_line_col(
+        source,
+        starts,
+        node.end_line.saturating_sub(1),
+        node.end_col,
+    )?;
+    if start <= end && end <= source.len() {
+        Some((start, end))
+    } else {
+        None
+    }
+}
+
+/// Apply all identifier replacements to the source by AST span — no text
+/// search, so only the resolved identifier nodes are touched.
+fn replace_identifier_spans(source: &str, nodes: &[&TreeNode], new_name: &str) -> Option<String> {
+    let starts = line_starts(source);
+    let mut ranges = Vec::new();
+    for n in nodes {
+        ranges.push(identifier_span(source, &starts, n)?);
+    }
+    ranges.sort_by_key(|r| r.0);
+    let mut out = String::with_capacity(source.len());
+    let mut last = 0usize;
+    for (s, e) in ranges {
+        if s < last || e > source.len() || s > e {
+            return None;
+        }
+        out.push_str(&source[last..s]);
+        out.push_str(new_name);
+        last = e;
+    }
+    out.push_str(&source[last..]);
+    Some(out)
+}
+
+fn validate_renamed_source(file: &str, after: &str) -> std::result::Result<(), String> {
+    if let Ok(parser) = crate::parser::get_parser(std::path::Path::new(file)) {
+        if let Err(e) = parser.parse(after) {
+            return Err(e.to_string());
+        }
+    }
+    Ok(())
+}
+
+fn build_rename_diff(old: &str, new: &str) -> String {
+    use similar::{ChangeTag, TextDiff};
+    let mut out = String::new();
+    for change in TextDiff::from_lines(old, new).iter_all_changes() {
+        let sign = match change.tag() {
+            ChangeTag::Delete => "-",
+            ChangeTag::Insert => "+",
+            ChangeTag::Equal => " ",
+        };
+        out.push_str(&format!("{}{}", sign, change));
+    }
+    out
+}
+
+fn collect_identifier_nodes<'a>(node: &'a TreeNode, old_name: &str, out: &mut Vec<&'a TreeNode>) {
+    if matches!(
+        node.node_type.as_str(),
+        "identifier"
+            | "name"
+            | "field_identifier"
+            | "property_identifier"
+            | "type_identifier"
+            | "variable_name"
+            | "function_name"
+    ) && node.content == old_name
+    {
+        out.push(node);
+        return;
+    }
+    for child in &node.children {
+        collect_identifier_nodes(child, old_name, out);
+    }
 }
 
 fn extract_function(
@@ -366,4 +673,90 @@ pub fn format_refactor_text(result: &RefactorResult) -> String {
 
     output.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
     output
+}
+/// P2 `rename_symbol` receipt and error contract.
+#[derive(Debug, Clone, Serialize)]
+pub struct RenameChangedLines {
+    pub added: usize,
+    pub removed: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RenameImpact {
+    pub symbol: String,
+    pub definition: Option<Change>,
+    pub references: Vec<Change>,
+    pub files_changed: usize,
+    pub total_changes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RenameSymbolResult {
+    pub ok: bool,
+    pub kind: &'static str,
+    pub preview: bool,
+    pub written: bool,
+    pub old_name: String,
+    pub new_name: String,
+    pub node_path: String,
+    pub new_node_path: String,
+    pub node_hash: String,
+    pub changed_lines: RenameChangedLines,
+    pub validation: &'static str,
+    pub transaction_id: Option<String>,
+    pub transaction_ids: Vec<String>,
+    pub verified: bool,
+    pub files_changed: usize,
+    pub total_changes: usize,
+    pub changes: Vec<Change>,
+    pub impact: RenameImpact,
+    pub diff: String,
+    pub preexisting_duplicates: Vec<String>,
+}
+
+#[derive(Debug)]
+pub enum RenameSymbolError {
+    NodeNotFound(String),
+    Expectation(crate::core::ExpectNodeError),
+    InvalidRequest(String),
+    EditRejected {
+        message: String,
+        verdict: Option<serde_json::Value>,
+    },
+    Io(String),
+}
+
+impl RenameSymbolError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NodeNotFound(_) => "E_NODE_NOT_FOUND",
+            Self::Expectation(e) => e.code(),
+            Self::InvalidRequest(_) => "E_DECLARED_ARGUMENTS",
+            Self::EditRejected { .. } => "E_EDIT_REJECTED",
+            Self::Io(_) => "E_FILE_NOT_FOUND",
+        }
+    }
+}
+
+impl std::fmt::Display for RenameSymbolError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NodeNotFound(path) => write!(
+                f,
+                "E_NODE_NOT_FOUND: node path {path:?} did not resolve — re-run locate/list_nodes for a fresh path; nothing was renamed."
+            ),
+            Self::Expectation(e) => write!(f, "{e}"),
+            Self::InvalidRequest(msg) => write!(f, "E_DECLARED_ARGUMENTS: {msg}"),
+            Self::EditRejected { message, .. } => write!(f, "E_EDIT_REJECTED: {message}"),
+            Self::Io(msg) => write!(f, "E_FILE_NOT_FOUND: {msg}"),
+        }
+    }
+}
+
+impl std::error::Error for RenameSymbolError {}
+
+impl From<crate::core::ExpectNodeError> for RenameSymbolError {
+    fn from(e: crate::core::ExpectNodeError) -> Self {
+        Self::Expectation(e)
+    }
 }

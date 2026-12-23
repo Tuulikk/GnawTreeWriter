@@ -343,12 +343,20 @@ pub struct ImpactMatch {
 }
 
 #[derive(Debug, serde::Serialize)]
+pub struct AnchorCandidate {
+    pub path: String,
+    pub score: f32,
+}
+
+#[derive(Debug, serde::Serialize)]
 pub struct EditProposal {
     pub anchor_path: String,
     pub suggested_op: String,
     pub parent_path: String,
     pub position: usize,
     pub confidence: f32,
+    /// Top semantic candidate anchors evaluated for the ambiguity gate.
+    pub candidates: Vec<AnchorCandidate>,
 }
 
 impl GnawSenseBroker {
@@ -620,48 +628,63 @@ impl GnawSenseBroker {
         let query_vector_tensor = model.get_query_embedding(anchor_query)?;
         let query_vector: Vec<f32> = query_vector_tensor.to_vec1()?;
 
-        let results = index.search(&query_vector, 1);
+        // Top-k so callers can apply the same ambiguity guard as semantic_edit.
+        let results = index.search(&query_vector, 5);
         if results.is_empty() {
             anyhow::bail!("Could not find a semantic anchor for '{}'", anchor_query);
         }
 
+        let candidates: Vec<AnchorCandidate> = results
+            .iter()
+            .map(|(node, score)| AnchorCandidate {
+                path: node.node_path.clone(),
+                score: *score,
+            })
+            .collect();
         let (anchor_node, score) = results[0];
 
-        // Logic to determine placement based on intent
+        // Legacy placement fields stay populated for compatibility; callers
+        // that care about the P2 anchors resolve the placement through
+        // core::insert_anchor::resolve_insert_anchor (AST-precise).
         let proposal = match intent.to_lowercase().as_str() {
-            "after" => EditProposal {
+            "after" | "after_statement" => EditProposal {
                 anchor_path: anchor_node.node_path.clone(),
                 suggested_op: "insert".into(),
                 parent_path: self.get_parent_path(&anchor_node.node_path),
                 position: self.get_next_index(&anchor_node.node_path),
                 confidence: score,
+                candidates,
             },
-            "before" => EditProposal {
+            "before" | "before_statement" => EditProposal {
                 anchor_path: anchor_node.node_path.clone(),
                 suggested_op: "insert".into(),
                 parent_path: self.get_parent_path(&anchor_node.node_path),
                 position: self.get_current_index(&anchor_node.node_path),
                 confidence: score,
+                candidates,
             },
-            "inside" => {
-                // Insert as the last child of the anchor node
-                EditProposal {
-                    anchor_path: anchor_node.node_path.clone(),
-                    suggested_op: "insert".into(),
-                    parent_path: anchor_node.node_path.clone(),
-                    position: 1, // bottom of the anchor node
-                    confidence: score,
-                }
-            }
+            "inside" | "inside_end" | "inside_start" => EditProposal {
+                anchor_path: anchor_node.node_path.clone(),
+                suggested_op: "insert".into(),
+                parent_path: anchor_node.node_path.clone(),
+                position: if intent.eq_ignore_ascii_case("inside_start") {
+                    0
+                } else {
+                    1
+                },
+                confidence: score,
+                candidates,
+            },
             "replace" => EditProposal {
                 anchor_path: anchor_node.node_path.clone(),
                 suggested_op: "edit".into(),
                 parent_path: anchor_node.node_path.clone(),
                 position: 0,
                 confidence: score,
+                candidates,
             },
             _ => anyhow::bail!(
-                "Unsupported intent: {}. Supported: after, before, inside, replace",
+                "Unsupported intent: {}. Supported: inside_start, inside_end, before_statement, after_statement (legacy: after, before, inside, replace)",
                 intent
             ),
         };

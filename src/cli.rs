@@ -320,6 +320,12 @@ enum Commands {
         /// mode — named structure only, noise collapsed with a count)
         #[arg(long)]
         raw: bool,
+        /// Start the structured walk at this node path or declaration name
+        #[arg(long)]
+        focus: Option<String>,
+        /// Cap on returned nodes in --json mode (default 500)
+        #[arg(long, default_value_t = 500)]
+        max_nodes: usize,
     },
     /// Generate a project code index (tree + per-file item skeletons)
     CodeIndex {
@@ -757,8 +763,20 @@ enum Commands {
         content: String,
         #[arg(long, default_value = "after")]
         intent: String,
-        #[arg(long)]
+        #[arg(short, long)]
         preview: bool,
+        #[arg(long, default_value_t = true)]
+        include_diff: bool,
+        #[arg(long)]
+        expect_name: Option<String>,
+        #[arg(long)]
+        expect_kind: Option<String>,
+        #[arg(long)]
+        expect_hash: Option<String>,
+        #[arg(long)]
+        min_confidence: Option<f32>,
+        #[arg(long)]
+        ambiguity_margin: Option<f32>,
     },
     /// Explain a code node in plain language (LFM2.5)
     Explain {
@@ -1052,6 +1070,24 @@ enum Commands {
         #[arg(long, default_value_t = true)]
         include_diff: bool,
     },
+    /// Rename a symbol via the AST refactor core (preview + impact)
+    RenameSymbol {
+        file_path: String,
+        node_path: String,
+        new_name: String,
+        #[arg(short, long)]
+        recursive: bool,
+        #[arg(short, long)]
+        preview: bool,
+        #[arg(long, default_value_t = true)]
+        include_diff: bool,
+        #[arg(long)]
+        expect_name: Option<String>,
+        #[arg(long)]
+        expect_kind: Option<String>,
+        #[arg(long)]
+        expect_hash: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1175,6 +1211,7 @@ enum TagSubcommands {
 impl Cli {
     pub async fn run(self) -> Result<()> {
         let _json_mode = self.json;
+        let global_json = _json_mode;
         let global_dry_run = self.dry_run;
         // Declared attribution is per-process context. It carries
         // `mechanism = cli` because THIS is the path that was invoked — write
@@ -1185,6 +1222,30 @@ impl Cli {
         declared.mechanism = Some("cli".to_string());
         crate::core::attribution::set_process_attribution(declared);
         match self.command {
+            Commands::RenameSymbol {
+                file_path,
+                node_path,
+                new_name,
+                recursive,
+                preview,
+                include_diff,
+                expect_name,
+                expect_kind,
+                expect_hash,
+            } => {
+                let preview = preview || global_dry_run;
+                Self::handle_rename_symbol(
+                    &file_path,
+                    &node_path,
+                    &new_name,
+                    recursive,
+                    preview,
+                    include_diff,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
+                )?;
+            }
             Commands::EditNodePatch {
                 file_path,
                 node_path,
@@ -1938,8 +1999,17 @@ impl Cli {
                 file_path,
                 depth,
                 raw,
+                focus,
+                max_nodes,
             } => {
-                Self::handle_skeleton(&file_path, depth, raw)?;
+                Self::handle_skeleton(
+                    &file_path,
+                    depth,
+                    raw,
+                    global_json,
+                    focus.as_deref(),
+                    max_nodes,
+                )?;
             }
             Commands::CodeIndex {
                 path,
@@ -2156,8 +2226,27 @@ impl Cli {
                 content,
                 intent,
                 preview,
+                include_diff,
+                expect_name,
+                expect_kind,
+                expect_hash,
+                min_confidence,
+                ambiguity_margin,
             } => {
-                Self::handle_sense_insert(file, anchor, content, intent, preview).await?;
+                Self::handle_sense_insert(
+                    file,
+                    anchor,
+                    content,
+                    intent,
+                    preview,
+                    include_diff,
+                    expect_name.as_deref(),
+                    expect_kind.as_deref(),
+                    expect_hash.as_deref(),
+                    min_confidence,
+                    ambiguity_margin,
+                )
+                .await?;
             }
             Commands::Explain {
                 file,
@@ -3575,10 +3664,31 @@ fi
         Ok(())
     }
 
-    fn handle_skeleton(file_path: &str, max_depth: usize, raw: bool) -> Result<()> {
+    fn handle_skeleton(
+        file_path: &str,
+        max_depth: usize,
+        raw: bool,
+        json_mode: bool,
+        focus: Option<&str>,
+        max_nodes: usize,
+    ) -> Result<()> {
         let writer = GnawTreeWriter::new(file_path)?;
         let tree = writer.analyze();
         let outline = !raw;
+        if json_mode {
+            let focus_path = crate::core::skeleton_json::resolve_focus_path(tree, focus)
+                .map_err(|msg| anyhow::anyhow!("E_NOT_FOUND: {msg}"))?;
+            let result = crate::core::skeleton_json::build_skeleton_json(
+                tree,
+                &focus_path,
+                max_depth,
+                outline,
+                max_nodes,
+            )
+            .map_err(|msg| anyhow::anyhow!("E_NODE_NOT_FOUND: {msg}"))?;
+            println!("{}", serde_json::to_string_pretty(&result)?);
+            return Ok(());
+        }
         let node_hash = crate::core::transaction_log::calculate_content_hash(&tree.content);
 
         println!(
@@ -4233,15 +4343,28 @@ fi
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn handle_sense_insert(
         file: PathBuf,
         anchor: String,
         content: String,
         intent: String,
         preview: bool,
+        include_diff: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+        min_confidence: Option<f32>,
+        ambiguity_margin: Option<f32>,
     ) -> Result<()> {
         #[cfg(feature = "ai")]
         {
+            use crate::core::insert_anchor::{execute_insert_anchor, InsertAnchorKind};
+            if InsertAnchorKind::parse(&intent).is_none() {
+                anyhow::bail!(
+                    "E_DECLARED_ARGUMENTS: unsupported semantic_insert intent {intent:?} — supported: inside_start, inside_end, before_statement, after_statement (legacy aliases: after, before, inside, replace); nothing was written"
+                );
+            }
             let current_dir = std::env::current_dir()?;
             let project_root = find_project_root(&current_dir);
             let broker = GnawSenseBroker::new(&project_root)?;
@@ -4251,56 +4374,126 @@ fi
 
             println!("🧠 GnawSense is searching for anchor: \"{}\"...", anchor);
             let proposal = broker.propose_edit(&anchor, file_path, &intent).await?;
+            let scores: Vec<f32> = proposal
+                .candidates
+                .iter()
+                .take(2)
+                .map(|c| c.score)
+                .collect();
+            if let Err(gate) =
+                crate::llm::semantic_match_gate(&scores, min_confidence, ambiguity_margin)
+            {
+                let (code, detail) = match gate {
+                    crate::llm::SemanticMatchGateError::LowConfidence {
+                        confidence,
+                        threshold,
+                    } => (
+                        "E_SEMANTIC_LOW_CONFIDENCE",
+                        format!(
+                            "confidence {confidence:.2} is below the requested floor {threshold:.2}"
+                        ),
+                    ),
+                    crate::llm::SemanticMatchGateError::AmbiguousMatch {
+                        confidence,
+                        runner_up,
+                        margin,
+                    } => (
+                        "E_SEMANTIC_AMBIGUOUS_MATCH",
+                        format!(
+                            "top confidence {confidence:.2} is within {margin:.2} of runner-up {runner_up:.2}"
+                        ),
+                    ),
+                };
+                let candidates = proposal
+                    .candidates
+                    .iter()
+                    .take(5)
+                    .map(|c| format!("{} ({:.2})", c.path, c.score))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                anyhow::bail!(
+                    "semantic_insert refused before writing: {code}: {detail}. No file was written. \
+                     Candidates: {candidates}. Make the anchor query more specific, use locate + \
+                     insert_node for an exact path, or pin the anchor with --expect-name/--expect-kind/--expect-hash."
+                );
+            }
 
             println!(
                 "📍 Found anchor at {} (confidence: {:.2})",
                 proposal.anchor_path, proposal.confidence
             );
-            println!(
-                "🔧 Action: {} at {} position {}",
-                proposal.suggested_op, proposal.parent_path, proposal.position
-            );
-
             let mut writer = GnawTreeWriter::new(file_path)?;
-            let op = if proposal.suggested_op == "edit" {
-                EditOperation::Edit {
-                    node_path: proposal.anchor_path,
-                    content,
-                }
+            let exec = execute_insert_anchor(
+                &mut writer,
+                &proposal.anchor_path,
+                &intent,
+                &content,
+                preview,
+                expect_name,
+                expect_kind,
+                expect_hash,
+            )?;
+            let diff = crate::core::text_edit::render_replacement_diff(
+                &crate::core::text_edit::TextReplacement {
+                    before: exec.before_source.clone(),
+                    after: exec.after_source.clone(),
+                    occurrences: 1,
+                    transaction_id: exec.transaction_id.clone(),
+                    warnings: Vec::new(),
+                },
+            );
+            let diff_text = if include_diff {
+                diff
             } else {
-                EditOperation::Insert {
-                    parent_path: proposal.parent_path,
-                    position: proposal.position,
-                    content,
-                }
+                format!(
+                    "Diff omitted (--include-diff false) — {} line(s) changed.",
+                    exec.changed_added + exec.changed_removed
+                )
             };
-
-            if preview {
-                let modified = writer.preview_edit(op)?;
+            if exec.preview {
                 println!(
-                    "\n--- Preview of Semantic {} ---",
-                    if proposal.suggested_op == "edit" {
-                        "Replacement"
-                    } else {
-                        "Insertion"
-                    }
+                    "\n--- semantic_insert preview (nothing written): {} via {} anchor {} ---\n{}\n✓ changed_lines: +{} / -{}; validation: {}",
+                    exec.anchor_kind,
+                    exec.operation,
+                    exec.anchor_path,
+                    diff_text,
+                    exec.changed_added,
+                    exec.changed_removed,
+                    exec.validation
                 );
-                print_diff(writer.get_source(), &modified);
             } else {
-                writer.edit(op, false)?;
+                println!("{diff_text}");
                 println!(
-                    "✓ Successfully {} code semantically.",
-                    if proposal.suggested_op == "edit" {
-                        "replaced"
-                    } else {
-                        "inserted"
-                    }
+                    "✓ semantic_insert applied (txn {})\n  node_path: {}\n  anchor_path: {}\n  anchor_kind: {}\n  operation: {}\n  new_node_path: {}\n  node_hash: {}\n  changed_lines: +{} / -{}\n  validation: {}\n  verified: {}",
+                    exec.transaction_id.clone().unwrap_or_default(),
+                    exec.node_path,
+                    exec.anchor_path,
+                    exec.anchor_kind,
+                    exec.operation,
+                    exec.new_node_path,
+                    exec.node_hash,
+                    exec.changed_added,
+                    exec.changed_removed,
+                    exec.validation,
+                    exec.verified
                 );
             }
         }
         #[cfg(not(feature = "ai"))]
         {
-            let _ = (file, anchor, content, intent, preview);
+            let _ = (
+                file,
+                anchor,
+                content,
+                intent,
+                preview,
+                include_diff,
+                expect_name,
+                expect_kind,
+                expect_hash,
+                min_confidence,
+                ambiguity_margin,
+            );
             Self::err_modernbert_disabled()?;
         }
         Ok(())
@@ -8105,6 +8298,75 @@ Use without --preview to apply the clone"
         writer
             .expect_node_with_hash(target_path, expect_name, expect_kind, expect_hash)
             .map_err(|e| anyhow::anyhow!("stale path: {e}"))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn handle_rename_symbol(
+        file_path: &str,
+        node_path: &str,
+        new_name: &str,
+        recursive: bool,
+        preview: bool,
+        include_diff: bool,
+        expect_name: Option<&str>,
+        expect_kind: Option<&str>,
+        expect_hash: Option<&str>,
+    ) -> Result<()> {
+        match crate::core::gnaw_refactor::rename_symbol(
+            file_path,
+            node_path,
+            new_name,
+            recursive,
+            preview,
+            expect_name,
+            expect_kind,
+            expect_hash,
+        ) {
+            Ok(res) => {
+                let diff_text = if include_diff {
+                    res.diff.clone()
+                } else {
+                    format!(
+                        "Diff omitted (--include-diff false) — {} changed line(s).",
+                        res.changed_lines.added + res.changed_lines.removed
+                    )
+                };
+                if preview {
+                    println!(
+                            "rename_symbol preview (nothing written): {} → {} ({} change(s) in {} file(s))\n{}",
+                            res.old_name, res.new_name, res.total_changes, res.files_changed, diff_text
+                        );
+                    return Ok(());
+                }
+                println!("{diff_text}");
+                println!(
+                        "✓ rename_symbol applied (txn {})\n  node_path: {}\n  new_node_path: {}\n  node_hash: {}\n  old_name: {}\n  new_name: {}\n  changed_lines: +{} / -{}\n  files_changed: {}\n  total_changes: {}\n  validation: {}\n  verified: {}",
+                        res.transaction_id.clone().unwrap_or_default(),
+                        res.node_path,
+                        res.new_node_path,
+                        res.node_hash,
+                        res.old_name,
+                        res.new_name,
+                        res.changed_lines.added,
+                        res.changed_lines.removed,
+                        res.files_changed,
+                        res.total_changes,
+                        res.validation,
+                        res.verified
+                    );
+                for change in &res.changes {
+                    println!(
+                        "  change {}:{} [{}] {} → {}",
+                        change.line,
+                        change.file,
+                        change.change_type,
+                        change.old_name,
+                        change.new_name
+                    );
+                }
+                Ok(())
+            }
+            Err(e) => anyhow::bail!("{e}"),
+        }
     }
 }
 

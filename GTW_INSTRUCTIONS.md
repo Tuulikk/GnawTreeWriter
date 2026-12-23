@@ -1,5 +1,5 @@
 The GnawTreeWriter MCP server is registered for all OpenCode sessions.
-The 51 GTW tools are reachable in OpenCode **only through Code Mode**
+The 52 GTW tools are reachable in OpenCode **only through Code Mode**
 (`execute` + `search`) — direct `gnawtreewriter_*` calls do not exist
 (since 2026-10-15). If the `gnawtreewriter` namespace is missing from the
 catalog, the server is down:
@@ -25,7 +25,7 @@ is the fallback (same commands, no Code Mode dependency).
 | Orient | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` |
 | Find | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` |
 | Read & claims | `read_node`, `explain`, `validate`, `describe`, `claims`, `describe_queue` |
-| Edit | `edit_node`, `edit_node_patch`, `insert_node`, `move_node`, `delete_node`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff`, `batch`, `undo`, `redo` |
+| Edit | `edit_node`, `edit_node_patch`, `insert_node`, `move_node`, `delete_node`, `rename_symbol`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff`, `batch`, `undo`, `redo` |
 | Semantic editing | `semantic_edit`, `semantic_insert` |
 | Create & repair | `scaffold`, `heal` |
 | History & status | `history`, `stats`, `doctor` |
