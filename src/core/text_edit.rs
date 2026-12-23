@@ -190,6 +190,148 @@ impl TextReplacement {
     }
 }
 
+/// One concrete next call suggested by the additive-replacement refusal.
+/// Optional fields depend on the tool, so the receipt stays machine-readable
+/// without pretending every route has the same argument shape.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RouteCall {
+    pub tool: &'static str,
+    pub reason: &'static str,
+    pub file_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub anchor_query: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unique: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub literal: Option<bool>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RouteEnclosingNode {
+    pub node_path: String,
+    pub name: Option<String>,
+    pub kind: String,
+}
+
+/// Structured route receipt attached to `E_QUICK_REPLACE_ADDITIVE`.
+/// The enclosing declaration is resolved from the proposed after-image (same
+/// AST resolver as `locate`), so suggestions name real nodes and a concrete
+/// call rather than guessing from prose.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct QuickReplaceRouteReceipt {
+    pub reason: &'static str,
+    pub first_changed_line: Option<usize>,
+    pub enclosing_node: Option<RouteEnclosingNode>,
+    pub suggested_calls: Vec<RouteCall>,
+}
+
+fn added_text_from_diff(before: &str, after: &str) -> String {
+    use similar::{ChangeTag, TextDiff};
+    let mut out = String::new();
+    for change in TextDiff::from_lines(before, after).iter_all_changes() {
+        if change.tag() == ChangeTag::Insert {
+            out.push_str(change.value());
+        }
+    }
+    out.trim_end().to_string()
+}
+
+/// Build the concrete route receipt for an additive quick_replace refusal.
+/// Best-effort AST lookup: if the file cannot be parsed/opened, the receipt
+/// still carries the counts/first line and the generic correct-tool options;
+/// it never invents an enclosing node.
+pub fn build_additive_route_receipt(
+    file_path: &str,
+    before: &str,
+    after: &str,
+    search: &str,
+    occurrences: usize,
+) -> QuickReplaceRouteReceipt {
+    let added_content = added_text_from_diff(before, after);
+    let first = first_changed_line(before, after);
+    let enclosing = first.and_then(|line| {
+        let w = crate::core::GnawTreeWriter::new(file_path).ok()?;
+        let root = w.analyze();
+        let addr = crate::core::address::at_line(root, line)?;
+        crate::core::address::declaration_for(root, &addr).map(|d| RouteEnclosingNode {
+            node_path: d.path,
+            name: d.name,
+            kind: d.node_type,
+        })
+    });
+
+    let mut suggested_calls = Vec::new();
+    if let Some(node) = &enclosing {
+        if let Some(name) = &node.name {
+            suggested_calls.push(RouteCall {
+                tool: "insert_node",
+                reason: "structural sibling insertion after the enclosing declaration",
+                file_path: file_path.to_string(),
+                after_name: Some(name.clone()),
+                anchor_query: None,
+                after: None,
+                content: added_content.clone(),
+                unique: None,
+                literal: None,
+            });
+            suggested_calls.push(RouteCall {
+                tool: "semantic_insert",
+                reason: "intent-based insertion near the enclosing declaration",
+                file_path: file_path.to_string(),
+                after_name: None,
+                anchor_query: Some(name.clone()),
+                after: None,
+                content: added_content.clone(),
+                unique: None,
+                literal: None,
+            });
+        }
+    }
+    if occurrences == 1
+        && !search.contains('\n')
+        && added_content.lines().count() == 1
+        && !added_content.is_empty()
+    {
+        suggested_calls.push(RouteCall {
+            tool: "quick_insert",
+            reason: "literal single-line insertion after a unique line anchor",
+            file_path: file_path.to_string(),
+            after_name: None,
+            anchor_query: None,
+            after: Some(search.to_string()),
+            content: added_content.clone(),
+            unique: Some(true),
+            literal: Some(true),
+        });
+    }
+    if suggested_calls.is_empty() && !added_content.is_empty() {
+        let anchor = search.lines().next().unwrap_or(search).trim().to_string();
+        suggested_calls.push(RouteCall {
+            tool: "semantic_insert",
+            reason: "named enclosing node not resolved; use intent-based insertion",
+            file_path: file_path.to_string(),
+            after_name: None,
+            anchor_query: Some(anchor),
+            after: None,
+            content: added_content,
+            unique: None,
+            literal: None,
+        });
+    }
+
+    QuickReplaceRouteReceipt {
+        reason: "additive_replacement",
+        first_changed_line: first,
+        enclosing_node: enclosing,
+        suggested_calls,
+    }
+}
+
 /// Errors that a caller must be able to distinguish, so the CLI can print a
 /// sentence and the MCP layer can attach an error code.
 #[derive(Debug)]
@@ -209,7 +351,14 @@ pub enum TextEditError {
     /// The replacement would add more lines than it removes: that is an
     /// insertion/expansion, not a literal replacement. Refused on every
     /// surface (CLI, MCP, batch) and on preview, before anything is written.
-    AdditiveReplacement { added: usize, removed: usize },
+    /// Syntax is diagnosed separately so it is never hidden behind the route
+    /// refusal.
+    AdditiveReplacement {
+        added: usize,
+        removed: usize,
+        syntax: Option<String>,
+        route_receipt: Box<QuickReplaceRouteReceipt>,
+    },
     /// The replacement would make the file unparseable.
     WouldBreakSyntax { detail: String },
     /// Anything else (IO, transaction log, parser selection).
@@ -242,16 +391,39 @@ impl std::fmt::Display for TextEditError {
                 "expected {expected} occurrence(s) of the search text but found {actual} — \
                  nothing was written. Re-read the file; the anchor is not what you think it is."
             ),
-            Self::AdditiveReplacement { added, removed } => write!(
-                f,
-                "additive replacement refused: this replacement would add {added} line(s) while \
-                 removing {removed} (net +{} line(s)) — quick_replace is a literal REPLACEMENT \
-                 tool, not an insertion tool, and nothing was written. Use edit_node for a named \
-                 node, insert_node/semantic_insert for a structural insert, semantic_edit for \
-                 intent, or batch for multi-step changes; quick_insert is only for a literal, \
-                 unique line anchor.",
-                added.saturating_sub(*removed)
-            ),
+            Self::AdditiveReplacement {
+                added,
+                removed,
+                syntax,
+                route_receipt,
+            } => {
+                write!(
+                    f,
+                    "E_QUICK_REPLACE_ADDITIVE: additive replacement refused: this replacement would add {added} line(s) while \
+                     removing {removed} (net +{} line(s)) — quick_replace is a literal REPLACEMENT \
+                     not an insertion tool, and nothing was written.",
+                    added.saturating_sub(*removed)
+                )?;
+                if let Some(call) = route_receipt.suggested_calls.first() {
+                    write!(f, " Suggested next call: {}", call.tool)?;
+                    if let Some(name) = &call.after_name {
+                        write!(f, " after_name='{name}'")?;
+                    }
+                    if let Some(query) = &call.anchor_query {
+                        write!(f, " anchor_query='{query}'")?;
+                    }
+                    if let Some(after) = &call.after {
+                        write!(f, " after='{after}'")?;
+                    }
+                    write!(f, " file_path='{}'.", call.file_path)?;
+                }
+                match syntax {
+                    Some(detail) => {
+                        write!(f, " Syntax check (reported separately): invalid: {detail}")
+                    }
+                    None => write!(f, " Syntax check (reported separately): valid."),
+                }
+            }
             Self::WouldBreakSyntax { detail } => write!(
                 f,
                 "the proposed edit would result in invalid syntax, so nothing was written: {detail}"
@@ -314,25 +486,34 @@ pub fn apply_text_replacement(
         return Err(TextEditError::Identical);
     }
 
-    // Syntax gate: identical rule to edit_node. A text replacement that breaks
-    // the parse is rejected here, before any byte reaches the disk.
+    // ADDITIVE GATE FIRST (P0-B). A replacement that grows the file by more
+    // lines than it removes is an insertion/expansion, not a literal
+    // replacement. It always receives E_QUICK_REPLACE_ADDITIVE plus a concrete
+    // route receipt. Syntax is still parsed and reported SEPARATELY, so a
+    // syntax failure is diagnosed rather than hidden behind the route refusal.
+    let (removed, added) = TextReplacement::line_diff_counts(&before, &after);
+    if added > removed {
+        let syntax = get_parser(path)
+            .ok()
+            .and_then(|parser| parser.parse(&after).err().map(|e| e.to_string()));
+        let route_receipt =
+            build_additive_route_receipt(file_path, &before, &after, search, occurrences);
+        return Err(TextEditError::AdditiveReplacement {
+            added,
+            removed,
+            syntax,
+            route_receipt: Box::new(route_receipt),
+        });
+    }
+
+    // Syntax gate: identical rule to edit_node. A non-additive text replacement
+    // that breaks the parse is rejected here, before any byte reaches the disk.
     if let Ok(parser) = get_parser(path) {
         if let Err(e) = parser.parse(&after) {
             return Err(TextEditError::WouldBreakSyntax {
                 detail: e.to_string(),
             });
         }
-    }
-
-    // ADDITIVE GATE (owner directive): quick_replace is a literal REPLACEMENT
-    // tool. A replacement that grows the file by more lines than it removes is
-    // an insertion/expansion and belongs to edit_node, insert_node,
-    // semantic_insert/semantic_edit, quick_insert (literal unique line anchor)
-    // or batch. The same diff that answers "how many lines changed" decides;
-    // preview takes the same gate so it never promises a write that will fail.
-    let (removed, added) = TextReplacement::line_diff_counts(&before, &after);
-    if added > removed {
-        return Err(TextEditError::AdditiveReplacement { added, removed });
     }
 
     let mut out = TextReplacement {
@@ -1055,8 +1236,6 @@ mod tests {
         assert!(hint.is_none(), "non-containing growth is a swap: {hint:?}");
     }
 
-    /// Additive gate: a replacement whose line diff grows the file is refused
-    /// on BOTH apply and preview, and nothing is written.
     #[test]
     fn additive_replacement_is_refused_on_apply_and_preview() {
         let f = fixture("fn a() {}\n");
@@ -1072,20 +1251,119 @@ mod tests {
             .expect_err("line growth must be refused");
             let message = err.to_string();
             match err {
-                TextEditError::AdditiveReplacement { added, removed } => {
+                TextEditError::AdditiveReplacement {
+                    added,
+                    removed,
+                    syntax,
+                    route_receipt,
+                } => {
                     assert!(added > removed, "expected growth, got {added} > {removed}");
+                    assert!(
+                        syntax.is_none(),
+                        "valid additive replacement has no syntax error"
+                    );
+                    assert_eq!(route_receipt.reason, "additive_replacement");
+                    assert!(
+                        !route_receipt.suggested_calls.is_empty(),
+                        "refusal must carry a concrete next call: {:?}",
+                        route_receipt
+                    );
                 }
                 other => panic!("expected AdditiveReplacement, got {other:?}"),
             }
             assert!(
-                message.contains("edit_node") && message.contains("quick_insert"),
-                "refusal must name the right tools: {message}"
+                message.contains("Suggested next call")
+                    && message.contains("Syntax check (reported separately): valid"),
+                "refusal must show a route and separate syntax result: {message}"
             );
             assert_eq!(
                 std::fs::read_to_string(f.path()).unwrap(),
                 before,
                 "refusal must leave the file byte-identical"
             );
+        }
+    }
+
+    #[test]
+    fn additive_refusal_reports_syntax_separately() {
+        let f = fixture("fn a() {}\n");
+        let before = std::fs::read_to_string(f.path()).unwrap();
+        let err = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "fn a() {}",
+            "fn a() {}\nfn broken(",
+            Some(1),
+            false,
+        )
+        .expect_err("additive replacement must refuse");
+        let message = err.to_string();
+        match err {
+            TextEditError::AdditiveReplacement {
+                added,
+                removed,
+                syntax,
+                route_receipt,
+            } => {
+                assert!(added > removed);
+                assert!(
+                    syntax.as_deref().is_some_and(|d| !d.is_empty()),
+                    "syntax failure must be reported separately"
+                );
+                assert!(
+                    !route_receipt.suggested_calls.is_empty(),
+                    "route receipt must survive a syntax failure too"
+                );
+            }
+            other => panic!("expected AdditiveReplacement, got {other:?}"),
+        }
+        assert!(
+            message.contains("Syntax check (reported separately): invalid"),
+            "message must explicitly report the separate syntax result: {message}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(f.path()).unwrap(),
+            before,
+            "refusal must leave the file byte-identical"
+        );
+    }
+
+    /// Route receipt resolves a REAL enclosing declaration from the proposed
+    /// after-image and emits concrete insert calls naming it.
+    #[test]
+    fn additive_route_receipt_names_enclosing_declaration_and_calls() {
+        let f = fixture("fn alpha() {\n    let _ = 1;\n}\n");
+        let err = apply_text_replacement(
+            f.path().to_str().unwrap(),
+            "    let _ = 1;",
+            "    let _ = 1;\n    let _ = 2;",
+            Some(1),
+            false,
+        )
+        .expect_err("additive insertion inside a function must refuse");
+        match err {
+            TextEditError::AdditiveReplacement { route_receipt, .. } => {
+                let node = route_receipt
+                    .enclosing_node
+                    .as_ref()
+                    .expect("enclosing declaration must resolve");
+                assert_eq!(node.name.as_deref(), Some("alpha"));
+                assert_eq!(node.kind, "function_item");
+                assert!(
+                    route_receipt.suggested_calls.iter().any(|c| {
+                        c.tool == "insert_node" && c.after_name.as_deref() == Some("alpha")
+                    }),
+                    "receipt must include insert_node after_name=alpha: {:?}",
+                    route_receipt.suggested_calls
+                );
+                assert!(
+                    route_receipt.suggested_calls.iter().any(|c| {
+                        c.tool == "semantic_insert" && c.anchor_query.as_deref() == Some("alpha")
+                    }),
+                    "receipt must include semantic_insert anchor_query=alpha: {:?}",
+                    route_receipt.suggested_calls
+                );
+            }
+            other => panic!("expected AdditiveReplacement, got {other:?}"),
         }
     }
 

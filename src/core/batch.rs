@@ -396,16 +396,29 @@ impl Batch {
                                     src, &replaced,
                                 );
                             if added > removed {
+                                let syntax =
+                                    crate::core::get_parser(std::path::Path::new(file.as_str()))
+                                        .ok()
+                                        .and_then(|parser| {
+                                            parser.parse(&replaced).err().map(|e| e.to_string())
+                                        });
+                                let route_receipt =
+                                    crate::core::text_edit::build_additive_route_receipt(
+                                        file.as_str(),
+                                        src,
+                                        &replaced,
+                                        old_string.as_str(),
+                                        occurrences,
+                                    );
+                                let err =
+                                    crate::core::text_edit::TextEditError::AdditiveReplacement {
+                                        added,
+                                        removed,
+                                        syntax,
+                                        route_receipt: Box::new(route_receipt),
+                                    };
                                 anyhow::bail!(
-                                    "replace_text: additive replacement refused — would add {} \
-                                     line(s) while removing {} in {} (net +{}); use edit_node for \
-                                     a named node, insert_node/semantic_insert for a structural \
-                                     insert, semantic_edit for intent, or quick_insert only for \
-                                     a literal unique line anchor — the whole batch is refused",
-                                    added,
-                                    removed,
-                                    file,
-                                    added.saturating_sub(removed)
+                                    "replace_text: E_QUICK_REPLACE_ADDITIVE — {err} — the whole batch is refused"
                                 );
                             }
                             replaced

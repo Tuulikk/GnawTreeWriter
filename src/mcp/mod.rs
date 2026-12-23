@@ -2229,7 +2229,7 @@ pub mod mcp_server {
         tools.push(json!({
             "name": "quick_replace",
             "title": "Replace text without sending the whole node",
-            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. It is the text-level FLOOR, not the default: for named work (a function; a Markdown SECTION) prefer locate-by-name + edit_node - smaller validated units, and the answer carries the fresh node path. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, when the result would not parse, or when the replacement ADDS MORE LINES THAN IT REMOVES (net growth = insertion, not replacement: E_QUICK_REPLACE_ADDITIVE; use edit_node/insert_node/semantic_edit, or quick_insert only for a literal unique line anchor) — nothing is written in any of those cases, and preview takes the same gates. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
+            "description": "Replace every occurrence of a literal string in ONE file, with the same syntax gate and undo trail as edit_node — the answer to 'I need to change 65 call sites inside a function, and sending the whole 127-line body through edit_node is the expensive way'. WHAT: literal (not regex) substring replacement; the file is parsed BEFORE writing, so a replacement that breaks the AST is rejected instead of corrupting the file; the write creates a backup and a transaction, so undo/history cover it. WHEN: mechanical multi-site edits (a repeated call shape, a renamed local, an argument added to every row), or any text change where the AST node is larger than the change. It is the text-level FLOOR, not the default: for named work (a function; a Markdown SECTION) prefer locate-by-name + edit_node - smaller validated units, and the answer carries the fresh node path. For a structured edit inside ONE node, edit_node is still the better tool — it cannot miss. RETURNS: {occurrences, changed, transaction_id, diff}. Refuses (isError) when the search text is missing, when the replacement is identical, when expected_matches disagrees with the real count, when the result would not parse, or when the replacement ADDS MORE LINES THAN IT REMOVES (net growth = insertion, not replacement: E_QUICK_REPLACE_ADDITIVE). Additive is checked FIRST; its refusal carries route_receipt (enclosing node + concrete suggested call) and a SEPARATE syntax_check (valid or invalid with detail, never hidden). Nothing is written on refusal, and preview takes the same gates. Example: {\"file_path\": \"a.rs\", \"old_string\": \"r.get(N)\", \"new_string\": \"r.get(\\\"name\\\")\", \"expected_matches\": 65}.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -5182,8 +5182,26 @@ structured \"node\" field for the whole tree",
             TextEditError::MatchCountMismatch { expected, actual } => {
                 json!({"expected": expected, "actual": actual})
             }
-            TextEditError::AdditiveReplacement { added, removed } => {
-                json!({"lines_added": added, "lines_removed": removed})
+            TextEditError::AdditiveReplacement {
+                added,
+                removed,
+                syntax,
+                route_receipt,
+            } => {
+                let syntax_check = match syntax {
+                    Some(detail) => serde_json::json!({
+                        "status": "invalid",
+                        "code": "E_TEXT_WOULD_BREAK_SYNTAX",
+                        "detail": detail,
+                    }),
+                    None => serde_json::json!({ "status": "valid" }),
+                };
+                serde_json::json!({
+                    "lines_added": added,
+                    "lines_removed": removed,
+                    "route_receipt": route_receipt,
+                    "syntax_check": syntax_check,
+                })
             }
             TextEditError::WouldBreakSyntax { detail } => json!({"detail": detail}),
             TextEditError::NotFound { .. } => {
@@ -9460,9 +9478,6 @@ use get_skeleton or list_nodes to see the names that exist"
         /// prints the same hint from the shared core).
         #[test]
         fn quick_replace_refuses_additive_anchor_reinsert_and_keeps_plain_swap() {
-            // Anchor-reinsert: small anchor reinserted with appended code is an
-            // additive replacement — the shared core refuses it on BOTH apply
-            // and preview, with structured line counts.
             let dir = tempfile::tempdir().unwrap();
             let fp = dir.path().join("anchor.rs");
             std::fs::write(&fp, "fn solo() {}\n").unwrap();
@@ -9481,16 +9496,62 @@ use get_skeleton or list_nodes to see the names that exist"
                 let added = res["lines_added"].as_u64().expect("lines_added");
                 let removed = res["lines_removed"].as_u64().expect("lines_removed");
                 assert!(added > removed, "growth must be reported: {res}");
+                assert_eq!(
+                    res["route_receipt"]["reason"],
+                    json!("additive_replacement")
+                );
+                assert!(
+                    res["route_receipt"]["suggested_calls"].is_array()
+                        && !res["route_receipt"]["suggested_calls"]
+                            .as_array()
+                            .unwrap()
+                            .is_empty(),
+                    "route receipt must include a concrete suggested call: {res}"
+                );
+                assert_eq!(res["syntax_check"]["status"], json!("valid"));
                 let text = res["content"][0]["text"].as_str().unwrap_or_default();
                 assert!(
-                    text.contains("edit_node") && text.contains("quick_insert"),
-                    "refusal must name the right tools: {text}"
+                    text.contains("Suggested next call")
+                        && text.contains("Syntax check (reported separately): valid"),
+                    "refusal must show route + separate syntax result: {text}"
                 );
             }
             assert_eq!(
                 std::fs::read_to_string(&fp).unwrap(),
                 "fn solo() {}\n",
                 "refusal must leave the file byte-identical"
+            );
+
+            // P0-B: additive remains primary even when syntax also breaks, and the
+            // syntax error is carried separately rather than hidden.
+            let broken = dir.path().join("broken.rs");
+            std::fs::write(&broken, "fn solo() {}\n").unwrap();
+            let res = handle_quick_replace_mcp(
+                broken.to_str().unwrap(),
+                "fn solo() {}",
+                "fn solo() {}\nfn broken(",
+                Some(1),
+                false,
+            );
+            assert_eq!(code_of(&res), "E_QUICK_REPLACE_ADDITIVE");
+            assert_eq!(res["syntax_check"]["status"], json!("invalid"));
+            assert_eq!(
+                res["syntax_check"]["code"],
+                json!("E_TEXT_WOULD_BREAK_SYNTAX")
+            );
+            assert!(res["syntax_check"]["detail"].is_string());
+            assert!(
+                res["route_receipt"]["suggested_calls"].is_array()
+                    && !res["route_receipt"]["suggested_calls"]
+                        .as_array()
+                        .unwrap()
+                        .is_empty(),
+                "route receipt must survive a syntax failure: {res}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(&broken).unwrap(),
+                "fn solo() {}\n",
+                "refusal must leave the broken-syntax fixture byte-identical"
             );
 
             // Plain swap on a fresh single-fn file: success, no steering noise.

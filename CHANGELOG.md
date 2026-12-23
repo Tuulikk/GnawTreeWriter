@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Changed — `quick_replace` additive gate order and route receipt (2026-12-23)
+
+The additive check now runs first: a net line-growth replacement always returns
+`E_QUICK_REPLACE_ADDITIVE`, including when its proposed result would also fail
+syntax parsing. Syntax is still diagnosed separately in a `syntax_check` field
+(or in the CLI message) so it is never hidden. The refusal carries a
+`route_receipt` with the first changed line, any resolved enclosing declaration,
+and concrete suggested calls (`insert_node` with `after_name`,
+`semantic_insert` with `anchor_query`, or `quick_insert` only for a literal
+unique line anchor). Batch `replace_text` uses the same core route receipt and
+separate syntax diagnostic.
+
 ### Added — `semantic_edit` safety gate and compact receipt (2026-12-23)
 
 `semantic_edit` now supports `preview`, `expect_name`, `expect_kind`,
