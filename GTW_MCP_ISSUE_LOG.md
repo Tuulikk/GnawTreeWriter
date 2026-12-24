@@ -3041,3 +3041,31 @@ mellanslag. Den relationella vägen skickar nu explicit indent-override
 (ankarens startrad-kolumn) via `write_insert_at_line_with_indent`. Reproducerat
 i `tests/markdown_insert_sibling.rs::insert_after_last_list_item_stays_top_level`
 (rött före fixen, grönt efter; 712/712 gröna).
+
+## 2026-12-24 — gnawdriver-session: quick_insert/edit_node vägrar block-insättning i `json!`-makrovektorer (ToolDef-register)
+
+**Kontext:** gnawdriver-sessionen byggde `search_web`-kapaciteten (0.5.0) och
+skulle sätta in ett nytt `ToolDef { … }`-block i `extended_definitions`-vektorn
+(`src/tools.rs`, `json!`-makro) samt en ny match-arm i `run_inner`-matchen.
+
+**Anrop och utfall:**
+
+| Verktyg | Anrop | Utfall |
+|---|---|---|
+| `quick_replace` | multi-line block-byte (gamla sektionen → nya sektionen) | `E_QUICK_REPLACE_ADDITIVE` — netto-tillväxt vägrad (rätt gate, men den blockerar block-insättning) |
+| `quick_insert` (typ-batch) | after-anchor med 8-space-indent patterns | ankaret hittades **7×** — `local_only`-listan förekommer 7 ggr i main.rs (flera dispatch-vägar); insertion avbröts |
+| `quick_insert` (runs) | before:true på `db_profile`-beskrivningsraden | landade **inuti** db_profile-blocket (opener + name-rad sitter före beskrivningen) → syntaxfel, inget skrivet ✓ |
+| `quick_insert` (runs, rättat) | before:true, literal:true på db_profile-**namnraden** | ✓ fungerade — men namnraden är inte alltid ett giltigt ankare |
+| `edit_node` | på `let_declaration`-noder under `vec![SiteEntry{…}]`-makron | "REFUSING a replacement 10x larger than the node" — sök-givna pather motsvarade 58-bytes noder medan den faktiska let:en är ~600 bytes; nod-trädet för makro-regioner desynkar mot edit-trädet |
+| `edit_node` (funktionsnivå) | på `fn merged_is_case_insensitive_…`-noden | ✓ fungerade — funktionsnod är rätt granularitet |
+
+**Bedömning:** block-insättning i `json!`/`vec!`-makroregioner saknar
+pålitliga nod-ankaren (token_tree är rad-flata); funktions-nivå edit_node
+med hel-funktionsinnehåll är den fungerande vägen, och `quick_insert
+literal:true` på **namnrader** fungerar för run-arms-insatser. Ej bugg —
+en strukturell begränsning värd att dokumentera (motsvarande
+`GTW_MCP_ISSUE_LOG`-rad föreslås: antingen stöd för block-insättning vid
+token_tree-gränser, eller ärligt felmeddelande som hänvisar till
+funktionsnivå-edit direct).
+
+*Loggad av gnawdriver-sessionen (0.5.0/search-web-arbetet, 2026-12-24).*
