@@ -148,6 +148,31 @@ column is the fallback when the MCP namespace is missing.
 
 **Planning chain** (before you touch anything): `code_index query` (where) → `impact` / `cycles` (what depends) → check `meta.index_stale` → spot-check ONE edge with `--why` → then the diagnostic chain per file. A graph answer without `meta` or `--why` is a claim, not a fact.
 
+
+## Rough output-token estimates (planning only — not measured guarantees)
+
+**Rough output-token estimates for tool selection (planning only — not measured guarantees).** Actual cost depends on repo size, filters, node size and diff settings; tool answers carry their own accounting (`used_tokens`, `matched/returned`, `query_status.denominator`). Choose the cheapest sufficient tool first.
+
+| Tool / operation | Rough output cost | Selection hint |
+|---|---|---|
+| `guide` | ~100–250 | first: situation -> tool |
+| `brief` (planned) | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
+| `get_skeleton` / `skeleton` | ~100–600 | before `analyze` / whole-file reads |
+| `search_nodes` | ~150–600 | targeted hits, not whole files |
+| `analyze` | ~200–1 200+ | grows with tree size; `skeleton` first |
+| `read_node` | ~50–800 typical (proportional to node) | pick the node; use `max_lines`; never whole files |
+| `code_index kind=map` | ~= `budget` (default 1024; exact `used_tokens` in answer) | graph-ranked orientation |
+| `code_index kind=items` | ~200–2 000 typical; filter with `path_prefix` | unfiltered tree can be large |
+| `code_index kind=relations` | ~200–1 500 filtered; cap 5 000 rows | always filter `symbol`/`relation_type`/`path_prefix` |
+| `code_index impact/touches/cycles/chain/file_graph/changed` | ~150–1 500 typical; grows with graph | `graph_coverage`/`query_status` shows reach |
+| `code_index symbols/coverage` | ~150–1 000 | quality/name questions |
+| `quick_replace` | ~100–400; refusal with `route_receipt` ~200–500 | 1->1 swap only; never additive |
+| `edit_node`/`insert_node`/`delete_node`/`move_node`/`edit_node_patch`/`rename_symbol` | ~150–700 with compact receipt; full diff can add thousands | `include_diff:false` / `diff_mode:"compact"` when needed; preview only when risky |
+| `semantic_edit`/`semantic_insert` | ~200–800 + candidates | `diff_mode:"compact"` / preview when needed |
+| `validate` | ~50–150 | before/after writes |
+| `doctor` | ~500–2 000 per page; full checks list may exceed several thousand | use `offset`/paging, not everything at once |
+| `pack`/`compress`/`curate`/`investigate` | budget-driven; can be large | only when the task needs whole-project context |
+
 ## 🆘 Fallback Rule (timeout or tool error)
 
 1. **Don't retry blindly.** One timeout → fall back, note it, continue your task.

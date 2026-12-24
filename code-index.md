@@ -4,7 +4,7 @@
 > Rebuild: `gnawtreewriter code-index <root> -o code-index.md --intro <intro-file>`
 > Stale if `code-index --check` fails — re-run the command; NEVER edit the generated content by hand.
 > Merge conflict in code-index.md: take either side and re-run the tool — never hand-merge (P3).
-> Body-hash: e2cb4a657094b95b84b3ea6288873655
+> Body-hash: b532e5a01369530172d8ca53afaea559
 
 ## Tree
 
@@ -23,7 +23,7 @@
   GAP-REPORT-2026-10-04.md (246 lines)
   GNAW_ARCHITECT_SKILL.md (39 lines)
   GTW_FYND_FRAN_MOTOR2_2026-11-12.md (47 lines)
-  GTW_INSTRUCTIONS.md (69 lines)
+  GTW_INSTRUCTIONS.md (94 lines)
   GTW_MCP_ISSUE_LOG.md (3071 lines)
   GTW_RAPPORT_2026-11-01.md (105 lines)
   GTW_RAPPORT_2026-11-27-incidens-rekonstruktion.md (220 lines)
@@ -67,7 +67,7 @@
   RELEASE_PROCESS.md (638 lines)
   REPO_STRATEGY_DISCUSSION.md (324 lines)
   ROADMAP.md (600 lines)
-  SKILL.md (262 lines)
+  SKILL.md (287 lines)
   TCARV_1_0.md (152 lines)
   TCARV_ADDON_AUTO.md (48 lines)
   TCARV_ADDON_TAC.md (68 lines)
@@ -137,7 +137,7 @@ docs/
   FUTURE_CONCEPTS.md (55 lines)
   GNAWSENSE_SPEC.md (65 lines)
   GNAWTREEWRITER_EXTENSIONS.md (1209 lines)
-  GTW_REFERENCE.md (99 lines)
+  GTW_REFERENCE.md (124 lines)
   GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md (392 lines)
   GUARDIAN_V2_PLAN.md (392 lines)
   HANDOVER-LATEST.md (230 lines)
@@ -939,9 +939,10 @@ tests/
 - `## 2. `insert_node` med position utanför modulen rapporterar framgång` :29
 - `## Kontext` :41
 
-### GTW_INSTRUCTIONS.md (69 lines)
+### GTW_INSTRUCTIONS.md (94 lines)
 - `## When GTW — not edit` :10
 - `## Core principles` :38
+- `## Rough output-token estimates (planning only — not measured guarantees)` :72
 
 ### GTW_MCP_ISSUE_LOG.md (3071 lines)
 - `# GTW MCP — fel- och avvikelselogg` :1
@@ -1711,18 +1712,19 @@ tests/
 - `### What shipped (v0.9.7)` :122
 - `### Architecture` :141
 
-### SKILL.md (262 lines)
+### SKILL.md (287 lines)
 - `# Skill: GnawTreeWriter 🌳✨` :23
 - `## 🚀 Core Mandates` :27
 - `## 🧰 HOW TO CALL GTW (pick your host row — read this first!)` :39
 - `## 🧭 Situations → Tools (start here)` :90
-- `## 🆘 Fallback Rule (timeout or tool error)` :151
-- `## 📋 Standard Workflow (edit existing code)` :159
-- `## 📦 Batch spec (correct format!)` :179
-- `## 🧠 GnawSense setup (first time per project)` :200
-- `## 🛡️ Error handling (what GTW tells you)` :219
-- `## 🔧 MCP tool reference (core)` :236
-- `## ✅ Status` :260
+- `## Rough output-token estimates (planning only — not measured guarantees)` :152
+- `## 🆘 Fallback Rule (timeout or tool error)` :176
+- `## 📋 Standard Workflow (edit existing code)` :184
+- `## 📦 Batch spec (correct format!)` :204
+- `## 🧠 GnawSense setup (first time per project)` :225
+- `## 🛡️ Error handling (what GTW tells you)` :244
+- `## 🔧 MCP tool reference (core)` :261
+- `## ✅ Status` :285
 
 ### TCARV_1_0.md (152 lines)
 - `## Tilläggsmoduler (Add-ons)` :142
@@ -3164,13 +3166,14 @@ _(no top-level items)_
 - `### Phase 3: Lower Priority (Future)` :1185
 - `## Summary` :1192
 
-### GTW_REFERENCE.md (99 lines)
+### GTW_REFERENCE.md (124 lines)
 - `# GTW — Detailed Reference (read when needed)` :1
 - `## Calling recipe (inside the `execute` tool)` :10
 - `## Tool catalog with usage` :28
-- `## Edit-family parameter table` :49
-- `## Diagnostic chain (standard workflow)` :80
-- `## Why AST-level instead of text-level` :91
+- `## Rough output-token estimates (planning only — not measured guarantees)` :50
+- `## Edit-family parameter table` :74
+- `## Diagnostic chain (standard workflow)` :105
+- `## Why AST-level instead of text-level` :116
 
 ### GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md (392 lines)
 - `# GTW tool ergonomics — consolidated proposal, revision 3` :1
