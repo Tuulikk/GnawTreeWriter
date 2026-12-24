@@ -56,7 +56,7 @@ calls below in this skill mean `await tools.gnawtreewriter.<name>({...})` inside
 `execute`. Group discovery and preview, inspect the result, then write:
 
 ```js
-// optional discovery: exact names + signatures for the 52 tools
+// optional discovery: exact names + signatures for the 53 tools
 const hits = search({ namespace: "gnawtreewriter", query: "edit" });
 
 // discovery and reads can share one execute call:
@@ -143,6 +143,7 @@ column is the fallback when the MCP namespace is missing.
 | **Create a NEW file** (CLI + MCP) | `scaffold` → `gnawtreewriter scaffold <file>` | `gnawtreewriter scaffold src/new.rs --content - < body.rs` **or** `--from body.rs` **or** `--schema "rust:mod(name:auth)"`. Parse-validated before the write and logged as `Insert`. Note: `undo` **cannot** delete a created file yet. |
 | **Repair a file GTW cannot parse** (CLI + MCP) | `heal` → `gnawtreewriter heal <file>` | `gnawtreewriter heal src/x.rs` = proposal; `--apply` = write, re-verified against the parser and logged. Handles unbalanced braces both ways; **never deletes code** (an extra `}` is reported with its line, not removed). |
 | Who calls this function? (CLI impact answer) | (CLI) `gnaw-blast` — no MCP tool yet | `gnawtreewriter gnaw-blast <file> <node_path> --recursive` |
+| First look in an unfamiliar repo (one call, guided next steps) | `brief` → `gnawtreewriter brief . --json` | `brief {"root": "."}` |
 
 **Diagnostic chain** (editing one file): `analyze`/`get_skeleton` → `sense`/`search_nodes` → `read_node` → `preview_edit` → `edit_node`/`semantic_edit` → verify (`cargo check`/tests) → `undo` if wrong.
 
@@ -156,7 +157,7 @@ column is the fallback when the MCP namespace is missing.
 | Tool / operation | Rough output cost | Selection hint |
 |---|---|---|
 | `guide` | ~100–250 | first: situation -> tool |
-| `brief` (planned) | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
+| `brief` | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
 | `get_skeleton` / `skeleton` | ~100–600 | before `analyze` / whole-file reads |
 | `search_nodes` | ~150–600 | targeted hits, not whole files |
 | `analyze` | ~200–1 200+ | grows with tree size; `skeleton` first |

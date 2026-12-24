@@ -95,6 +95,7 @@ fn parity_table() -> BTreeMap<&'static str, Parity> {
     m.insert("scaffold", Mcp("scaffold"));
     m.insert("heal", Mcp("heal"));
     m.insert("code-index", Mcp("code_index"));
+    m.insert("brief", Mcp("brief"));
     m.insert("claim-scan", Mcp("claim_scan"));
     m.insert("island-scan", Mcp("island_scan"));
     m.insert("describe", Mcp("describe"));

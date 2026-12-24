@@ -532,6 +532,12 @@ enum Commands {
     Status,
     /// Generate a semantic code quality report
     SemanticReport { file_path: String },
+    /// One-call repository overview (shake-style) with guided next steps
+    Brief {
+        /// Project root (default: current directory)
+        #[arg(default_value = ".")]
+        path: String,
+    },
     /// Convert a unified diff to a batch
     DiffToBatch {
         diff_file: String,
@@ -1222,6 +1228,14 @@ impl Cli {
         declared.mechanism = Some("cli".to_string());
         crate::core::attribution::set_process_attribution(declared);
         match self.command {
+            Commands::Brief { path } => {
+                let payload = crate::core::code_index_brief::brief(Path::new(&path))?;
+                if global_json {
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                } else {
+                    println!("{}", crate::core::code_index_brief::format_text(&payload));
+                }
+            }
             Commands::RenameSymbol {
                 file_path,
                 node_path,
@@ -6015,6 +6029,7 @@ Use --no-preview to perform the restoration"
             {"name": "mcp", "tool": "gtw_mcp", "write": false, "desc": "Manage MCP server"},
             {"name": "semantic-report", "tool": "gtw_semantic_report", "write": false, "desc": "Generate semantic code quality report"},
             {"name": "code-index", "tool": "gtw_code_index", "write": true, "desc": "Project structure index: --db refresh, query, --check gate, --coverage quality report"},
+            {"name": "brief", "tool": "gtw_brief", "write": false, "desc": "One-call repository overview with guided next steps"},
             {"name": "validate", "tool": "gtw_validate", "write": false, "desc": "Strict syntax check of a file (nonzero exit on error)"},
             {"name": "sense", "tool": "gtw_sense", "write": false, "desc": "Semantic code search via local AI"},
             {"name": "sense-insert", "tool": "gtw_sense_insert", "write": true, "desc": "Semantic insertion at an AI-chosen anchor"},

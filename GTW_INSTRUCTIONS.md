@@ -1,5 +1,5 @@
 The GnawTreeWriter MCP server is registered for all OpenCode sessions.
-The 52 GTW tools are reachable in OpenCode **only through Code Mode**
+The 53 GTW tools are reachable in OpenCode **only through Code Mode**
 (`execute` + `search`) — direct `gnawtreewriter_*` calls do not exist
 (since 2026-10-15). If the `gnawtreewriter` namespace is missing from the
 catalog, the server is down:
@@ -22,7 +22,7 @@ is the fallback (same commands, no Code Mode dependency).
 
 | Step | Tool |
 |------|---------|
-| Orient | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` |
+| Orient | `guide`, `brief`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` |
 | Find | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` |
 | Read & claims | `read_node`, `explain`, `validate`, `describe`, `claims`, `describe_queue` |
 | Edit | `edit_node`, `edit_node_patch`, `insert_node`, `move_node`, `delete_node`, `rename_symbol`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff`, `batch`, `undo`, `redo` |
@@ -76,7 +76,7 @@ pitfalls and diagnostics: **`docs/GTW_REFERENCE.md`** (read when needed) + the
 | Tool / operation | Rough output cost | Selection hint |
 |---|---|---|
 | `guide` | ~100–250 | first: situation -> tool |
-| `brief` (planned) | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
+| `brief` | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
 | `get_skeleton` / `skeleton` | ~100–600 | before `analyze` / whole-file reads |
 | `search_nodes` | ~150–600 | targeted hits, not whole files |
 | `analyze` | ~200–1 200+ | grows with tree size; `skeleton` first |

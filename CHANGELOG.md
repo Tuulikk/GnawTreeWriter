@@ -1,3 +1,20 @@
+## [Unreleased]
+
+### Added — `brief`: one-call repository overview with guided next steps (2026-12-24)
+
+`brief` (CLI `gnawtreewriter brief [PATH] [--json]` + MCP tool `brief {root?}`)
+returns a compact, read-only overview from the project-local
+`.gnawtreewriter_ai/code_index.db`: languages, path-derived modules,
+graph-ranked key symbols, entry points, candidate endpoints
+(`confidence: "candidate"`), basic stats, `query_status`/`index_stale`, and
+executable `next` hints. Fixed caps: 8 modules, 12 key symbols, 8 entry
+points, 8 endpoints, 8 next hints. The store is never created by `brief`
+(missing store fails with a refresh hint) and no tables/migrations are added.
+`next` uses real MCP `code_index` kinds (`items`, `impact`, `relations`, `map`)
+and includes `cli` only where a real CLI equivalent exists. CLI and MCP share
+`core::code_index_brief`; tests cover both surfaces. No line-based slice/patch;
+editing stays AST-safe.
+
 ## [0.29.0] - 2026-12-24
 
 ### Changed — Release docs, CLI help manifest, and reference (2026-12-24)

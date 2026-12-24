@@ -774,6 +774,18 @@ pub mod mcp_server {
                 }
 
                 let tool_outcome = match name {
+                    "brief" => {
+                        let root = arguments.get("root").and_then(Value::as_str).unwrap_or(".");
+                        let root_path = std::path::Path::new(root);
+                        if let Err(reason) = crate::core::project_root::guard(root_path) {
+                            Ok(broad_root_error("brief", &reason))
+                        } else {
+                            match crate::core::code_index_brief::brief(root_path) {
+                                Ok(payload) => Ok(envelope_code_index(payload)),
+                                Err(e) => Ok(tool_error(format!("brief failed: {e:#}"))),
+                            }
+                        }
+                    }
                     "analyze" => {
                         let fp = validate_arg("file_path")?;
                         Ok(handle_analyze(fp))
@@ -1758,6 +1770,7 @@ pub mod mcp_server {
         [
             "analyze",
             "list_nodes",
+            "brief",
             "code_index",
             "claim_scan",
             "island_scan",
@@ -1817,6 +1830,18 @@ pub mod mcp_server {
 
     fn tool_definitions() -> Vec<Value> {
         let mut tools = vec![
+            json!({
+                "name": "brief",
+                "title": "One-call repository overview with guided next steps",
+                "description": "One-call repository overview (shake-style MVP) from the PROJECT-LOCAL code-index SQLite store. WHAT: languages, path-derived modules, graph-ranked key symbols, entry points, candidate endpoints (heuristic; confidence candidate), basic stats, query_status/index_stale, and executable next-step hints (real MCP code_index kinds, read_node, edit_node template; cli only where a real CLI equivalent exists). WHEN: first contact with an unfamiliar indexed repo; read-only and never creates the store (missing store -> refresh hint). RETURNS: JSON {schema, root, index_stale, query_status, stats, languages, modules, key_symbols, entry_points, endpoints, next, *_total}; fixed caps 8 modules, 12 key symbols, 8 entry points, 8 endpoints, 8 next hints. No line-based slice/patch; editing stays AST-safe. Example: {\"root\": \".\"}.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "root": { "type": "string", "description": "Project root (default .)" }
+                    },
+                    "required": []
+                }
+            }),
             json!({
                 "name": "analyze",
                 "title": "Analyze file structure",

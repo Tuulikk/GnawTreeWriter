@@ -30,6 +30,7 @@ A real panic in current source: fall back to the edit tool and log it in
 | Step | Tool | Usage |
 |------|------|---------|
 | Orient | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` | `guide {situation}` → which tool fits; map the project/file without reading whole sources. `get_skeleton` defaults to named structure only; `json:true` (CLI `--json`) returns a structured walk with `focus`, `depth`, `max_nodes` and a content-derived `node_hash` per node |
+| Orient (one call) | `brief` | Read-only one-call repo overview from the project-local code_index.db: languages, modules, graph-ranked key symbols, entry points, candidate endpoints, stats, query_status/index_stale, and executable next-step hints (real MCP kinds; CLI where an equivalent exists). Never creates the store; no line-based slice/patch |
 | Find | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` | "Where is X?" without a filename — returns node paths. `search_nodes` supports alternation (`"alpha\|beta"` = OR, answer carries `matched_pattern`) and satellite answers carry `search_quality`; `expand: true` adds the LFM2.5 channel. `locate` resolves a line/column or name to an exact node (with `node` + `containers` + `enclosing_declaration`); unknown names and out-of-range lines are named errors, never a silent fallback |
 | Read | `read_node`, `explain`, `validate` | Exactly one node's source or explanation — never a file dump (broken files answer partially with `syntax_warning`); `validate` is the strict syntax gate before edits. `read_node` and `locate` return the node's content-derived `node_hash` |
 | Claims (L2) | `describe`, `claims`, `describe_queue` | `describe` generates ONE description and persists it as a CLAIM tied to the store content hash (`stale` on change, `invalid` on removal) with `producer`/`model` — never as fact. `claims` reads them read-only; `describe_queue` ranks files deterministically from the store |
@@ -54,7 +55,7 @@ Error codes live in `docs/ERROR_CODES.md`; every refusal carries a stable code a
 | Tool / operation | Rough output cost | Selection hint |
 |---|---|---|
 | `guide` | ~100–250 | first: situation -> tool |
-| `brief` (planned) | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
+| `brief` | ~500–1 200 (per spec cap) | first in an unfamiliar codebase; overview + next |
 | `get_skeleton` / `skeleton` | ~100–600 | before `analyze` / whole-file reads |
 | `search_nodes` | ~150–600 | targeted hits, not whole files |
 | `analyze` | ~200–1 200+ | grows with tree size; `skeleton` first |
