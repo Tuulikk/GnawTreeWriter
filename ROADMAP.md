@@ -31,6 +31,27 @@
 | API-surface watch | GTW is a path-dependency of Motor2: the pub surface lives in the index → "this change touches API Motor2 consumes" before push | §36 lesson (rusqlite bump broke Motor2 mid-pass) | Medium-large |
 | test-gap report | island_scan variant: pub fns changed in recent revisions with zero test references (`record_revision` shipped without tests — visible on day one) | Phase-1 increments | Small |
 
+
+## Backlog — code-intelligence ideas from the CartoGopher comparison (2026-12-24)
+
+> Parked ideas from comparing GTW with CartoGopher (cartogopher.com docs and
+> `llms-full.txt`). No implementation started; candidates for a later
+> increment, not commitments.
+
+1. **Shake-like one-call repository overview** — build on the existing
+   `brief <path>` candidate above into a repo-level overview: languages,
+   modules/packages, key symbols, entry points, API endpoints and basic
+   counts in one compact answer (CLI + MCP). Keep it index-backed (SQLite
+   facts) and carry `query_status` / `index_stale` like other code-index
+   answers. No line-based `slice`/`patch`; AST-safe editing remains the core.
+2. **Per-tool token-cost estimates in instructions/references** — add short,
+   stable order-of-magnitude estimates and selection hints per GTW tool or
+   `code_index` kind in `GTW_INSTRUCTIONS.md`, `docs/GTW_REFERENCE.md` and the
+   skill so agents choose the cheapest sufficient tool first. Label them as
+   estimates, never as measured guarantees.
+3. **Surface decision** — keep both MCP and CLI first-class; CartoGopher v6
+   dropped MCP for a CLI + skill model, GTW does not follow that part.
+
 ### Prose enrichment — optional pass, never a gate
 
 Prose summaries (module/function/system descriptions) are part of the
