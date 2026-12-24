@@ -1,4 +1,15 @@
-## [Unreleased]
+## [0.29.0] - 2026-12-24
+
+### Changed — Release docs, CLI help manifest, and reference (2026-12-24)
+
+`README.md`, `docs/GTW_REFERENCE.md`, `SKILL.md` (with the regenerated
+`gnawtreewriter-crush.skill`), `GTW_INSTRUCTIONS.md` and
+`RELEASE_NOTES_v0.29.0.md` describe the 0.29.0 ergonomics surface. The
+`gnawtreewriter commands` manifest (and `commands --json`) now covers the full
+clap command surface (72 commands, including `edit-node-patch`, `rename-symbol`,
+`move`, `heal`, `head`, `describe`/`claims`/`describe-queue`, `claim-scan`,
+`island-scan`, `daemons`, `capabilities`, the QML commands, and meta commands);
+the stale `nodes` entry is removed.
 
 ### Added — P2: semantic anchors, rename_symbol, structured skeleton JSON and unified receipts (2026-12-24)
 

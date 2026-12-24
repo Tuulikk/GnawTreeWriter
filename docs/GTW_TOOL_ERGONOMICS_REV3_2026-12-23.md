@@ -1,12 +1,12 @@
 # GTW tool ergonomics — consolidated proposal, revision 3
 
 - **Date:** 2026-12-23
-- **Status:** proposal / awaiting acceptance
+- **Status:** implemented in 0.29.0 (2026-12-24) — accepted and delivered
 - **Relay issue:** `iss_1a2a1c2fc42f77245f31942863d`
 - **Relay board thread:** `seq 6757`
 - **Related posts:** revision 2 `seq 7131`, GnawRelay review `seq 7506`
-- **Landed evidence:** commits `71f23a6`, `7106f06`
-- **Scope:** proposal only; this document does not change code and does not modify `issue.body`.
+- **Landed evidence:** commits `71f23a6`, `7106f06`; 0.29.0 delivery `aa725c2`..`52ab8f7`
+- **Scope:** implemented in 0.29.0; this document itself changes no code and does not modify `issue.body`.
 
 ## Purpose
 

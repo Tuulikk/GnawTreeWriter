@@ -33,8 +33,8 @@ You are an expert in using **GnawTreeWriter** for surgical, AST-based code editi
 5. **Verify, don't assume**: GTW failures are LOUD (no-match replace, unknown rule id, empty skeleton all error with guidance) — read the error, it tells you the next step
 6. **Semantic search**: prefer `sense` over `grep` when the project is indexed — then confirm with `read_node` (one cheap read beats re-searching)
 7. **Structure before meaning**: `code_index` answers *where code sits and what depends on what* in ONE call; `sense` answers *what it means*; `grep` answers neither well. If you are about to grep to find a file or a dependency, use the index instead.
-8. **Guard a reused path**: a numeric node path is a POSITION and shifts on every insert/delete. Pass `expect_name` (MCP) / `--expect-name <name>` (CLI) when the path came from an earlier call — GTW then REJECTS a stale path instead of silently editing the wrong node.
-9. **Edit route — default order (2026-12-20)**: named node/block → `edit_node` (with `expect_name`/`expect_kind`); structural insert → `insert_node` (`after_node`/`after_name`); intent without a path → `semantic_edit`/`semantic_insert`; multi-file/multi-step → `batch`; Markdown sections → locate heading → `edit_node`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — literal, unique anchors only (a one-line swap with `expected_matches`), NEVER the default for blocks, document sections, or multi-line rewrites. A structural change through a text anchor is the wrong route even when the gates pass. `quick_replace` refuses a replacement that adds more lines than it removes (`E_QUICK_REPLACE_ADDITIVE`) — that is an insertion: use `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` for a literal, unique line anchor.
+8. **Guard a reused path**: a numeric node path is a POSITION and shifts on every insert/delete. Pass `expect_name`/`expect_kind` and ideally `expect_hash` (from `locate`/`read_node`/`get_skeleton` node_hash) to REJECT a stale path (`E_PATH_STALE`/`E_NODE_HASH_STALE`) instead of silently editing the wrong node.
+9. **Edit route — default order (2026-12-20)**: named node/block → `edit_node` (with `expect_name`/`expect_kind`/`expect_hash`); literal string INSIDE one addressed node → `edit_node_patch` (node-scoped, refuses `E_PATCH_OUTSIDE_NODE`); identifier rename → `rename_symbol` (preview + impact); structural insert → `insert_node` (`after_node`/`after_name`); intent without a path → `semantic_edit`/`semantic_insert` (concrete `anchor_kind` for insert); multi-file/multi-step → `batch` (inline `operations` allowed); Markdown sections → locate heading → `edit_node`. `quick_replace`/`quick_insert` are the TEXT-LEVEL FLOOR — literal, unique anchors only (a one-line swap with `expected_matches`), NEVER the default for blocks, document sections, or multi-line rewrites. A structural change through a text anchor is the wrong route even when the gates pass. `quick_replace` refuses a replacement that adds more lines than it removes (`E_QUICK_REPLACE_ADDITIVE`) — that is an insertion: use `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` for a literal, unique line anchor.
 
 ## 🧰 HOW TO CALL GTW (pick your host row — read this first!)
 
@@ -56,7 +56,7 @@ calls below in this skill mean `await tools.gnawtreewriter.<name>({...})` inside
 `execute`. Group discovery and preview, inspect the result, then write:
 
 ```js
-// optional discovery: exact names + signatures for the 50 tools
+// optional discovery: exact names + signatures for the 52 tools
 const hits = search({ namespace: "gnawtreewriter", query: "edit" });
 
 // discovery and reads can share one execute call:
@@ -102,6 +102,8 @@ column is the fallback when the MCP namespace is missing.
 | "Change X" without knowing the node | `semantic_edit` / `semantic_insert` | `semantic_edit {"file_path": "a.rs", "query": "the backup init", "content": "..."}` |
 | Add code at a structural spot | `insert_node` → `insert <file> <parent> <pos> '<code>'` | `insert_node {"file_path": "a.rs", "parent_path": "35.2", "position": 1, "content": "..."}` |
 | Move/rename across locations | `move_node` → `move <src_file> <src_path> [tgt] <tgt_path>` | `move_node {"source_file": "a.rs", "source_path": "1.2", "target_path": "0"}` |
+| Rename a symbol through the AST | `rename_symbol` → `rename-symbol <file> <node_path> <new_name>` | `rename_symbol {"file_path": "a.rs", "node_path": "1.2", "new_name": "bar", "preview": true}` |
+| Patch literal text inside one node (not file-wide) | `edit_node_patch` → `edit-node-patch <file> <node_path> <find> <replace>` | `edit_node_patch {"file_path": "a.rs", "node_path": "1.2", "find": "old", "replace": "new", "expected_matches": 1}` |
 | Multi-file coordinated change | `batch` (ONE transaction) → `batch <file.json>` | spec below — `{file, path, content}` format! |
 | Oops / bad edit | `undo` → `gnawtreewriter undo --steps N` | `undo {"steps": 1}` |
 | Lint / find anti-patterns | `lint` → `gnawtreewriter lint <path> --recursive` | `lint {"paths": ["src"], "recursive": true, "severity_filter": "warning"}` |
@@ -220,6 +222,8 @@ flat score when these flag it — adjust the query or fall back.
 |---|---|
 | `search text not found … nothing was written` | quick-replace no-match — re-read the file (it changed, e.g. fmt) and retry. Zero bytes touched. |
 | `E_QUICK_REPLACE_ADDITIVE` (`additive replacement refused …`) | the replacement adds more lines than it removes — that is an insertion, not a literal replacement; nothing written (also on preview). Use `edit_node`/`insert_node`/`semantic_edit`, or `quick_insert` only for a literal, unique line anchor |
+| `E_PATCH_OUTSIDE_NODE` | `edit_node_patch`: `find` occurs outside (or straddles the boundary of) the addressed node — nothing written; narrow `find` inside the node, or use `quick_replace` for a file-wide literal swap |
+| `E_NODE_HASH_STALE` | `expect_hash` disagreed with the current content hash — nothing written; re-read with `locate`/`read_node` and pass the fresh `node_hash` |
 | `Node not found at path` | file changed — `analyze`/`list` again for fresh paths |
 | `Validation failed` | your code has syntax errors; the message carries language-specific tips — fix, don't force |
 | `unknown rule id …` | typo or rule not loaded — `rules list` / `gnawtreewriter rules list` |
@@ -235,11 +239,13 @@ Full schemas via `tools/list` — every description carries WHAT/WHEN/RETURNS/EX
 
 ```
 analyze {"file_path"}            list_nodes {"file_path", "filter"?, "max_depth"?}
-get_skeleton {"file_path", "max_depth"?}       read_node {"file_path", "node_path"}
+get_skeleton {"file_path", "max_depth"?, "json"?}   read_node {"file_path", "node_path"}
 search_nodes {"file_path", "pattern"}          sense {"query", "file_path"?, "expand"?}
 preview_edit {"file_path","node_path","content"}    edit_node {"file_path","node_path","content"}
 insert_node {"file_path","parent_path","position","content"}
-semantic_edit {"file_path","query","content"}   semantic_insert {"file_path","anchor_query","content"}
+semantic_edit {"file_path","query","content"}   semantic_insert {"file_path","anchor_query","content","anchor_kind"?}
+edit_node_patch {"file_path","node_path","find","replace","expected_matches"?}
+rename_symbol {"file_path","node_path","new_name","preview"?}
 move_node {"source_file","source_path","target_path"?}
 batch {"file","preview"?}        undo {"steps"?}
 lint {"paths","recursive"?,"severity_filter"?,"pattern"?,"fix"?,"preview"?}
@@ -249,7 +255,7 @@ index_project {"action"?}          expand lives on sense (satellite only, mamba)
 explain {"file_path","node"}     get_semantic_report {"file_path"}
 ```
 
-CLI equivalents: `gnawtreewriter <analyze|list|skeleton|search|sense|edit|insert|delete|move|batch|undo|history|lint|rules|doctor|status|quick-replace|session-start> --help`.
+CLI equivalents: `gnawtreewriter <analyze|list|skeleton|search|sense|edit|insert|delete|move|edit-node-patch|rename-symbol|batch|undo|history|lint|rules|doctor|status|quick-replace|session-start> --help`.
 
 ## ✅ Status
 

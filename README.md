@@ -2,6 +2,24 @@
 
 **AI-native tree-based code editor** - Edit code files based on AST structure levels with surgical precision, avoiding the common pitfalls of LLM-generated code.
 
+## 🚀 Version 0.29.0: Tool Ergonomics — Safety Gates, Node-Scoped Patches, and Unified Receipts
+
+- **`semantic_edit` safety gate**: opt-in `min_confidence` / `ambiguity_margin` gates refuse ambiguous or low-confidence matches before writing (`E_SEMANTIC_LOW_CONFIDENCE`, `E_SEMANTIC_AMBIGUOUS_MATCH`); `preview` writes nothing and the compact receipt carries path, node hash, changed lines, validation and transaction id.
+- **`quick_replace` additive refusal**: a replacement that adds more lines than it removes is refused with `E_QUICK_REPLACE_ADDITIVE` (apply and preview) plus a `route_receipt` naming the right tool; syntax is still diagnosed separately in `syntax_check`.
+- **Inline `batch`**: supply `operations` inline instead of a spec file (CLI `--operations` / MCP `operations`); exactly one of `file` or `operations`, 200-operation and 1 MiB caps, atomic validation, preview writes nothing, and compact per-operation receipts.
+- **`edit_node_patch`**: literal `find`/`replace` scoped to one AST node — occurrences outside or straddling the node refuse with `E_PATCH_OUTSIDE_NODE`; `expected_matches` defaults to 1; same write path and receipt family as `edit_node`.
+- **Stable node handles**: `locate`, `read_node` and `get_skeleton` return a content-derived `node_hash`; write tools accept `expect_hash` and refuse stale paths with `E_NODE_HASH_STALE`; delete/move receipts match the edit receipt family.
+- **P2 additions**: `semantic_insert` anchor kinds (`inside_start`, `inside_end`, `before_statement`, `after_statement` + legacy aliases), `rename_symbol` (AST identifier refactor with preview and impact list), structured `get_skeleton` JSON (`--json`), and unified receipt fields across all edit tools — CLI and MCP at 1:1 parity.
+- Full details: `CHANGELOG.md`, `RELEASE_NOTES_v0.29.0.md`, `docs/GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md`, `docs/ERROR_CODES.md`.
+
+```bash
+gnawtreewriter semantic-edit src/app.rs --query "the backup init" --content "fn init_backup() {}" --preview
+gnawtreewriter edit-node-patch src/app.rs 1.2 "old" "new" --expected-matches 1
+gnawtreewriter rename-symbol src/app.rs 1.2 new_name --preview
+gnawtreewriter skeleton src/app.rs --json --focus main --max-nodes 50
+gnawtreewriter batch --operations '[{"type":"replace_text","file":"a.rs","old_string":"x","new_string":"y"}]' --preview
+```
+
 ## 🚀 Version 0.25.1: parser correctness, graph queries, and CLI hygiene
 
 - **Four new grammars** — PowerShell, CMake, Makefile, Ruby — and four

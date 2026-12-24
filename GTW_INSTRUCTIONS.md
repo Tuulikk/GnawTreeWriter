@@ -12,7 +12,7 @@ is the fallback (same commands, no Code Mode dependency).
 | Situation | Tool |
 |---|---|
 | Change a function/class/named block in an AST-supported file (.rs .py .ts .tsx .js .jsx .go .java .c/.cpp .zig .php .css .qml etc.) | **GTW** (`edit_node`/`semantic_edit`) |
-| Structural insertion, rename, move, multi-file batch | **GTW** (`insert_node`/`move_node`/`batch`) |
+| Structural insertion, rename, move, multi-file batch | **GTW** (`insert_node`/`move_node`/`rename_symbol`/`batch`) |
 | "Where is X implemented?" without a filename | **GTW** (`sense`/`search_semantic`) |
 | Prose (README, CHANGELOG, docs), comments-only change | edit/write is enough |
 | File type GTW does not support | edit/write |
@@ -60,8 +60,7 @@ is the fallback (same commands, no Code Mode dependency).
   `edit_node`/`insert_node`/`semantic_edit`, multi-step to `batch`; `quick_insert`
   is not the automatic answer — only for literal, unique line anchors. Set
   `expected_matches` when the number of matches is intentional.
-- **`edit_node`/`delete_node` take `expect_name`/`expect_kind`** — a stale path
-  is refused with `E_PATH_STALE` instead of hitting the wrong node.
+- **Stale-path guards:** all write tools take `expect_name`/`expect_kind`/`expect_hash` — a stale path is refused with `E_PATH_STALE` or `E_NODE_HASH_STALE` instead of hitting the wrong node; `locate`/`read_node`/`get_skeleton` return the content-derived `node_hash`.
 - **GTW error → ONE detour (grep/CLI), move on, log in `GTW_MCP_ISSUE_LOG.md`.**
   Never blind retries, never silent fallbacks.
 

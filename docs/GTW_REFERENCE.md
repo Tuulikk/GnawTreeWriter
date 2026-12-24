@@ -1,86 +1,99 @@
-# GTW — Detaljerad referens (läs vid behov)
+# GTW — Detailed Reference (read when needed)
 
-> Detaljerad referens för GnawTreeWriters MCP-verktyg. Den här filen injectas
-> **inte** automatiskt — läs den när du behöver verktygsdetaljer, fällgropar
-> eller parametervokabulär. Lean-routing + kärnprinciper finns i
-> `GTW_INSTRUCTIONS.md` (repo-root). Alla verktyg har full `inputSchema` +
-> självförklarande beskrivning (VAD/NÄR/RETURNERAR/EXEMPEL) — fråga `tools/list`
-> för detaljer.
+> Detailed reference for GnawTreeWriter's MCP tools. This file is **not**
+> injected automatically — read it when you need tool details, pitfalls, or
+> parameter vocabulary. Lean routing + core principles live in
+> `GTW_INSTRUCTIONS.md` (repo root). Every tool carries a full `inputSchema` +
+> a self-explanatory description (WHAT/WHEN/RETURNS/EXAMPLE) — ask `tools/list`
+> for details.
 
-## Anropsrecept (inuti `execute`-verktyget)
+## Calling recipe (inside the `execute` tool)
 
-Hela arbetskedjan i ETT `execute`-anrop. Content passerar som nativa JS-strängar
-— inga shell-escaping-fällor på den här vägen:
+The whole workflow in ONE `execute` call. Content passes as native JS strings —
+no shell-escaping traps on this path:
 
 ```js
 const skel = await tools.gnawtreewriter.get_skeleton({ file_path: "src/cli.rs", max_depth: 2 });
 await tools.gnawtreewriter.edit_node({ file_path: "a.rs", node_path: "35.2.105", content: "fn x() {}" });
 ```
 
-**Char-boundary-panik (å/ä/ö i felmeddelandet)?** Kolla den körande binärens ålder
-först: `gnawtreewriter --version` + `ls -l ~/.cargo/libexec/gnawtreewriter` mot
-repo-CHANGELOG. En stale binär kan föregå utgivna UTF-8-fixar (bevisat 2026-10-28:
-0.18.0 höll en fixad bugg vid liv i 3 veckor; `scripts/build-gpu.sh` + MCP-reconnect
-löste det). Verklig panik i aktuell källkod: fallback till edit-verktyget och logga
-i `GTW_MCP_ISSUE_LOG.md`.
+**Char-boundary panic (multi-byte characters in the error message)?** Check the
+RUNNING binary's age first: `gnawtreewriter --version` + `ls -l
+~/.cargo/libexec/gnawtreewriter` against the repo CHANGELOG. A stale installed
+binary can predate released UTF-8 fixes (measured 2026-10-28: 0.18.0 kept a
+fixed bug alive for 3 weeks; `scripts/build-gpu.sh` + MCP reconnect solved it).
+A real panic in current source: fall back to the edit tool and log it in
+`GTW_MCP_ISSUE_LOG.md`.
 
-## Verktygskatalog med användning
+## Tool catalog with usage
 
-| Steg | Verktyg | Användning |
-|------|---------|------------|
-| Orientera | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` | `guide {situation}` → vilket verktyg passar; Kartlägg projekt/fil utan att läsa hela källor |
-| Hitta | `sense`, `search_semantic`, `search_nodes`, `investigate` | "Var är X?" utan att veta filnamn — returnerar nod-sökvägar; `search_nodes` stödjer alternation (`"alpha|beta"` = ELLER, svaret bär `matched_pattern`; B4); satellit-svar har `search_quality` (suspect/prior_failures), `expand: true` lägger en LFM2.5-kanal |
-| Adressera | `locate` | En OBSERVATION → exakt nod: `line` (från diff/logg/filvy), `line`+`column`, eller `name` (+ `kind`-delsträng, så `function` matchar både `function_item` och `function_definition`). Svaret bär `node` + `containers` (snävaste först) + `enclosing_declaration`, så granulariteten väljs utan ett andra anrop. Rad utanför filen och okänt namn är NAMNGIVNA fel — aldrig tyst fallback till rotnoden. Doc-kommentarer/attribut är SYSKON till itemet (tree-sitter), så en rad i ett `///`-block resolvar till deklarationen det dokumenterar |
-| Läsa | `read_node`, `explain`, `validate` | Exakt en nods källkod eller förklaring — ingen fil-dump (trasiga filer svarar delvis med `syntax_warning`); `validate` = strikt syntaxgate före edit |
-| Claims (L2-tillägg) | `describe`, `claims`, `describe_queue` | `describe` genererar EN beskrivning och sparar den som CLAIM anknuten till storens innehållshash (`stale` vid ändring, `invalid` vid borttagning) med `producer`/`model` — aldrig som fakta. `detail` är ett MÄTT byte, inte en gratis vinst: `skeleton` (default) = 43 s/en rad, `source` = 86 s/namnger typerna (samma 37 KB-fil). `claims` läser dem read-only; `state` skiljer `no_producer` från `producer_available_nothing_written` från `populated` (noll claims är ett TILLSTÅND, inte ett betyg). `describe_queue` rangordnar vilka filer som är värda att beskriva först — deterministiskt ur storen (in-kanter, ut-kanter, entiteter + claim-livscykel), ingen modell deltar, så stor och liten modell ser SAMMA ordning. Optional enrichment — ROADMAP: "never a gate" |
-| Redigera | `edit_node`, `insert_node`, `move_node`, `delete_node`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff` | AST-validerad precision — syntax kontrolleras FÖRE skrivning; `edit_node` tar `expect_name`/`expect_kind` (B1: stale path nekas med E_PATH_STALE i stället för fel nod; svaret bär `new_node_path` + `node_content_hash`); **`delete_node` = riktig radering** (`edit_node` med tomt innehåll lämnar containern kvar) med samma B1-vakt; **`quick_replace` = LITERAL textankrad ersättning** med SAMMA syntaxgrind och undo-spår; **`quick_insert` = anchor tolkas som REGEX PER RAD** (escape metatecken — råa `|`/`(` blir alternering, en tom gren matchar varje rad; universal-match-vakten nekar sådana; `unique:true` kräver exakt en träff; **`literal: true` gör ankaret till exakt text** — escapad en gång i kärnan, för ankare som `mod tests {`) — för mekaniska byten där noden är mycket större än ändringen; `diff` = oberoende verifiering efter skrivning |
-| Semantisk redigering | `semantic_edit`, `semantic_insert` | Beskriv VAD ska ändras, GTW hittar noden (svarar med `semantic_match`: nod + confidence + kandidater) |
-| Koordinera | `batch`, `undo`, `redo` | Atomära multi-fil-transaktioner (`batch` har även `replace_text` som delar quick_replace-kärnan); snabb återställning och dess motsats |
-| Skapa & laga | `scaffold`, `heal` | `scaffold` skapar EN ny fil (`content`/`from`/`schema`) — pars-validerad FÖRE skrivning, loggad som Insert (**`undo` kan inte ta bort en skapad fil än**); `heal` reparerar en fil GTW inte kan parsa (obalanserade klammer) — default är **förslag**, `apply: true` skriver först efter att reparationen bevisats parsa, och raderar aldrig kod (extra `}` rapporteras med radnummer) |
-| Historik & status | `history`, `stats`, `doctor` | Vad ändrades nyss / hur stort är projektet / är GTW vid liv OCH aktuell (hälsa + build/stale i ett anrop) |
-| AI-kontext | `compress`, `pack`, `curate`, `diff_since`, `save_state` | Token-medveten analys, projekt-paketering, ändringsspårning |
-| Indexera | `index_project`, `index_entities`, `index_relations`, `code_index` | `index_project` bygger VEKTORINDEXET som satellit-`sense` söker (start/status i bakgrund); de två andra bygger KUNSKAPSGRAFEN; `code_index` är strukturlagret — refresh (inkrementell SQLite-store, parsar bara ändrade filer) / query via `kind`: **map (T1-orientering: grafrankad top-symbol-lista inom token-budget, `budget` param; store-krävande — deterministisk för givet store+budget)**, items, relations, symbols, cycles, file_cycles, chain (kortaste vägen, `symbol`=FRÅN + `to`=TILL), impact (graph_coverage-nämnaren scopas av `path_prefix`; själva walken gör inte det), touches, file_graph, changed, history, onion — **varje query-svar bär `query_status`** (completeness/denominator/index_stale/next_checks/resolved_edges_only/scope — T2-kontraktet; index_stale → `mode=refresh` ligger först i next_checks); relations har server-side-filter (`relation_type`, `symbol`-inblandning, klient-`limit` — matched räknas FÖRE cap) och per-kant-provenans i `resolution`-fältet (resolved \| unresolved_macro \| unresolved_qualified_path \| unresolved_plain_name — samma taxonomi som coverage); symbols har `name_prefix` + `external`; relations bär `to_name`+`to_id` enligt T6; walks följer ENDAST upplösta kanter (impact bär `graph_coverage`, touches bär `unresolved_incoming`) / check (content-hash-grind mot committad code-index.md) / coverage (fas 1-kvalitetsmätning av store-grafen: upplösningsgrad per relationstyp + D7-källklasser + unresolved-targetklasser; read-only) |
-| Lint & regler | `lint`, `add_rule` | Mönsterlintering (`fix`/`preview` för automatisering); skriv egna regler |
-| Skanna | `claim_scan` | T4 §3.1: doc-claims mot store-fakta — backticks + parentes-uppräkningar (≥2 komman) joinas mot entiteter/items/relationstyper/symboler/filer; **lie-KANDIDATER** med fil:rad-ankare och severity, aldrig domar (en backtick kan namna en parameter — grep för att skilja). Store-krävande. |
-| Skanna | `island_scan` | T4 §3.2: pub-ytor utan extern koppling — population = pub-deklarationer under prefixet (default `src/`), bevis = namngiven edge ELLER verbatim omnämnande i annan produktionsfil. Test-filer och `#[cfg(test)]` räknas inte som koppling (gröna tester maskerade extensions-hålet). Rankade efter metod-yta; **kandidater, aldrig domar** (pub i ett lib-crate kan vara medveten extern API). Store-krävande. |
-| AI-rapporter | `get_semantic_report` | Kodkvalitetsrapport med källcitat (`sources`) |
+| Step | Tool | Usage |
+|------|------|---------|
+| Orient | `guide`, `explore`, `summarize`, `analyze`, `get_skeleton`, `list_nodes` | `guide {situation}` → which tool fits; map the project/file without reading whole sources. `get_skeleton` defaults to named structure only; `json:true` (CLI `--json`) returns a structured walk with `focus`, `depth`, `max_nodes` and a content-derived `node_hash` per node |
+| Find | `sense`, `search_semantic`, `search_nodes`, `investigate`, `locate` | "Where is X?" without a filename — returns node paths. `search_nodes` supports alternation (`"alpha\|beta"` = OR, answer carries `matched_pattern`) and satellite answers carry `search_quality`; `expand: true` adds the LFM2.5 channel. `locate` resolves a line/column or name to an exact node (with `node` + `containers` + `enclosing_declaration`); unknown names and out-of-range lines are named errors, never a silent fallback |
+| Read | `read_node`, `explain`, `validate` | Exactly one node's source or explanation — never a file dump (broken files answer partially with `syntax_warning`); `validate` is the strict syntax gate before edits. `read_node` and `locate` return the node's content-derived `node_hash` |
+| Claims (L2) | `describe`, `claims`, `describe_queue` | `describe` generates ONE description and persists it as a CLAIM tied to the store content hash (`stale` on change, `invalid` on removal) with `producer`/`model` — never as fact. `claims` reads them read-only; `describe_queue` ranks files deterministically from the store |
+| Edit | `edit_node`, `edit_node_patch`, `insert_node`, `move_node`, `delete_node`, `rename_symbol`, `preview_edit`, `edit_ask`, `quick_replace`, `quick_insert`, `diff` | AST-validated precision — syntax is checked BEFORE writing. `edit_node` and the other write tools take `expect_name`/`expect_kind`/`expect_hash` guards (stale guards refuse instead of editing the wrong node; `E_NODE_HASH_STALE` on hash mismatch); receipts carry `ok`, `validation`, `node_path`, `node_hash`, `changed_lines`, `transaction_id`, plus `written`/`preview`/`verified`/`diff` where applicable. **`edit_node_patch`** does literal `find`/`replace` INSIDE one addressed node; `find` outside or straddling the node refuses with `E_PATCH_OUTSIDE_NODE`, and `expected_matches` (explicit, default 1) must match inside the node. **`delete_node`** is a real deletion; **`move_node`** returns source/target paths and `new_node_path`; **`rename_symbol`** exposes the AST refactor core (preview + impact list; edits identifier nodes through validation). **`quick_replace`** = literal text-anchor replacement with the same syntax gate and undo trail, but refuses net line growth with `E_QUICK_REPLACE_ADDITIVE` + a `route_receipt`; **`quick_insert`** = anchor is a REGEX PER LINE (escape metacharacters; a raw `\|`/`(` becomes an alternation; universal-match guard rejects empty branches; `unique:true` requires exactly one match; use `literal: true` for exact text) — the text-level floor only, never the default for blocks; **`diff`** = independent verification after writing |
+| Semantic editing | `semantic_edit`, `semantic_insert` | Describe WHAT to change; GTW finds the node and returns `semantic_match` (node + confidence + candidates). `semantic_edit` supports `preview`, `min_confidence`, `ambiguity_margin`, `expect_name`/`expect_kind`/`expect_hash`, `include_diff`, `diff_mode` (`full`/`compact`/`auto`); low confidence or ambiguity refuses with candidates and a route to `locate`/narrower `scope`/`edit_node`. `semantic_insert` accepts `anchor_kind` values `inside_start`, `inside_end`, `before_statement`, `after_statement` (plus legacy aliases) and resolves them to a concrete node path/operation through `core::insert_anchor`; preview writes nothing |
+| Coordinate | `batch`, `undo`, `redo` | Atomic multi-file transactions. `batch` accepts EXACTLY ONE of `file` (spec path) or `operations` (inline array; CLI `--operations` or stdin); both/neither/empty/malformed input get named errors (`E_BATCH_AMBIGUOUS_INPUT`, `E_BATCH_MISSING_INPUT`, `E_BATCH_INVALID_INPUT`); hard caps 200 operations / 1 MiB (`E_BATCH_LIMIT_EXCEEDED`); preview writes nothing; responses carry `operations_receipt` in spec order. Supports `edit`, `insert`, `delete`, `insert_text`, `replace_text` (shared quick_replace core) |
+| Create & repair | `scaffold`, `heal` | `scaffold` creates ONE new file (`content`/`from`/`schema`) — parse-validated BEFORE writing, logged as Insert (`undo` cannot remove a created file yet). `heal` repairs unbalanced brackets — default is a proposal; `apply: true` writes only after the repair parses and never deletes code (an extra `}` is reported with its line) |
+| History & status | `history`, `stats`, `doctor` | What changed recently / how large the project is / whether GTW is alive and current (health + build/stale in one call) |
+| AI context | `compress`, `pack`, `curate`, `diff_since`, `save_state` | Token-aware analysis, project packing, change tracking |
+| Index | `index_project`, `index_entities`, `index_relations`, `code_index` | `index_project` builds the vector index satellite `sense` queries (start/status in background); the next two build the knowledge graph; `code_index` is the structure layer — `refresh` (incremental SQLite store, parses only changed files) / `query` via `kind`: `map`, `items`, `relations`, `symbols`, `cycles`, `file_cycles`, `chain`, `impact`, `touches`, `file_graph`, `changed`, `history`, `onion` — every query answer carries `query_status` (completeness/denominator/index_stale/next_checks/resolved_edges_only/scope); `check` = content-hash gate against committed `code-index.md`; `coverage` = graph-quality metrics (resolution rate per relation type + source/target classes; read-only) |
+| Lint & rules | `lint`, `add_rule` | Pattern linting (`fix`/`preview` for automation); write project rules |
+| Scan | `claim_scan`, `island_scan` | `claim_scan`: doc-claims vs store facts — lie-CANDIDATES with file:line anchors and severity, never verdicts (store-required). `island_scan`: pub surfaces with no external connection — island-CANDIDATES ranked by method surface, never verdicts (store-required) |
+| AI reports | `get_semantic_report` | Code-quality report with source citations (`sources`) |
 
-## Redigeringsmetod: parametertabell för redigeringsfamiljen (gnawdriver dogfooding 2026-11-30)
+Error codes live in `docs/ERROR_CODES.md`; every refusal carries a stable code and next-step guidance.
 
-Tre parametervokabulär för tre sysslor var den mättaste friktionskällan —
-välj metod utifrån AVSIKTEN, inte bekvämligheten:
+## Edit-family parameter table
 
-| Verktyg | Ankare/mål | Nytt innehåll | Garder |
+Three parameter vocabularies for three tasks was the biggest source of friction —
+choose the method by INTENT, not convenience:
+
+| Tool | Anchor/target | New content | Guards |
 |---|---|---|---|
-| `quick_replace` | `old_string`/`new_string` — LITERAL | `new_string` | `expected_matches` (räknare), syntaxgrind |
-| `quick_insert` | `after` — REGEX per rad, eller `literal: true` | `content` | `unique`, syntaxgrind, universal-match-vakt |
-| `edit_node` | `node_path` — namngiven AST-nod | `content` | `expect_name`/`expect_kind`, syntaxgrind |
-| `semantic_edit` | `query` — avsikt i prosa | `content` | confidence + kandidater i svaret |
-| `insert_node` | `parent_path`+`position` / `after_node`/`after_name` | `content` | position-klamp rapporteras, syntaxgrind |
-| `batch` | per-operation-spec | — | atomisk: alla eller inga |
+| `quick_replace` | `old_string`/`new_string` — LITERAL | `new_string` | `expected_matches`, syntax gate, additive refusal + `route_receipt` |
+| `quick_insert` | `after` — REGEX per line, or `literal: true` | `content` | `unique`, syntax gate, universal-match guard |
+| `edit_node` | `node_path` — named AST node | `content` | `expect_name`/`expect_kind`/`expect_hash`, syntax gate |
+| `edit_node_patch` | `node_path` + literal `find`/`replace` INSIDE it | `replace` | `expected_matches` (default 1), `E_PATCH_OUTSIDE_NODE`, same AST write path + guards |
+| `rename_symbol` | `node_path` + `new_name` (identifier AST refactor) | `new_name` | `preview`, `recursive`, `impact`, expect guards |
+| `semantic_edit` | `query` — intent in prose | `content` | opt-in confidence + ambiguity gates, candidates in the answer |
+| `semantic_insert` | `anchor_query` + `anchor_kind` | `content` | same confidence/ambiguity + expect guards; preview writes nothing |
+| `insert_node` | `parent_path`+`position` / `after_node`/`after_name` | `content` | position clipping reported, syntax gate |
+| `batch` | per-operation spec or inline `operations` | — | atomic all-or-nothing, input/caps contracts, per-op receipts |
 
-**Välj:** exakt textbyte i en fil → `quick_replace`; radinsättning efter
-känt mönster → `quick_insert`; ändra en namngiven nod (fn/struct/klass) →
-`edit_node`; avsikt utan sökväg → `semantic_edit`; flera filer atomiskt →
-`batch`. Snabbvägen ska inte dölja den strukturella: `guide {"situation":
-"edit method"}` returnerar gränsen live (chooser-raden i guide-katalogen).
+**Choose:** exact literal text swap in a file → `quick_replace` (one-line/exact
+swap only; net growth is refused); literal string inside one named node →
+`edit_node_patch`; insert a line after a known pattern → `quick_insert` (literal
+unique anchor preferred); change a named node (fn/struct/class) → `edit_node`;
+rename an identifier with references → `rename_symbol`; intent without a path →
+`semantic_edit`/`semantic_insert`; several files atomically → `batch`. The fast
+path must not hide the structural path: `guide {"situation": "edit method"}`
+returns the boundary live.
 
-## Diagnostisk kedja (standard-arbetsflöde)
+**Stable handles:** reuse a numeric path only with `expect_name`/`expect_kind`
+and ideally `expect_hash` (from `locate`/`read_node`/`get_skeleton`'s
+`node_hash`). A mismatch refuses with `E_PATH_STALE` or `E_NODE_HASH_STALE`
+instead of silently editing a shifted node.
 
-1. **Förstå strukturen**: `analyze`/`get_skeleton` → se filens AST och nod-sökvägar
-2. **Hitta målet**: `sense`/`search_nodes` → hitta exakt nod att ändra
-3. **Läs målet**: `read_node` → verifiera innehåll före ändring
-4. **Ändra**: `edit_node`/`semantic_edit`/`insert_node` → förhandsgranska med
-   `preview_edit` vid riskfyllda ändringar
-5. **Verifiera**: kör bygg/test (`cargo check`), diffa vid behov; vid fel → `undo`
+## Diagnostic chain (standard workflow)
 
-Saknas satellit-indexet? `index_project {"action":"start"}` (polla med
-`"status"`) — meddelandet från tomt `sense` pekar på samma.
+1. **Understand the structure**: `analyze`/`get_skeleton` → see the file's AST and node paths
+2. **Find the target**: `sense`/`search_nodes` or `locate` → exact node to change
+3. **Read the target**: `read_node` → verify content and `node_hash` before changing
+4. **Change**: `edit_node`/`semantic_edit`/`edit_node_patch`/`insert_node` → preview first (`preview_edit` or tool `preview`) when risky
+5. **Verify**: run the build/tests (`cargo check`), diff if needed; on error → `undo`
 
-## Varför AST-nivå istället för textnivå
+Missing the satellite index? `index_project {"action":"start"}` (poll with
+`"status"`) — the message from an empty `sense` points to the same path.
 
-- Nod-sökvägar (t.ex. `35.2.105`) är stabila — radnummer förskjuts vid varje redigering
-- Syntax valideras före skrivning: en trasig ersättning avvisas istället för att
-  tyst korrumpera filen
-- Målet kan inte missmatcha: `edit_node` byter innehåll på EN namngiven nod,
-  aldrig "första träffen" av en sträng
+## Why AST-level instead of text-level
+
+- Node paths (e.g. `35.2.105`) are stable — line numbers shift on every edit
+- Syntax is validated before writing: a broken replacement is refused instead of silently corrupting the file
+- The target cannot mismatch: `edit_node` replaces the content of ONE named node, never "the first match" of a string
+- Write receipts are uniform across CLI and MCP: `ok`, `validation`,
+  `node_path`, `node_hash`, `changed_lines`, `transaction_id` (plus
+  `written`/`preview`/`verified`/`diff` where applicable), so a caller can
+  verify without parsing prose

@@ -113,8 +113,8 @@ funktion** — MCP-handlern ska vara ett tunt skal över `core::*`, precis som `
    som **både** CLI:s `quick-replace` och MCP:s `quick_replace` anropar. 6 enhetstester
    + E2E över MCP (upptäckbar, anropbar, korrekt tillämpad, avvisar fel antal).
 3. ⬜ `quick_insert`, `delete`, `redo`, `head` — små, väl avgränsade, core finns.
-4. ⬜ `gnaw_refactor` (rename/extract/move/change_signature), `gnaw_inspect`
-   (callers/metrics/orphans/relations/blast), `gnaw_blast`, `gnaw_find`.
+4. ⬜ `gnaw_refactor` (extract/move/change_signature — rename is exposed as
+   `rename_symbol` in 0.29.0), `gnaw_inspect` (callers/metrics/orphans/relations/blast), `gnaw_blast`, `gnaw_find`.
 5. ⬜ `restore*` (fyra varianter) — kräver omtanke om säkerhet (skrivningar mot
    historik), samma stale-build-vakt som `undo`.
 6. ⬜ `tag`, `clone`, `diff_to_batch`, `gnaw_graph`.
@@ -129,8 +129,8 @@ kvarvarande arbete. Grinden gör att ingen av dem kan glömmas tyst igen.
 
 - **Inte** exponera `mcp`, `version`, `commands`, `wizard`, `alf`, `ai` som
   MCP-verktyg. De är cirkulära eller konfiguration.
-- **Inte** exponera `rename` som eget verktyg — den är en stub som pekar på
-  `gnaw-refactor`. Antingen tas stubben bort eller så blir `rename_symbol` ett
-  argument till `gnaw_refactor`.
+- **Do not expose the legacy CLI `rename` stub as an MCP tool.** As of 0.29.0
+  the AST refactor rename path is exposed as `rename_symbol` (MCP + CLI
+  `rename-symbol`), backed by `core::gnaw_refactor::rename_symbol`.
 - **Inte** göra MCP-ytan till en spegel av CLI:ts flaggsoppa. Varje verktyg får det
   schema som *behövs*, och där MCP är striktare (B1, stale-build) behålls det.
