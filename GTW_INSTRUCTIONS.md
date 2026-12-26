@@ -70,6 +70,8 @@ pitfalls and diagnostics: **`docs/GTW_REFERENCE.md`** (read when needed) + the
 
 **Effect routing:** command metadata carries `effect`, `effects`, `modes`, `group` and `default_effect`. `info`/`generator` only read or derive; `knowledge-write`, `code-write` and `state-write` mutate; `admin` changes infrastructure; `meta` is CLI introspection. Mixed commands list their default and trigger (for example `lint` is info by default and code-write with `--fix`); never treat a mixed command as safe merely because its default is info.
 
+**Tool boundary:** `brief` and `code_index` are repo-local code intelligence and AST-safe next steps. Live app/API/runtime tracing, OpenAPI/GraphQL navigation, browser observation and DB/runtime traces belong to Gnawdriver; Gnawdriver should consume GTW read-only surfaces when it needs code-symbol context, without duplicating `code_index.db`.
+
 
 ## Rough output-token estimates (planning only — not measured guarantees)
 

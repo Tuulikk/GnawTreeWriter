@@ -69,6 +69,27 @@ rendered in the **Mixed** group and must list their modes. For example:
 The legacy `write` boolean is derived from any mutating effect.
 
 
+## Boundary: GTW versus Gnawdriver
+
+GTW owns **repo-local code intelligence**: AST parsing, symbols, relations,
+`node_path`s, deterministic queries and AST-safe edits. Its code graph is
+project-local and stored in `code_index.db`; it does not observe or trace a
+running application.
+
+Gnawdriver owns the **app/API/runtime surface**: discovered live endpoints,
+OpenAPI/GraphQL contracts, browser/UI observation, database surfaces, flows and
+runtime evidence. A Gnawdriver app/API map should consume GTW read-only surfaces
+when code-symbol context is needed, but must not build a parallel
+`code_index.db` or duplicate GTW AST editing.
+
+Practical split:
+
+- `brief` = repo-local code overview and AST-safe next steps.
+- Gnawdriver app/API tools = live endpoints, contracts, UI surfaces, databases
+  and traces.
+- Cross-layer traces should combine both, with provenance for each fact.
+
+
 ## Rough output-token estimates (planning only — not measured guarantees)
 
 **Rough output-token estimates for tool selection (planning only — not measured guarantees).** Actual cost depends on repo size, filters, node size and diff settings; tool answers carry their own accounting (`used_tokens`, `matched/returned`, `query_status.denominator`). Choose the cheapest sufficient tool first.

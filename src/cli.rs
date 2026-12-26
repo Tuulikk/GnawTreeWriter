@@ -532,7 +532,7 @@ enum Commands {
     Status,
     /// Generate a semantic code quality report
     SemanticReport { file_path: String },
-    /// One-call repository overview (shake-style) with guided next steps
+    /// One-call repository overview (shake-style); repo-local code intelligence only — live app/API/runtime tracing belongs to Gnawdriver.
     Brief {
         /// Project root (default: current directory)
         #[arg(default_value = ".")]
@@ -6034,7 +6034,7 @@ Use --no-preview to perform the restoration"
             {"name": "mcp", "tool": "gtw_mcp", "write": false, "desc": "Manage MCP server"},
             {"name": "semantic-report", "tool": "gtw_semantic_report", "write": false, "desc": "Generate semantic code quality report"},
             {"name": "code-index", "tool": "gtw_code_index", "write": true, "desc": "Project structure index: --db refresh, query, --check gate, --coverage quality report"},
-            {"name": "brief", "tool": "gtw_brief", "write": false, "desc": "One-call repository overview with guided next steps"},
+            {"name": "brief", "tool": "gtw_brief", "write": false, "desc": "One-call repo overview from the local code-index store; live app/API/runtime tracing belongs to Gnawdriver"},
             {"name": "validate", "tool": "gtw_validate", "write": false, "desc": "Strict syntax check of a file (nonzero exit on error)"},
             {"name": "sense", "tool": "gtw_sense", "write": false, "desc": "Semantic code search via local AI"},
             {"name": "sense-insert", "tool": "gtw_sense_insert", "write": true, "desc": "Semantic insertion at an AI-chosen anchor"},

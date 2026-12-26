@@ -145,6 +145,7 @@ column is the fallback when the MCP namespace is missing.
 | **Repair a file GTW cannot parse** (CLI + MCP) | `heal` → `gnawtreewriter heal <file>` | `gnawtreewriter heal src/x.rs` = proposal; `--apply` = write, re-verified against the parser and logged. Handles unbalanced braces both ways; **never deletes code** (an extra `}` is reported with its line, not removed). |
 | Who calls this function? (CLI impact answer) | (CLI) `gnaw-blast` — no MCP tool yet | `gnawtreewriter gnaw-blast <file> <node_path> --recursive` |
 | First look in an unfamiliar repo (one call, guided next steps) | `brief` → `gnawtreewriter brief . --json` | `brief {"root": "."}` |
+| Boundary | `brief`/`code_index` = repo-local code intelligence; live app/API/runtime tracing belongs to Gnawdriver | GTW should not duplicate runtime/API maps; Gnawdriver should consume GTW read-only surfaces for symbol context |
 
 **Diagnostic chain** (editing one file): `analyze`/`get_skeleton` → `sense`/`search_nodes` → `read_node` → `preview_edit` → `edit_node`/`semantic_edit` → verify (`cargo check`/tests) → `undo` if wrong.
 

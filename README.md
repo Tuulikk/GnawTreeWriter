@@ -2,6 +2,19 @@
 
 **AI-native tree-based code editor** - Edit code files based on AST structure levels with surgical precision, avoiding the common pitfalls of LLM-generated code.
 
+
+## 🚀 Version 0.30.0: `brief`, Effect Classification, and Tool Boundaries
+
+- **`brief`**: one-call repo overview from the project-local `code_index.db` — languages, modules, graph-ranked key symbols, entry points, candidate endpoints, stats, `query_status`/`index_stale`, and executable next-step hints. Read-only; it never creates the store and contains no line-based slice/patch.
+- **Effect classification**: `commands` and `commands --json` expose `effect`, `effects`, `modes`, `group`, `default_effect` and derived `write`. Pure info commands are separated from generators, knowledge writes, code/state writes, admin and mixed commands.
+- **Clear tool boundary**: GTW owns repo-local AST/code intelligence and AST-safe edits. Live app/API/runtime tracing belongs to Gnawdriver; Gnawdriver should consume GTW read-only surfaces rather than duplicate the code graph.
+- Full details: `CHANGELOG.md`, `RELEASE_NOTES_v0.30.0.md`, `docs/GTW_REFERENCE.md` and `docs/GTW_TOOL_ERGONOMICS_REV3_2026-12-23.md`.
+
+```bash
+gnawtreewriter brief . --json
+gnawtreewriter commands --json
+```
+
 ## 🚀 Version 0.29.0: Tool Ergonomics — Safety Gates, Node-Scoped Patches, and Unified Receipts
 
 - **`semantic_edit` safety gate**: opt-in `min_confidence` / `ambiguity_margin` gates refuse ambiguous or low-confidence matches before writing (`E_SEMANTIC_LOW_CONFIDENCE`, `E_SEMANTIC_AMBIGUOUS_MATCH`); `preview` writes nothing and the compact receipt carries path, node hash, changed lines, validation and transaction id.

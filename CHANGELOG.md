@@ -1,5 +1,4 @@
-## [Unreleased]
-
+## [0.30.0] - 2026-12-26
 
 ### Changed — explicit command effect classification (2026-12-26)
 
@@ -26,6 +25,17 @@ points, 8 endpoints, 8 next hints. The store is never created by `brief`
 and includes `cli` only where a real CLI equivalent exists. CLI and MCP share
 `core::code_index_brief`; tests cover both surfaces. No line-based slice/patch;
 editing stays AST-safe.
+
+
+### Documentation
+
+- README adds the 0.30.0 overview for `brief`, command-effect metadata and the
+  GTW/Gnawdriver boundary.
+- `docs/GTW_REFERENCE.md` documents `brief`, command effect metadata and the
+  tool boundary: GTW owns repo-local AST/code intelligence; Gnawdriver owns
+  live app/API/runtime surfaces and traces.
+- `GTW_INSTRUCTIONS.md` adds effect routing and the same tool boundary.
+- `RELEASE_NOTES_v0.30.0.md` is added.
 
 ## [0.29.0] - 2026-12-24
 
