@@ -139,6 +139,7 @@ column is the fallback when the MCP namespace is missing.
 | Is this dependency edge REAL? (falsify it) | CLI `code-index <root> --why <name>` | per edge: `resolved`, `target_defs`, `verdict` (`unique_in_index` / `ambiguous_pick` / `unresolved`) |
 | Can I trust this graph answer? | the `meta` block on every graph answer | `meta.index_stale: true` ⇒ run `code-index <root> --db` before planning |
 | Which files should I read FIRST for this task? | `curate` → `gnawtreewriter curate "<task>"` | `curate {"task": "auth flow", "max_tokens": 5000}` |
+| Which commands are info vs active? | `commands --json` → inspect `effect/effects/modes/group` | `commands --json`; mixed commands show default plus trigger (e.g. `lint` info, `lint --fix` code-write) |
 | Give me the whole project condensed | `pack` → `gnawtreewriter pack . --compress` | `pack {"path": ".", "compress": true, "format": "markdown"}` |
 | **Create a NEW file** (CLI + MCP) | `scaffold` → `gnawtreewriter scaffold <file>` | `gnawtreewriter scaffold src/new.rs --content - < body.rs` **or** `--from body.rs` **or** `--schema "rust:mod(name:auth)"`. Parse-validated before the write and logged as `Insert`. Note: `undo` **cannot** delete a created file yet. |
 | **Repair a file GTW cannot parse** (CLI + MCP) | `heal` → `gnawtreewriter heal <file>` | `gnawtreewriter heal src/x.rs` = proposal; `--apply` = write, re-verified against the parser and logged. Handles unbalanced braces both ways; **never deletes code** (an extra `}` is reported with its line, not removed). |

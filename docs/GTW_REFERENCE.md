@@ -48,6 +48,27 @@ A real panic in current source: fall back to the edit tool and log it in
 Error codes live in `docs/ERROR_CODES.md`; every refusal carries a stable code and next-step guidance.
 
 
+## Effect classification
+
+Command metadata exposes an explicit effect model so discovery does not mix
+information with mutation:
+
+- `effect` — the default invocation.
+- `effects` — every effect the command can produce.
+- `modes` — the flag/subcommand that changes the effect.
+- `group` — stable rendering group.
+- `default_effect` — `null` when the command requires a subcommand and has no
+  default invocation.
+
+Effects are `info`, `generator`, `knowledge-write`, `code-write`,
+`state-write`, `admin`, and `meta`. Commands with more than one effect are
+rendered in the **Mixed** group and must list their modes. For example:
+`lint` is `info` by default and `code-write` with `--fix`;
+`code-index` is generator/read/info for normal renders and checks,
+`knowledge-write` for `--db`, and `admin` for hook installation.
+The legacy `write` boolean is derived from any mutating effect.
+
+
 ## Rough output-token estimates (planning only — not measured guarantees)
 
 **Rough output-token estimates for tool selection (planning only — not measured guarantees).** Actual cost depends on repo size, filters, node size and diff settings; tool answers carry their own accounting (`used_tokens`, `matched/returned`, `query_status.denominator`). Choose the cheapest sufficient tool first.

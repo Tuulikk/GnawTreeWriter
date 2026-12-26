@@ -5993,12 +5993,17 @@ Use --no-preview to perform the restoration"
     }
 
     fn handle_commands(json: bool) -> Result<()> {
-        // Manifest synced with the Commands enum 2026-11-10 (v0.24.0) — it
-        // had drifted to 28 of 54 commands (code-index, validate, the
-        // gnaw-* family and the AI family were missing). The durable fix is
-        // clap-generated introspection; until then this list is contract-
-        // checked against the enum on every release (CHANGELOG note).
-        let commands = serde_json::json!([
+        // Manifest synced with the Commands enum. Every entry carries an
+        // explicit effect model in addition to the legacy `write` flag:
+        //
+        // - `effect` is the default invocation's effect.
+        // - `effects` is every effect the command can produce.
+        // - `modes` names the flag/subcommand that changes the effect.
+        // - `group` is the stable commands-rendering group.
+        //
+        // `write` is derived below from `effects`; the hand-written values in
+        // the array are kept only as a transition aid and are overwritten.
+        let mut commands = serde_json::json!([
             {"name": "analyze", "tool": "gtw_analyze", "write": false, "desc": "Parse file and show AST tree structure"},
             {"name": "list", "tool": "gtw_list", "write": false, "desc": "List all tree nodes, optionally filtered by type"},
             {"name": "show", "tool": "gtw_show", "write": false, "desc": "Show content of a specific node"},
@@ -6074,46 +6079,296 @@ Use --no-preview to perform the restoration"
             {"name": "help", "tool": "gtw_help", "write": false, "desc": "Print CLI help"},
         ]);
 
+        // Attach the effect profile to every command and derive the legacy
+        // write flag from the declared effects.
+        for command in commands.as_array_mut().expect("commands manifest array") {
+            let name = command
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let declared_write = command
+                .get("write")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+
+            let pure = |effect: &'static str| -> (
+                serde_json::Value,
+                serde_json::Value,
+                serde_json::Value,
+                serde_json::Value,
+                Option<String>,
+            ) {
+                (
+                    serde_json::json!(effect),
+                    serde_json::json!([effect]),
+                    serde_json::json!(effect),
+                    serde_json::json!([]),
+                    Some(effect.to_string()),
+                )
+            };
+            let mixed = |effect: &'static str,
+                         effects: &[&'static str],
+                         modes: serde_json::Value|
+             -> (
+                serde_json::Value,
+                serde_json::Value,
+                serde_json::Value,
+                serde_json::Value,
+                Option<String>,
+            ) {
+                (
+                    serde_json::json!(effect),
+                    serde_json::json!(effects),
+                    serde_json::json!("mixed"),
+                    modes,
+                    None,
+                )
+            };
+
+            let (effect, effects, group, modes, default_effect) = match name.as_str() {
+                "lint" => mixed(
+                    "info",
+                    &["info", "code-write"],
+                    serde_json::json!([
+                        {"when": "default", "effect": "info", "default": true},
+                        {"when": "--fix", "effect": "code-write"},
+                        {"when": "--fix --preview", "effect": "info"}
+                    ]),
+                ),
+                "tag" => mixed(
+                    "state-write",
+                    &["info", "state-write"],
+                    serde_json::json!([
+                        {"when": "list", "effect": "info"},
+                        {"when": "add", "effect": "state-write"},
+                        {"when": "remove", "effect": "state-write"},
+                        {"when": "rename", "effect": "state-write"},
+                        {"when": "help", "effect": "meta"}
+                    ]),
+                ),
+                "rules" => mixed(
+                    "state-write",
+                    &["info", "state-write"],
+                    serde_json::json!([
+                        {"when": "list", "effect": "info"},
+                        {"when": "add", "effect": "state-write"},
+                        {"when": "help", "effect": "meta"}
+                    ]),
+                ),
+                "ai" => mixed(
+                    "knowledge-write",
+                    &["info", "generator", "knowledge-write", "admin"],
+                    serde_json::json!([
+                        {"when": "setup", "effect": "admin"},
+                        {"when": "status", "effect": "info"},
+                        {"when": "calibrate", "effect": "knowledge-write"},
+                        {"when": "index", "effect": "knowledge-write"},
+                        {"when": "report", "effect": "generator"},
+                        {"when": "recall-eval", "effect": "info"},
+                        {"when": "help", "effect": "meta"}
+                    ]),
+                ),
+                "mcp" => mixed(
+                    "admin",
+                    &["info", "admin", "meta"],
+                    serde_json::json!([
+                        {"when": "serve", "effect": "admin"},
+                        {"when": "stdio", "effect": "admin"},
+                        {"when": "status", "effect": "info"},
+                        {"when": "help", "effect": "meta"}
+                    ]),
+                ),
+                "code-index" => mixed(
+                    "generator",
+                    &["generator", "info", "knowledge-write", "admin"],
+                    serde_json::json!([
+                        {"when": "default", "effect": "generator", "default": true},
+                        {"when": "--stdout", "effect": "generator"},
+                        {"when": "--db", "effect": "knowledge-write"},
+                        {"when": "--check", "effect": "info"},
+                        {"when": "--coverage", "effect": "info"},
+                        {"when": "--cycles", "effect": "info"},
+                        {"when": "--impact", "effect": "info"},
+                        {"when": "--why", "effect": "info"},
+                        {"when": "--file-graph", "effect": "info"},
+                        {"when": "--touches", "effect": "info"},
+                        {"when": "--changed", "effect": "info"},
+                        {"when": "--history", "effect": "info"},
+                        {"when": "--onion", "effect": "info"},
+                        {"when": "--install-hook", "effect": "admin"},
+                        {"when": "--uninstall-hook", "effect": "admin"}
+                    ]),
+                ),
+                "heal" => mixed(
+                    "info",
+                    &["info", "code-write"],
+                    serde_json::json!([
+                        {"when": "default", "effect": "info", "default": true},
+                        {"when": "--apply", "effect": "code-write"}
+                    ]),
+                ),
+                "alf" => mixed(
+                    "state-write",
+                    &["info", "state-write"],
+                    serde_json::json!([
+                        {"when": "--list", "effect": "info"},
+                        {"when": "default message", "effect": "state-write", "default": true}
+                    ]),
+                ),
+                "describe" => pure("knowledge-write"),
+                "session-start" => pure("state-write"),
+                "pack" | "compress" | "curate" | "blueprint" | "semantic-report" | "graph" => {
+                    pure("generator")
+                }
+                "debug-hash" | "commands" | "examples" | "wizard" | "help" | "version" => {
+                    pure("meta")
+                }
+                _ if declared_write => pure("code-write"),
+                _ => pure("info"),
+            };
+
+            let write = effects
+                .as_array()
+                .map(|effects| {
+                    effects.iter().any(|effect| {
+                        matches!(
+                            effect.as_str(),
+                            Some("knowledge-write")
+                                | Some("code-write")
+                                | Some("state-write")
+                                | Some("admin")
+                        )
+                    })
+                })
+                .unwrap_or(false);
+
+            command["effect"] = effect;
+            command["effects"] = effects;
+            command["modes"] = modes;
+            command["group"] = group;
+            command["default_effect"] = default_effect
+                .map(serde_json::Value::String)
+                .unwrap_or(serde_json::Value::Null);
+            command["write"] = serde_json::Value::Bool(write);
+        }
+
         if json {
             println!("{}", serde_json::to_string_pretty(&commands)?);
         } else {
             println!("GnawTreeWriter — Available Commands");
             println!("===================================\n");
-            let read_cmds: Vec<_> = commands
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|c| !c["write"].as_bool().unwrap())
-                .collect();
-            let write_cmds: Vec<_> = commands
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|c| c["write"].as_bool().unwrap())
-                .collect();
-            println!("📖 Read-only (safe):");
-            for c in &read_cmds {
-                println!(
-                    "  {:20} {} — {}",
-                    c["tool"].as_str().unwrap(),
-                    c["name"].as_str().unwrap(),
-                    c["desc"].as_str().unwrap()
-                );
+
+            let groups = [
+                ("info", "🔍 Info / read-only"),
+                ("generator", "🧾 Generators"),
+                ("knowledge-write", "🧠 Knowledge writes"),
+                ("code-write", "✏️ Code writes"),
+                ("state-write", "🗄 State writes"),
+                ("admin", "⚙️ Admin"),
+                ("meta", "🧭 Meta"),
+            ];
+            let commands_array = commands.as_array().expect("commands manifest array");
+            for (group, heading) in groups {
+                let group_cmds: Vec<_> = commands_array
+                    .iter()
+                    .filter(|c| c["group"].as_str() == Some(group))
+                    .collect();
+                if group_cmds.is_empty() {
+                    continue;
+                }
+                println!("{heading}:");
+                for c in &group_cmds {
+                    println!(
+                        "  {:20} {} — {}",
+                        c["tool"].as_str().unwrap(),
+                        c["name"].as_str().unwrap(),
+                        c["desc"].as_str().unwrap()
+                    );
+                }
+                println!();
             }
-            println!("\n✏️  Write operations (blocked by dry-mode):");
-            for c in &write_cmds {
-                println!(
-                    "  {:20} {} — {}",
-                    c["tool"].as_str().unwrap(),
-                    c["name"].as_str().unwrap(),
-                    c["desc"].as_str().unwrap()
-                );
+
+            let mixed_cmds: Vec<_> = commands_array
+                .iter()
+                .filter(|c| c["group"].as_str() == Some("mixed"))
+                .collect();
+            if !mixed_cmds.is_empty() {
+                // A Mixed heading may only promise a safe default when every
+                // mixed command actually has a safe default effect. Commands
+                // with a required subcommand have no default and force the
+                // neutral "check default/modes" wording.
+                let safe_defaults = ["info", "generator", "meta"];
+                let all_defaults_safe = mixed_cmds.iter().all(|c| {
+                    c["default_effect"]
+                        .as_str()
+                        .is_some_and(|effect| safe_defaults.contains(&effect))
+                });
+                let heading = if all_defaults_safe {
+                    "🔀 Mixed — safe default, explicit effect"
+                } else {
+                    "🔀 Mixed — multiple effects; check default/modes"
+                };
+                println!("{heading}:");
+                for c in &mixed_cmds {
+                    let default_effect = c["default_effect"].as_str().unwrap_or("<required>");
+                    let effects = c["effects"]
+                        .as_array()
+                        .map(|effects| {
+                            effects
+                                .iter()
+                                .filter_map(serde_json::Value::as_str)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        })
+                        .unwrap_or_default();
+                    let modes = c["modes"]
+                        .as_array()
+                        .map(|modes| {
+                            modes
+                                .iter()
+                                .map(|mode| {
+                                    format!(
+                                        "{}={}",
+                                        mode.get("when")
+                                            .and_then(serde_json::Value::as_str)
+                                            .unwrap_or("default"),
+                                        mode.get("effect")
+                                            .and_then(serde_json::Value::as_str)
+                                            .unwrap_or("unknown")
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        })
+                        .unwrap_or_default();
+                    println!(
+                        "  {:20} {} — {} | default={default_effect}; effects={effects}; modes={modes}",
+                        c["tool"].as_str().unwrap(),
+                        c["name"].as_str().unwrap(),
+                        c["desc"].as_str().unwrap(),
+                    );
+                }
+                println!();
             }
+
+            let count = |group: &str| {
+                commands_array
+                    .iter()
+                    .filter(|c| c["group"].as_str() == Some(group))
+                    .count()
+            };
             println!(
-                "\nTotal: {} commands ({} read, {} write)",
-                commands.as_array().unwrap().len(),
-                read_cmds.len(),
-                write_cmds.len()
+                "Total: {} commands (info={}, generator={}, knowledge-write={}, code-write={}, state-write={}, admin={}, meta={}, mixed={})",
+                commands_array.len(),
+                count("info"),
+                count("generator"),
+                count("knowledge-write"),
+                count("code-write"),
+                count("state-write"),
+                count("admin"),
+                count("meta"),
+                count("mixed"),
             );
         }
         Ok(())

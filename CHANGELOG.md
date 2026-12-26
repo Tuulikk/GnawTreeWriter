@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+
+### Changed — explicit command effect classification (2026-12-26)
+
+The command manifest and `commands --json` now expose an explicit effect model:
+`effect`, `effects`, `modes`, `group`, `default_effect`, and derived `write`.
+Effects are `info`, `generator`, `knowledge-write`, `code-write`, `state-write`,
+`admin`, and `meta`. Mixed commands such as `lint --fix`, `code-index --db`,
+`heal --apply`, and `tag add/list` declare their default effect and the
+flag/subcommand that changes it. Human output separates pure info/generator/
+write/admin/meta groups from mixed commands; a Mixed heading does not claim a
+safe default when a required subcommand has none.
+
 ### Added — `brief`: one-call repository overview with guided next steps (2026-12-24)
 
 `brief` (CLI `gnawtreewriter brief [PATH] [--json]` + MCP tool `brief {root?}`)

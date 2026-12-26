@@ -68,6 +68,8 @@ Full parameter table for the edit family, complete tool descriptions,
 pitfalls and diagnostics: **`docs/GTW_REFERENCE.md`** (read when needed) + the
 `gnawtreewriter` skill.
 
+**Effect routing:** command metadata carries `effect`, `effects`, `modes`, `group` and `default_effect`. `info`/`generator` only read or derive; `knowledge-write`, `code-write` and `state-write` mutate; `admin` changes infrastructure; `meta` is CLI introspection. Mixed commands list their default and trigger (for example `lint` is info by default and code-write with `--fix`); never treat a mixed command as safe merely because its default is info.
+
 
 ## Rough output-token estimates (planning only — not measured guarantees)
 
